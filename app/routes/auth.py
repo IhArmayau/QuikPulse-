@@ -4,7 +4,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from flask_mail import Message
 from itsdangerous import URLSafeTimedSerializer
 # Relative imports to stay inside the package
-from ..models import User, Organization, Plan, db
+from ..models import User, Organization, db, Plan
 from ..extensions import mail
 from ..utils.logger import log_activity
 from datetime import datetime, timedelta, timezone
@@ -14,9 +14,7 @@ auth_bp = Blueprint('auth_bp', __name__)
 
 def generate_slug(text):
     if not text: return ""
-    # Ensure URL friendly slug
-    slug = re.sub(r'[\W_]+', '-', text.lower()).strip('-')
-    return slug
+    return re.sub(r'[\W_]+', '-', text.lower()).strip('-')
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
@@ -24,12 +22,13 @@ def register():
         return redirect(url_for('main_bp.dashboard'))
 
     if request.method == 'POST':
+        # Clean inputs to prevent duplicate "ghost" entries
         username = request.form.get('username', '').strip()
         email = request.form.get('email', '').lower().strip()
         password = request.form.get('password')
         business_name = request.form.get('business_name') or f"{username} Logistics"
 
-        # Production-grade check: Case-insensitive username and email check
+        # 1. Case-insensitive check (Crucial for Supabase/Postgres)
         if User.query.filter(db.func.lower(User.username) == username.lower()).first():
             flash('This identity node already exists in the grid.', 'danger')
             return redirect(url_for('auth_bp.register'))
@@ -39,7 +38,7 @@ def register():
             return redirect(url_for('auth_bp.register'))
 
         try:
-            # Ensure the Starter plan exists before proceeding
+            # 2. Start Transaction
             starter_plan = Plan.query.filter_by(name="Starter").first()
             
             new_org = Organization(
@@ -50,7 +49,7 @@ def register():
                 plan_type="Starter"
             )
             db.session.add(new_org)
-            db.session.flush() # Secure the organization ID for the user
+            db.session.flush() # Secure the Org ID for the User record
 
             trial_expiry = datetime.now(timezone.utc) + timedelta(days=15)
 
@@ -60,14 +59,16 @@ def register():
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=False, # Standard users are not founders by default
+                is_founder=True,
                 subscription_end=trial_expiry,
                 is_verified=False
             )
             db.session.add(new_user)
+            
+            # 3. Finalize Database Save
             db.session.commit()
 
-            # --- ACTIVATION PROTOCOL ---
+            # 4. Activation Protocol
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(new_user.email, salt='email-confirm-salt')
             verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
@@ -80,16 +81,15 @@ def register():
                 flash(f'Protocol initiated. Activation link sent to {email}.', 'info')
             except Exception as e:
                 current_app.logger.error(f"MAIL ERROR: {e}")
-                # Log the link so the founder can provide it manually if mail server is down
                 print(f"\n[BACKUP VERIFY LINK]: {verify_url}\n")
-                flash('Account created, but activation email failed. Contact support.', 'warning')
+                flash('Account created, but activation email failed. Check terminal.', 'warning')
 
             return redirect(url_for('auth_bp.login'))
 
         except Exception as e:
-            db.session.rollback() # CRITICAL: Prevents "Identity Exists" on retry after failure
+            db.session.rollback() # CRITICAL: Prevents half-created accounts from blocking future attempts
             current_app.logger.error(f"CRITICAL AUTH ERROR: {e}")
-            flash('Initialization failed. Database synchronization error.', 'danger')
+            flash('Initialization failed. Database sync error.', 'danger')
 
     return render_template('pages/register.html')
 
@@ -113,42 +113,6 @@ def verify_email(token):
         flash('Identity verified. Access to the grid granted.', 'success')
 
     return redirect(url_for('auth_bp.login'))
-
-@auth_bp.route('/resend-activation', methods=['GET', 'POST'])
-def resend_activation():
-    if current_user.is_authenticated:
-        return redirect(url_for('main_bp.dashboard'))
-
-    if request.method == 'POST':
-        email = request.form.get('email', '').lower().strip()
-        user = User.query.filter(db.func.lower(User.email) == email).first()
-
-        if user:
-            if user.is_verified:
-                flash('Identity already verified. Please login.', 'info')
-                return redirect(url_for('auth_bp.login'))
-
-            s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-            token = s.dumps(user.email, salt='email-confirm-salt')
-            verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
-
-            msg = Message('QuikFlo: New Activation Protocol', recipients=[user.email])
-            msg.html = render_template('emails/verify_email.html', verify_url=verify_url, username=user.username)
-
-            try:
-                mail.send(msg)
-                log_activity("Activation Resent", target=f"User: {user.username}")
-                flash('A new activation link has been dispatched.', 'success')
-            except Exception as e:
-                current_app.logger.error(f"MAIL ERROR: {e}")
-                print(f"\n[BACKUP VERIFY LINK]: {verify_url}\n")
-                flash('Dispatch failed. Check system logs.', 'danger')
-        else:
-            flash('If an unverified account exists, a new link has been sent.', 'info')
-
-        return redirect(url_for('auth_bp.login'))
-    
-    return render_template('pages/resend_activation.html')
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -180,7 +144,6 @@ def login():
             flash(f'Welcome back, Operator {user.username}.', 'success')
             return redirect(next_page) if next_page and next_page.startswith('/') else redirect(url_for('main_bp.dashboard'))
 
-        log_activity("Authentication Failed", target=f"Attempt: {identity}")
         flash('Invalid Identity or Access Key.', 'danger')
 
     return render_template('pages/login.html')
@@ -192,51 +155,3 @@ def logout():
     logout_user()
     flash('Session terminated.', 'info')
     return redirect(url_for('auth_bp.login'))
-
-@auth_bp.route('/reset-password', methods=['GET', 'POST'])
-def reset_request():
-    if request.method == 'POST':
-        email = request.form.get('email', '').lower().strip()
-        user = User.query.filter(db.func.lower(User.email) == email).first()
-        
-        if user:
-            s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-            token = s.dumps(user.email, salt='password-reset-salt')
-            reset_url = url_for('auth_bp.reset_token', token=token, _external=True)
-            
-            msg = Message('QuikFlo: Security Override Protocol', recipients=[user.email])
-            msg.body = f'To reset your QuikFlo access key, visit: {reset_url}'
-            
-            try:
-                mail.send(msg)
-                flash('Recovery instructions dispatched to your email.', 'success')
-            except Exception as e:
-                current_app.logger.error(f"MAIL ERROR: {e}")
-                print(f"\n[BACKUP RESET LINK]: {reset_url}\n")
-                flash('Mail delivery failed. Link printed to terminal.', 'warning')
-        else:
-            flash('No account found with that email address.', 'danger')
-        
-        return redirect(url_for('auth_bp.login'))
-    
-    return render_template('pages/reset_request.html')
-
-@auth_bp.route('/reset-password/<token>', methods=['GET', 'POST'])
-def reset_token(token):
-    try:
-        s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-        email = s.loads(token, salt='password-reset-salt', max_age=3600)
-    except:
-        flash('Security token expired or invalid.', 'danger')
-        return redirect(url_for('auth_bp.reset_request'))
-
-    if request.method == 'POST':
-        user = User.query.filter(db.func.lower(User.email) == email.lower()).first()
-        if user:
-            user.password = generate_password_hash(request.form.get('password'))
-            db.session.commit()
-            log_activity("Security Key Reset", target=f"User: {user.username}")
-            flash('Access Key updated successfully.', 'success')
-            return redirect(url_for('auth_bp.login'))
-            
-    return render_template('pages/reset_token.html')

@@ -1,9 +1,15 @@
-from app.app import create_app
-from app.extensions import db
-from app.models import User, Plan, Organization, SystemConfig
+import os
+import sys
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
+
+# Add current directory to path so it finds the 'app' package
+sys.path.append(os.getcwd())
+
+from app.app import create_app
+from app.extensions import db
+from app.models import User, Plan, Organization, SystemConfig
 
 app = create_app()
 
@@ -28,77 +34,82 @@ def fix_postgresql_strftime():
         print("🛠️ PostgreSQL strftime compatibility function installed.")
     except Exception as e:
         db.session.rollback()
-        print(f"⚠️ Note: Could not inject strftime function (might already exist): {e}")
+        print(f"⚠️ Note: Could not inject strftime function: {e}")
 
-with app.app_context():
-    print("🛠️ Starting QuikFlo Pulse Bootstrap...")
-    
-    # 0. Ensure Tables Exist and Fix PostgreSQL compatibility
-    db.create_all()
-    fix_postgresql_strftime()
+def bootstrap():
+    with app.app_context():
+        print("🛠️ Starting QuikFlo Pulse Bootstrap...")
+        
+        # 0. Ensure Tables Exist
+        db.create_all()
+        fix_postgresql_strftime()
 
-    # 1. Initialize System Config
-    sys_config = SystemConfig.query.first()
-    if not sys_config:
-        sys_config = SystemConfig(maintenance_mode=False)
-        db.session.add(sys_config)
-        print("✅ System Config initialized.")
+        # 1. Initialize System Config
+        sys_config = SystemConfig.query.first()
+        if not sys_config:
+            sys_config = SystemConfig(maintenance_mode=False)
+            db.session.add(sys_config)
+            print("✅ System Config initialized.")
 
-    # 2. SaaS Plans
-    print("💳 Seeding SaaS Plans...")
-    plans_data = [
-        {"name": "Starter", "price": 5000.0, "invoice_limit": 500, "deliveries_per_month": 150, "max_branches": 2, "staff_limit": 5, "customers": 500, "inventory_products": 1000, "branding": False},
-        {"name": "Business", "price": 15000.0, "invoice_limit": 2000, "deliveries_per_month": 1000, "max_branches": 5, "staff_limit": 15, "customers": 2000, "inventory_products": 2000, "branding": True},
-        {"name": "Premium", "price": 35000.0, "invoice_limit": 999999, "deliveries_per_month": 999999, "max_branches": 20, "staff_limit": 999999, "customers": 10000, "inventory_products": 999999, "branding": True}
-    ]
+        # 2. SaaS Plans
+        print("💳 Seeding SaaS Plans...")
+        plans_data = [
+            {"name": "Starter", "price": 5000.0, "invoice_limit": 500, "deliveries_per_month": 150, "max_branches": 2, "staff_limit": 5, "customers": 500, "inventory_products": 1000, "branding": False},
+            {"name": "Business", "price": 15000.0, "invoice_limit": 2000, "deliveries_per_month": 1000, "max_branches": 5, "staff_limit": 15, "customers": 2000, "inventory_products": 2000, "branding": True},
+            {"name": "Premium", "price": 35000.0, "invoice_limit": 999999, "deliveries_per_month": 999999, "max_branches": 20, "staff_limit": 999999, "customers": 10000, "inventory_products": 999999, "branding": True}
+        ]
 
-    for p_data in plans_data:
-        existing_plan = Plan.query.filter_by(name=p_data["name"]).first()
-        if not existing_plan:
-            new_plan = Plan(**p_data)
-            db.session.add(new_plan)
-            print(f"📦 Plan '{p_data['name']}' added.")
-
-    db.session.flush()
-    premium_plan = Plan.query.filter_by(name="Premium").first()
-
-    # 3. Create the Founder Organization (HQ)
-    hq = Organization.query.filter_by(slug="hq").first()
-    if not hq:
-        hq = Organization(
-            name="QuikFlo Pulse HQ",
-            slug="hq",
-            address="Kano, Nigeria",
-            phone="0800-PULSE"
-        )
-        db.session.add(hq)
+        for p_data in plans_data:
+            existing_plan = Plan.query.filter_by(name=p_data["name"]).first()
+            if not existing_plan:
+                new_plan = Plan(**p_data)
+                db.session.add(new_plan)
+                print(f"📦 Plan '{p_data['name']}' added.")
+        
         db.session.flush()
-        print("✅ HQ Organization created.")
+        premium_plan = Plan.query.filter_by(name="Premium").first()
 
-    # 4. Create Habibu (The Founder)
-    founder = User.query.filter_by(email="habibuarmayau@gmail.com").first()
-    if not founder:
-        founder = User(
-            name="Habibu",
-            username="Habibu",
-            email="habibuarmayau@gmail.com",
-            password=generate_password_hash("H4b!b0Ar9486"),
-            role="founder",
-            is_founder=True,
-            is_verified=True,
-            is_active=True,
-            org_id=hq.id,
-            plan_id=premium_plan.id if premium_plan else None,
-            plan_name="Premium",
-            subscription_end=datetime.now(timezone.utc) + timedelta(days=36500)
-        )
-        db.session.add(founder)
-        print(f"👤 Founder account for {founder.name} created with Premium Plan.")
-    else:
-        if premium_plan and not founder.plan_id:
-            founder.plan_id = premium_plan.id
-            founder.plan_name = "Premium"
-            print(f"🔄 Updated {founder.name}'s account with Premium Plan.")
+        # 3. Create the Founder Organization (HQ)
+        hq = Organization.query.filter_by(slug="hq").first()
+        if not hq:
+            hq = Organization(
+                name="QuikFlo",
+                slug="hq",
+                address="Kano, Nigeria",
+                phone="0800-PULSE"
+            )
+            db.session.add(hq)
+            db.session.flush()
+            print("✅ HQ Organization (QuikFlo) created.")
 
-    db.session.commit()
-    print("\n🚀 SUCCESS: QuikFlo Pulse is ready for launch!")
+        # 4. Create Habibu (The Founder)
+        founder_email = "habibuarmayau@gmail.com"
+        founder = User.query.filter_by(email=founder_email).first()
+        if not founder:
+            founder = User(
+                name="Habibu",
+                username="Habibu",
+                email=founder_email,
+                password=generate_password_hash("H4b!b0Ar9486"),
+                role="founder",
+                is_founder=True,
+                is_verified=True,
+                is_active=True,
+                org_id=hq.id,
+                plan_id=premium_plan.id if premium_plan else None,
+                plan_name="Premium",
+                subscription_end=datetime.now(timezone.utc) + timedelta(days=36500)
+            )
+            db.session.add(founder)
+            print(f"👤 Founder account for {founder.name} created with Premium Plan.")
+        else:
+            if premium_plan and not founder.plan_id:
+                founder.plan_id = premium_plan.id
+                founder.plan_name = "Premium"
+                print(f"🔄 Updated {founder.name}'s account with Premium Plan.")
+
+        db.session.commit()
+        print("\n🚀 SUCCESS: QuikFlo Pulse is ready for launch!")
+
+if __name__ == "__main__":
+    bootstrap()
