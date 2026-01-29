@@ -138,18 +138,23 @@ def logout():
     flash('Session terminated.', 'info')
     return redirect(url_for('auth_bp.login'))
 
-# --- EMERGENCY DEBUG ROUTE ---
+# --- EMERGENCY DEBUG & INITIALIZATION ROUTE ---
 @auth_bp.route('/debug-users')
 def debug_users():
-    users = User.query.all()
-    user_list = []
-    for u in users:
-        # This will show you exactly who exists and if they are verified
-        user_list.append(f"User: {u.username} | Email: {u.email} | Verified: {u.is_verified}")
-    
-    # Manually verify everyone so you can log in immediately
-    for u in users:
-        u.is_verified = True
-    db.session.commit()
-    
-    return "<br>".join(user_list) if user_list else "No users found in database."
+    try:
+        # Create tables if they don't exist
+        db.create_all()
+        
+        users = User.query.all()
+        if not users:
+            return "Tables created/verified, but NO users found. Please run seed.py via buildCommand."
+            
+        user_list = []
+        for u in users:
+            u.is_verified = True
+            user_list.append(f"User: {u.username} | Email: {u.email} | Verified: {u.is_verified}")
+        
+        db.session.commit()
+        return "<br>".join(user_list)
+    except Exception as e:
+        return f"System Error: {str(e)}"
