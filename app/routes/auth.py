@@ -23,22 +23,20 @@ def register():
         business_name = request.form.get('business_name') or f"{username} Logistics"
         email = request.form.get('email', f"{username}@quikflo.io").lower().strip()
         if User.query.filter_by(username=username).first():
-            flash('This identity node already exists in the grid.', 'danger')
+            flash('This identity node already exists.', 'danger')
             return redirect(url_for('auth_bp.register'))
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
             new_org = Organization(name=business_name, slug=generate_slug(business_name), is_active=True, plan_id=starter_plan.id if starter_plan else None, plan_type="Starter")
             db.session.add(new_org)
             db.session.flush()
-            trial_expiry = datetime.now(timezone.utc) + timedelta(days=15)
-            new_user = User(username=username, email=email, password=generate_password_hash(password), org_id=new_org.id, role="admin", is_founder=True, subscription_end=trial_expiry, is_verified=True)
+            new_user = User(username=username, email=email, password=generate_password_hash(password), org_id=new_org.id, role="admin", is_founder=True, is_verified=True)
             db.session.add(new_user)
             db.session.commit()
-            flash(f'Protocol established.', 'success')
             return redirect(url_for('auth_bp.login'))
         except Exception as e:
             db.session.rollback()
-            flash('Initialization failed.', 'danger')
+            flash('Init failed.', 'danger')
     return render_template('pages/register.html')
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
@@ -51,12 +49,17 @@ def login():
         user = User.query.filter((db.func.lower(User.username) == db.func.lower(identity)) | (db.func.lower(User.email) == db.func.lower(identity))).first()
         if user and check_password_hash(user.password, password):
             login_user(user)
-            next_page = request.args.get('next')
-            return redirect(next_page) if next_page and next_page.startswith('/') else redirect('/dashboard')
+            return redirect('/dashboard')
         flash('Invalid Credentials.', 'danger')
     return render_template('pages/login.html')
 
+# --- TEMPLATE COMPATIBILITY ROUTES ---
 @auth_bp.route('/reset-password', methods=['GET', 'POST'])
+@auth_bp.route('/reset_password', methods=['GET', 'POST'])
+def reset_password():
+    return "Offline. Contact HQ."
+
+@auth_bp.route('/reset-password-request', methods=['GET', 'POST'])
 def reset_password_request():
     return "Offline. Contact HQ."
 
@@ -78,6 +81,6 @@ def debug_users():
         users = User.query.all()
         for u in users: u.is_verified = True
         db.session.commit()
-        return "🛠️ System Fixed! PostgreSQL patched and users activated."
+        return "🛠️ System Fixed! PostgreSQL patched."
     except Exception as e:
         return f"Error: {str(e)}"
