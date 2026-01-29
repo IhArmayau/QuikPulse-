@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-[1600px] mx-auto px-2 md:px-6 py-4 md:py-6">
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-6">
+        <div>
+            <h1 class="text-3xl md:text-5xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+                {{ current_user.organization.name[:10] }} <span class="text-indigo-600">Command</span>
+            </h1>
+            <p class="text-slate-500 font-bold italic mt-2 tracking-tight text-xs md:text-sm">
+                Enterprise Logistics Interface • <span class="text-indigo-500">Real-Time Telemetry Grid</span>
+            </p>
+        </div>
+
+        <div class="w-full lg:w-auto flex flex-wrap items-center bg-white/80 backdrop-blur-md shadow-xl border border-slate-100 px-4 py-3 rounded-[1.5rem] md:rounded-[2rem] gap-3 md:gap-6">
+            <div class="flex gap-2">
+                <button onclick="toggleMapMode()" id="map-toggle-btn"
+                    class="px-3 py-2 bg-slate-900 text-white text-[9px] md:text-[10px] font-black rounded-xl transition-all uppercase tracking-widest hover:scale-105 active:scale-95 shadow-lg">
+                    🛰️ Satellite
+                </button>
+                <button onclick="toggleTraffic()" id="traffic-toggle-btn"
+                    class="px-3 py-2 bg-slate-100 text-slate-600 text-[9px] md:text-[10px] font-black rounded-xl transition-all uppercase tracking-widest hover:bg-rose-50 hover:text-rose-600 border border-transparent">
+                    🚦 Traffic
+                </button>
+            </div>
+            
+            <div class="hidden md:block h-8 w-[1px] bg-slate-200"></div>
+
+            <div class="flex items-center gap-3 ml-auto md:ml-0">
+                <div class="flex flex-col items-end">
+                    <span class="text-[8px] font-black text-slate-400 uppercase tracking-[0.2em]">Network</span>
+                    <span class="text-[10px] font-bold text-slate-900 uppercase">Live Sync</span>
+                </div>
+                <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-indigo-600"></span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 md:gap-8">
+        
+        <div id="unit-list" class="flex flex-row lg:flex-col gap-4 overflow-x-auto lg:overflow-y-auto lg:max-h-[700px] pb-4 lg:pr-3 custom-scrollbar scroll-smooth">
+            </div>
+
+        <div class="lg:col-span-3 relative h-[500px] md:h-[700px] bg-slate-200 rounded-[2.5rem] md:rounded-[3rem] shadow-2xl border-4 border-white overflow-hidden">
+            <div id="map" class="z-10 h-full w-full"></div>
+
+            <div id="intel-card" class="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-8 md:translate-x-0 z-[1000] w-[85%] md:w-64 bg-slate-900/90 backdrop-blur-xl p-4 md:p-5 rounded-[2rem] shadow-2xl border border-white/10">
+                <h4 class="text-[8px] md:text-[9px] font-black text-slate-500 uppercase mb-3 tracking-[0.3em] text-center border-b border-white/5 pb-2">
+                    Fleet Intelligence
+                </h4>
+                <div class="space-y-3">
+                    <div id="street-display" class="p-3 bg-white/5 rounded-xl border border-white/10">
+                        <p class="text-[8px] font-black text-indigo-400 uppercase tracking-widest mb-1">Active Vector</p>
+                        <p id="current-street-name" class="text-[10px] md:text-xs font-bold text-white truncate italic uppercase">Awaiting Telemetry...</p>
+                    </div>
+                    <div class="flex items-center justify-between px-1">
+                        <div class="flex items-center text-[8px] md:text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                            <span class="w-2 h-2 bg-indigo-500 rounded-full mr-2 animate-pulse shadow-[0_0_8px_rgba(99,102,241,0.8)]"></span>
+                            Path Optimized
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const KANO_CENTER = [12.0022, 8.5920];
+let fleet = {};
+let isSatellite = false;
+let isTrafficOn = false;
+
+// Tile Layers
+const standardTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png');
+const satelliteTiles = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    subdomains: ['mt0','mt1','mt2','mt3'],
+    attribution: 'Google Satellite'
+});
+const trafficLayer = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+    opacity: 0.4
+});
+
+const map = L.map('map', { 
+    zoomControl: false, 
+    attributionControl: false 
+}).setView(KANO_CENTER, 13);
+
+standardTiles.addTo(map);
+
+function toggleMapMode() {
+    const btn = document.getElementById('map-toggle-btn');
+    if (isSatellite) {
+        map.removeLayer(satelliteTiles);
+        standardTiles.addTo(map);
+        btn.innerText = "🛰️ Satellite";
+        btn.classList.replace('bg-white', 'bg-slate-900');
+        btn.classList.replace('text-slate-900', 'text-white');
+    } else {
+        map.removeLayer(standardTiles);
+        satelliteTiles.addTo(map);
+        btn.innerText = "🗺️ Standard";
+        btn.classList.replace('bg-slate-900', 'bg-white');
+        btn.classList.replace('text-white', 'text-slate-900');
+    }
+    isSatellite = !isSatellite;
+}
+
+function toggleTraffic() {
+    const btn = document.getElementById('traffic-toggle-btn');
+    if (isTrafficOn) {
+        map.removeLayer(trafficLayer);
+        btn.classList.remove('bg-rose-600', 'text-white');
+    } else {
+        trafficLayer.addTo(map);
+        btn.classList.add('bg-rose-600', 'text-white');
+    }
+    isTrafficOn = !isTrafficOn;
+}
+
+const flagIcon = L.icon({
+    iconUrl: 'https://cdn-icons-png.flaticon.com/512/14090/14090313.png',
+    iconSize: [32, 32],
+    iconAnchor: [16, 32]
+});
+
+async function getStreetName(lat, lng) {
+    try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`);
+        const data = await res.json();
+        return data.address.road || data.address.suburb || "Main Route";
+    } catch { return "Connecting..."; }
+}
+
+async function refreshFleet() {
+    try {
+        const res = await fetch("{{ url_for('tracking_bp.delivery_data') }}");
+        const deliveries = await res.json();
+        const listContainer = document.getElementById('unit-list');
+        let listHtml = '';
+
+        deliveries.forEach((d, index) => {
+            const pos = [d.latitude, d.longitude];
+
+            if (!fleet[d.id]) {
+                fleet[d.id] = {
+                    marker: L.marker(pos).addTo(map),
+                    target: L.marker([d.dest_lat, d.dest_lng], { icon: flagIcon }).addTo(map)
+                };
+            } else {
+                fleet[d.id].marker.setLatLng(pos);
+            }
+
+            if (index === 0) {
+                getStreetName(d.latitude, d.longitude).then(s => {
+                    document.getElementById('current-street-name').innerText = s;
+                });
+            }
+
+            listHtml += `
+                <div onclick="map.flyTo([${d.latitude},${d.longitude}], 16)" 
+                     class="flex-shrink-0 w-60 lg:w-full bg-white p-4 rounded-[1.8rem] border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer group">
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="font-black text-slate-900 text-sm uppercase group-hover:text-indigo-600">#${d.order_number}</h3>
+                        <span class="text-[8px] font-black text-slate-400 uppercase">${d.km_remaining} KM</span>
+                    </div>
+                    <div class="flex items-center gap-2 mb-2">
+                        <div class="w-1.5 h-1.5 rounded-full ${d.status === 'Arriving' ? 'bg-emerald-500' : 'bg-indigo-500'}"></div>
+                        <span class="text-[8px] font-black uppercase tracking-widest text-slate-500">${d.status}</span>
+                    </div>
+                    <div class="w-full bg-slate-50 rounded-full h-1.5 mb-2 overflow-hidden">
+                        <div class="bg-indigo-500 h-full" style="width: ${d.battery}%"></div>
+                    </div>
+                    <div class="flex justify-between items-center text-[8px] font-black text-slate-400 uppercase">
+                        <span>⚡ Battery</span>
+                        <span class="text-slate-900">${d.battery}%</span>
+                    </div>
+                </div>`;
+        });
+        listContainer.innerHTML = listHtml;
+    } catch (e) { console.error("Refresh Error:", e); }
+}
+
+setInterval(refreshFleet, 5000);
+refreshFleet();
+</script>
+
+<style>
+    .custom-scrollbar::-webkit-scrollbar { height: 4px; width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+
+    #map { z-index: 1; }
+
+    /* Fix Intel card placement across all devices */
+    #intel-card {
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+</style>
+{% endblock %}

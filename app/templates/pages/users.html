@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+{% set limit = current_user.organization.plan.staff_limit if current_user.organization.plan else 1 %}
+
+<div class="max-w-7xl mx-auto px-4 py-10" x-data="{ 
+    currentUsage: {{ staff|length }}, 
+    staffLimit: {{ limit }} 
+}">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
+        <div>
+            <h1 class="text-5xl font-black text-slate-900 tracking-tighter uppercase leading-none">Staff <span class="text-indigo-600">Control</span></h1>
+            <p class="text-slate-500 font-bold italic text-sm uppercase tracking-widest text-[10px] mt-2">Manage personnel and access permissions</p>
+
+            <div class="mt-6 flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100 max-w-xs">
+                <div class="flex-1">
+                    <div class="flex justify-between mb-1">
+                        <span class="text-[9px] font-black uppercase text-slate-400 tracking-widest">Seat Usage</span>
+                        <span class="text-[9px] font-black uppercase text-indigo-600">
+                            {{ staff|length }} / {{ limit if limit < 999999 else '∞' }} Active
+                        </span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                        {% set usage_perc = (staff|length / limit * 100) if limit > 0 else 0 %}
+                        <div class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: {{ usage_perc if usage_perc <= 100 else 100 }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button onclick="toggleModal('userModal')" class="bg-slate-900 text-white px-10 py-5 rounded-[1.5rem] font-black shadow-2xl hover:bg-indigo-600 transition-all flex items-center gap-3 uppercase text-[10px] tracking-[0.2em]">
+            <span class="text-xl">+</span> Onboard New Staff
+        </button>
+    </div>
+
+    <div class="bg-white rounded-[3rem] border border-slate-100 shadow-sm overflow-hidden mb-20">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50/50 border-b border-slate-100">
+                        <th class="px-10 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Employee Info</th>
+                        <th class="px-10 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Access Level</th>
+                        <th class="px-10 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Assigned Branch</th>
+                        <th class="px-10 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for member in staff %}
+                    <tr class="hover:bg-indigo-50/20 transition-all group">
+                        <td class="px-10 py-6">
+                            <div class="font-black text-slate-900 text-lg uppercase tracking-tighter">{{ member.name }}</div>
+                            <div class="text-[10px] text-slate-400 font-bold">{{ member.email }}</div>
+                        </td>
+                        <td class="px-10 py-6">
+                            {% if member.role == 'admin' %}
+                            <span class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full font-black text-[8px] uppercase tracking-widest">Administrator</span>
+                            {% elif member.role == 'driver' %}
+                            <span class="px-3 py-1 bg-amber-100 text-amber-700 rounded-full font-black text-[8px] uppercase tracking-widest">Logistics Driver</span>
+                            {% else %}
+                            <span class="px-3 py-1 bg-slate-100 text-slate-600 rounded-full font-black text-[8px] uppercase tracking-widest">Staff</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-10 py-6">
+                            {% if member.branch %}
+                            <div class="flex flex-col">
+                                <span class="text-sm font-black text-slate-700">{{ member.branch.name }}</span>
+                                <span class="text-[9px] text-slate-400 uppercase">
+                                    {% if member.branch.location %}
+                                    {{ member.branch.location[:20] }}{{ '...' if member.branch.location|length > 20 }}
+                                    {% else %}
+                                    No Address Set
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% else %}
+                            <span class="text-[9px] font-black text-slate-300 uppercase tracking-widest italic">Global Access (HQ)</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-10 py-6 text-right">
+                            {% if member.id != current_user.id %}
+                            <form id="delete-form-{{ member.id }}" action="{{ url_for('users_bp.delete_user', id=member.id) }}" method="POST" class="inline">
+                                <button type="button" onclick="confirmDelete('{{ member.id }}', '{{ member.name }}')" class="bg-rose-50 text-rose-500 p-2.5 rounded-xl hover:bg-rose-600 hover:text-white transition-all">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-[8px] font-black text-indigo-400 uppercase italic">Active Session</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between mb-8">
+        <div class="h-px flex-1 bg-slate-100"></div>
+        <div class="px-6 flex items-center gap-4">
+            <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">System Audit Feed</h3>
+            {% if activity_logs %}
+            <form id="clear-logs-form" action="{{ url_for('users_bp.clear_logs') }}" method="POST" class="inline">
+                <button type="button" onclick="confirmClearLogs()" class="text-[9px] font-black text-rose-500 uppercase tracking-widest hover:text-rose-700 transition-colors flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    Clear History
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        <div class="h-px flex-1 bg-slate-100"></div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for log in activity_logs %}
+        <div class="bg-white p-5 rounded-[2rem] border border-slate-50 shadow-sm flex items-center justify-between group hover:border-indigo-100 transition-all">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="text-[9px] font-black uppercase tracking-widest text-indigo-600 leading-none mb-1">{{ log.action }}</div>
+                    <div class="text-sm font-black text-slate-900 tracking-tight">{{ log.target if log.target else 'System Event' }}</div>
+                    <div class="text-[8px] text-slate-400 font-bold uppercase tracking-tighter">{{ log.user.username if log.user else 'System' }} • {{ log.ip_address }}</div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs font-black text-slate-900">{{ log.created_at.strftime('%H:%M') }}</div>
+                <div class="text-[8px] text-slate-300 font-black uppercase">{{ log.created_at.strftime('%b %d') }}</div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-span-2 text-center py-10 bg-slate-50 rounded-[2rem] border-dashed border-2 border-slate-100">
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">No recent movements detected in the grid</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="userModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-xl z-[100] flex items-center justify-center p-6">
+    <div class="bg-white w-full max-w-lg rounded-[3rem] shadow-2xl overflow-hidden border border-white/20">
+        <div class="p-10 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+            <div>
+                <h3 class="text-3xl font-black text-slate-900 uppercase tracking-tighter">New Staff</h3>
+                <p class="text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] mt-1">Personnel Registration</p>
+            </div>
+            <button onclick="toggleModal('userModal')" class="text-slate-400 hover:text-red-500 text-2xl">✕</button>
+        </div>
+
+        <form id="staffOnboardForm" onsubmit="handleStaffOnboard(event)" action="{{ url_for('users_bp.add_user') }}" method="POST" class="p-10 space-y-6">
+            <div class="bg-indigo-50 p-4 rounded-2xl flex gap-3 items-center">
+                <div class="text-indigo-600">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path></svg>
+                </div>
+                <p class="text-[9px] font-bold text-indigo-700 uppercase leading-relaxed">Ensure you have available seats in your plan before registering new personnel.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Full Name</label>
+                    <input type="text" name="name" placeholder="e.g. Musa Ibrahim" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100" required>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Username</label>
+                    <input type="text" name="username" placeholder="musa_ib" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100" required>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Email Address</label>
+                <input type="email" name="email" placeholder="staff@business.com" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100" required>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Role</label>
+                    <select name="role" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100">
+                        <option value="staff">Standard Staff</option>
+                        <option value="driver">Logistics Driver</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Branch Assignment</label>
+                    <select name="branch_id" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100">
+                        <option value="None">Global / HQ</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}">{{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Initial Password</label>
+                <input type="password" name="password" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-100" required>
+            </div>
+
+            <button type="submit" class="w-full bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-lg hover:bg-slate-900 transition-all uppercase text-xs tracking-widest">
+                Authorize Staff Account
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function toggleModal(id) {
+        const modal = document.getElementById(id);
+        modal.classList.toggle('hidden');
+    }
+
+    async function handleStaffOnboard(e) {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Safety check using Alpine data
+        const alpineEl = document.querySelector('[x-data]');
+        const rootData = Alpine.$data(alpineEl);
+
+        if (rootData.currentUsage >= rootData.staffLimit && rootData.staffLimit < 999999) {
+            Swal.fire({
+                title: 'LIMIT REACHED',
+                text: 'Your current plan does not have available seats.',
+                icon: 'error',
+                borderRadius: '2rem'
+            });
+            return;
+        }
+
+        if (navigator.onLine) {
+            form.submit();
+        } else {
+            if (typeof db !== 'undefined') {
+                await db.outbox.add({
+                    type: 'staff_onboard',
+                    data: data,
+                    timestamp: new Date().toISOString()
+                });
+
+                toggleModal('userModal');
+                form.reset();
+
+                Swal.fire({
+                    title: 'OFFLINE QUEUE',
+                    text: `${data.name} will be authorized once your connection returns.`,
+                    icon: 'info',
+                    confirmButtonColor: '#4f46e5',
+                    borderRadius: '2rem'
+                });
+                
+                if (window.updatePendingCount) updatePendingCount();
+            } else {
+                form.submit(); // Fallback if IndexedDB isn't ready
+            }
+        }
+    }
+
+    function confirmDelete(userId, userName) {
+        Swal.fire({
+            title: 'REVOKE ACCESS?',
+            text: `You are about to remove ${userName} from the organization.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#4f46e5',
+            cancelButtonColor: '#f43f5e',
+            confirmButtonText: 'YES, REVOKE',
+            cancelButtonText: 'CANCEL',
+            borderRadius: '2rem'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${userId}`).submit();
+            }
+        })
+    }
+
+    function confirmClearLogs() {
+        Swal.fire({
+            title: 'PURGE AUDIT HISTORY?',
+            text: "This will permanently delete all recorded activity logs.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#f43f5e',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'YES, PURGE ALL',
+            borderRadius: '2rem'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('clear-logs-form').submit();
+            }
+        })
+    }
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
+            title: '{{ message }}',
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true
+        });
+        {% endfor %}
+    {% endif %}
+    {% endwith %}
+</script>
+{% endblock %}

@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        .no-print { display: none !important; }
+        #printableInvoice, #printableInvoice * { visibility: visible; }
+        #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 10mm; }
+    }
+    .rounded-brand { border-radius: 2rem; }
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+</style>
+
+<div class="max-w-6xl mx-auto px-4 py-10 no-print">
+    <div class="mb-10 flex items-end justify-between">
+        <div>
+            <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">Provision Service</h1>
+            <p class="text-slate-500 font-medium">Instance: <span class="text-indigo-600 font-bold tracking-widest text-xs uppercase">{{ current_user.branch.name or 'Global HQ' }}</span></p>
+        </div>
+        <a href="{{ url_for('invoices_bp.invoices') }}" class="bg-slate-100 text-slate-500 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
+            Cancel & Return
+        </a>
+    </div>
+
+    <form action="{{ url_for('invoices_bp.add_invoice') }}" method="POST" id="invoiceForm">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-white p-8 rounded-brand border border-slate-200 shadow-sm">
+                    <div class="flex justify-between items-center mb-8">
+                        <h3 class="text-[10px] font-black uppercase text-indigo-500 tracking-[0.2em]">License Selection</h3>
+                    </div>
+
+                    <div id="itemsContainer" class="space-y-4">
+                        <div class="grid grid-cols-12 gap-4 px-4 hidden md:grid">
+                            <div class="col-span-6 text-[9px] font-black uppercase text-slate-400 tracking-widest">Subscription Plan</div>
+                            <div class="col-span-2 text-[9px] font-black uppercase text-slate-400 text-center tracking-widest">Seats</div>
+                            <div class="col-span-3 text-[9px] font-black uppercase text-slate-400 tracking-widest">Unit Rate</div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-3xl border border-slate-100 item-row group hover:border-indigo-200 transition-all">
+                            <div class="col-span-1 md:col-span-6">
+                                <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-3 outline-none focus:ring-4 focus:ring-indigo-50" required>
+                                    <option value="" data-price="0">Select Plan...</option>
+                                    {% for p in products %}
+                                    <option value="{{ p.id }}" data-price="{{ p.price }}" data-name="{{ p.name }}">{{ p.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-span-1 md:col-span-2">
+                                <input type="number" name="qty[]" value="1" min="1" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black text-center p-3 outline-none focus:ring-4 focus:ring-indigo-50">
+                            </div>
+                            <div class="col-span-1 md:col-span-3">
+                                <div class="relative">
+                                    <span class="absolute left-4 top-3 text-slate-400 text-sm font-bold">₦</span>
+                                    <input type="number" name="price[]" step="0.01" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black pl-8 p-3 outline-none focus:ring-4 focus:ring-indigo-50 unit-price">
+                                </div>
+                            </div>
+                            <div class="col-span-1 text-right">
+                                <button type="button" onclick="removeRow(this)" class="w-10 h-10 flex items-center justify-center rounded-xl text-slate-300 hover:bg-red-50 hover:text-red-500 transition-all">✕</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="addRow()" class="mt-8 flex items-center gap-3 text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50 px-6 py-4 rounded-2xl hover:bg-indigo-600 hover:text-white transition-all">
+                        <span>+</span> Add Subscription Line
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-white p-8 rounded-brand border border-slate-200 shadow-sm">
+                    <h3 class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-8">Billing Core</h3>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="text-[9px] font-black text-slate-400 uppercase block mb-2 tracking-widest">Client Account</label>
+                            <select name="customer_id" id="customer_id" class="w-full bg-slate-50 border-none rounded-2xl text-sm font-bold p-4 outline-none focus:ring-4 focus:ring-indigo-50" required>
+                                {% for c in customers %}
+                                <option value="{{ c.id }}" data-name="{{ c.name }}" data-phone="{{ c.phone }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[9px] font-black text-slate-400 uppercase block mb-2 tracking-widest">Deployment Ref</label>
+                            <input type="text" name="invoice_num" id="inv_num_val" value="INV-{{ now.strftime('%y%m%H%M%S') }}" class="w-full bg-slate-100 border-none rounded-2xl text-sm font-mono font-black text-slate-500 p-4" readonly>
+                        </div>
+                    </div>
+                    <div class="mt-10 pt-8 border-t border-slate-100">
+                        <div class="flex justify-between items-end mb-2">
+                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Calculated Billing</span>
+                            <span class="text-3xl font-black text-indigo-600 tracking-tighter" id="totalLabel">₦0.00</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-1 transition-all uppercase tracking-widest text-xs">
+                        Generate & Deploy
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div id="printableInvoice" class="hidden font-sans">
+    <div style="display: flex; justify-content: space-between; align-items: start; border-bottom: 5px solid #4f46e5; padding-bottom: 30px; margin-bottom: 40px;">
+        <div style="display: flex; gap: 20px; align-items: center;">
+            <div style="width: 70px; height: 70px; background: #4f46e5; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 28px;">QF</div>
+            <div>
+                <h1 style="font-size: 26px; font-weight: 900; color: #000; margin: 0; text-transform: uppercase; letter-spacing: -1px;">QuikFlo SaaS</h1>
+                <p style="font-size: 10px; font-weight: 900; color: #64748b; margin: 2px 0; text-transform: uppercase; letter-spacing: 1px;">Cloud Infrastructure & Managed Services</p>
+                <p style="font-size: 10px; color: #1e293b; margin-top: 5px; font-weight: 600;">📍 Kanti Kwari Tech Hub, Kano, Nigeria.</p>
+            </div>
+        </div>
+        <div style="text-align: right;">
+            <h2 style="font-size: 22px; font-weight: 900; margin: 0; color: #4f46e5; text-transform: uppercase;">Tax Invoice</h2>
+            <p style="font-family: monospace; font-size: 14px; font-weight: 900; margin: 5px 0;" id="p_inv_num"></p>
+            <p style="font-size: 11px; font-weight: 900; color: #94a3b8; text-transform: uppercase;">Issued: {{ now.strftime('%d %b %Y') }}</p>
+        </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 50px;">
+        <div style="background: #f8fafc; padding: 25px; border-radius: 20px; border: 1px solid #e2e8f0;">
+            <p style="text-transform: uppercase; font-size: 9px; font-weight: 900; color: #94a3b8; margin-bottom: 10px; letter-spacing: 1px;">Bill To Account:</p>
+            <p style="font-size: 18px; font-weight: 900; margin: 0; color: #000;" id="p_cust_name"></p>
+            <p style="font-size: 12px; color: #4f46e5; font-weight: bold; margin: 4px 0;" id="p_cust_phone"></p>
+        </div>
+        <div style="text-align: right; padding: 25px;">
+            <p style="text-transform: uppercase; font-size: 9px; font-weight: 900; color: #94a3b8; margin-bottom: 10px; letter-spacing: 1px;">Service Point:</p>
+            <p style="font-size: 14px; font-weight: 900; margin: 0; color: #1e293b;">{{ current_user.branch.name or "Primary Cloud Cluster" }}</p>
+            <p style="font-size: 11px; color: #64748b; font-weight: bold; margin-top: 5px;">Ops Lead: {{ current_user.username }}</p>
+        </div>
+    </div>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
+        <thead>
+            <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
+                <th style="text-align: left; padding: 15px; font-size: 11px; text-transform: uppercase; font-weight: 900; color: #475569;">Description of Services</th>
+                <th style="text-align: right; padding: 15px; font-size: 11px; text-transform: uppercase; font-weight: 900; color: #475569;">Subtotal (NGN)</th>
+            </tr>
+        </thead>
+        <tbody id="p_items_body"></tbody>
+    </table>
+    <div style="display: flex; justify-content: space-between; align-items: end;">
+        <div style="text-align: center; border: 1px solid #e2e8f0; padding: 15px; border-radius: 20px;">
+            <div id="qrcode"></div>
+            <p style="font-size: 8px; color: #4f46e5; font-weight: 900; text-transform: uppercase; margin-top: 10px; letter-spacing: 1px;">Scan to Verify</p>
+        </div>
+        <div style="width: 300px; text-align: right; border-top: 4px solid #000; padding-top: 20px;">
+            <p style="font-size: 12px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 5px;">Total Payable Amount</p>
+            <p style="font-size: 36px; font-weight: 900; color: #4f46e5; letter-spacing: -1px; margin: 0;" id="p_total_final"></p>
+        </div>
+    </div>
+    <div style="margin-top: 100px; text-align: center; border-top: 1px dashed #cbd5e1; padding-top: 40px;">
+        <p style="font-size: 14px; font-weight: 900; color: #1e293b; margin: 0;">Thank you for your business!</p>
+        <p style="font-size: 10px; color: #94a3b8; margin-top: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">QuikFlo SaaS • Automated Billing • Terms of Service Apply</p>
+    </div>
+</div>
+
+<script>
+    function addRow() {
+        const container = document.getElementById('itemsContainer');
+        const rows = document.getElementsByClassName('item-row');
+        const newRow = rows[0].cloneNode(true);
+        newRow.querySelectorAll('input').forEach(i => i.value = i.name === 'qty[]' ? 1 : '');
+        newRow.querySelector('select').selectedIndex = 0;
+        container.appendChild(newRow);
+    }
+
+    function removeRow(btn) {
+        const rows = document.getElementsByClassName('item-row');
+        if (rows.length > 1) btn.closest('.item-row').remove();
+        calculateTotal();
+    }
+
+    function updatePrice(select) {
+        const row = select.closest('.item-row');
+        const priceInput = row.querySelector('.unit-price');
+        priceInput.value = select.options[select.selectedIndex].getAttribute('data-price');
+        calculateTotal();
+    }
+
+    function calculateTotal() {
+        let total = 0;
+        document.querySelectorAll('.item-row').forEach(row => {
+            const qty = row.querySelector('input[name="qty[]"]').value || 0;
+            const price = row.querySelector('input[name="price[]"]').value || 0;
+            total += (parseFloat(qty) * parseFloat(price));
+        });
+        const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
+        document.getElementById('totalLabel').innerText = formatted;
+        return total;
+    }
+
+    document.getElementById('invoiceForm').addEventListener('submit', async function(e) {
+        const custSelect = document.getElementById('customer_id');
+        const formattedTotal = "₦" + calculateTotal().toLocaleString(undefined, {minimumFractionDigits: 2});
+        
+        // 1. Fill Printable Template
+        document.getElementById('p_inv_num').innerText = "#" + document.getElementById('inv_num_val').value;
+        document.getElementById('p_cust_name').innerText = custSelect.options[custSelect.selectedIndex].getAttribute('data-name');
+        document.getElementById('p_cust_phone').innerText = "Account Ref: " + custSelect.options[custSelect.selectedIndex].getAttribute('data-phone');
+        document.getElementById('p_total_final').innerText = formattedTotal;
+
+        const pBody = document.getElementById('p_items_body');
+        pBody.innerHTML = '';
+        
+        const itemsForStorage = [];
+        document.querySelectorAll('.item-row').forEach(row => {
+            const sel = row.querySelector('select');
+            const q = row.querySelector('input[name="qty[]"]').value;
+            const p = row.querySelector('input[name="price[]"]').value;
+            const prodId = sel.value;
+            
+            if(prodId) {
+                itemsForStorage.push({ product_id: prodId, qty: q, price: p });
+            }
+
+            pBody.innerHTML += `<tr>
+                <td style="padding: 20px 15px; font-size: 14px; border-bottom: 1px solid #f1f5f9; font-weight: 700;">${sel.options[sel.selectedIndex].getAttribute('data-name')} (${q} Seats)</td>
+                <td style="padding: 20px 15px; text-align: right; font-size: 16px; font-weight: 900; border-bottom: 1px solid #f1f5f9;">₦${(q*p).toLocaleString()}</td>
+            </tr>`;
+        });
+
+        // 2. Generate QR
+        document.getElementById("qrcode").innerHTML = "";
+        new QRCode(document.getElementById("qrcode"), { 
+            text: "QF-PROVISION: " + document.getElementById('inv_num_val').value, 
+            width: 90, height: 90, colorDark : "#4f46e5" 
+        });
+
+        // 3. OFFLINE INTERCEPTOR
+        if (!navigator.onLine) {
+            e.preventDefault(); // Stop normal form post
+            
+            const offlineData = {
+                invoice_number: document.getElementById('inv_num_val').value,
+                customer_id: custSelect.value,
+                items: itemsForStorage,
+                total: calculateTotal()
+            };
+
+            await db.outbox.add({
+                type: 'invoice',
+                data: offlineData,
+                timestamp: Date.now()
+            });
+
+            if (window.updatePendingCount) await window.updatePendingCount();
+            
+            // Still trigger print for the customer even though we are offline
+            setTimeout(() => { window.print(); }, 500);
+            return;
+        }
+
+        // 4. Online Mode: Let the form submit naturally after opening print window
+        setTimeout(() => { window.print(); }, 500);
+    });
+</script>
+{% endblock %}

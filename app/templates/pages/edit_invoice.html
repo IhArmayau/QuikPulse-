@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10">
+    <div class="mb-10 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight uppercase">Edit Invoice</h1>
+            <p class="text-slate-500 font-medium">Modifying Record: <span class="text-indigo-600 font-mono font-bold">#{{ invoice.invoice_number }}</span></p>
+        </div>
+        <a href="{{ url_for('invoices_bp.invoices') }}" class="text-xs font-black uppercase text-slate-400 hover:text-slate-600">← Back to Ledger</a>
+    </div>
+
+    <form action="{{ url_for('invoices_bp.edit_invoice', id=invoice.id) }}" method="POST" class="bg-white rounded-[3rem] border border-slate-200 shadow-xl p-10">
+        <div class="grid grid-cols-2 gap-8 mb-8">
+            <div>
+                <label class="text-[10px] font-black uppercase text-slate-400 block mb-2">Customer</label>
+                <select name="customer_id" class="w-full bg-slate-50 rounded-2xl p-4 text-sm font-bold border-none">
+                    {% for c in customers %}
+                    <option value="{{ c.id }}" {% if c.id == invoice.customer_id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="text-[10px] font-black uppercase text-slate-400 block mb-2">Invoice Status</label>
+                <div class="p-4 bg-slate-100 rounded-2xl text-xs font-black uppercase text-slate-500">
+                    {{ invoice.status }}
+                </div>
+            </div>
+        </div>
+
+        <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Line Items</h3>
+        <div id="editLineItemsContainer" class="space-y-3 mb-8">
+            {% for item in invoice.items %}
+            <div class="grid grid-cols-12 gap-3 items-center bg-slate-50 p-4 rounded-2xl line-item-row">
+                <div class="col-span-6">
+                    <select name="product_id[]" class="w-full bg-white rounded-xl text-xs p-3 border-none font-bold">
+                        {% for p in products %}
+                        <option value="{{ p.id }}" {% if p.id == item.product_id %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-2">
+                    <input type="number" name="qty[]" value="{{ item.quantity }}" class="w-full bg-white rounded-xl text-xs p-3 border-none text-center font-bold">
+                </div>
+                <div class="col-span-3">
+                    <input type="number" name="price[]" value="{{ item.unit_price }}" step="0.01" class="w-full bg-white rounded-xl text-xs p-3 border-none text-right font-bold">
+                </div>
+                <div class="col-span-1 text-right">
+                    <button type="button" onclick="this.closest('.line-item-row').remove()" class="text-rose-400 hover:text-rose-600">✕</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <button type="button" onclick="addNewEditRow()" class="text-[10px] font-black text-indigo-600 uppercase mb-10">+ Add Item</button>
+
+        <div class="flex gap-4">
+            <button type="submit" class="flex-1 bg-indigo-600 text-white py-4 rounded-2xl font-black uppercase text-xs tracking-widest shadow-lg shadow-indigo-100">Update Invoice Record</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    function addNewEditRow() {
+        const container = document.getElementById('editLineItemsContainer');
+        const firstRow = document.querySelector('.line-item-row');
+        if (firstRow) {
+            const newRow = firstRow.cloneNode(true);
+            newRow.querySelectorAll('input').forEach(i => i.value = '');
+            container.appendChild(newRow);
+        }
+    }
+</script>
+{% endblock %}

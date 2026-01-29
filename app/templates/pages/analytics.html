@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+    /* Custom Scrollbar for consistent UI */
+    .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+
+    @media (min-width: 1536px) {
+        .stats-grid { grid-template-columns: repeat(4, 1fr) !important; }
+        .main-dashboard-layout { grid-template-columns: 2fr 1fr !important; }
+    }
+    /* SweetAlert Override */
+    .swal2-popup { border-radius: 2.5rem !important; padding: 2rem !important; font-family: inherit; }
+</style>
+
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
+        <div>
+            <h1 class="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+                Business <span class="text-indigo-600">Intelligence</span>
+            </h1>
+            <div class="flex items-center gap-4 mt-3">
+                <p class="text-slate-500 font-bold italic text-sm uppercase tracking-widest text-[10px]">Fiscal Year: {{ current_year }}</p>
+                {% if current_user.organization.plan_name in ['Business', 'Premium'] %}
+                    <a href="{{ url_for('analytics_bp.export_financials') }}" class="text-[10px] bg-slate-100 px-3 py-1 rounded-full font-black uppercase text-slate-600 hover:bg-slate-200 transition-all">Export Ledger</a>
+                {% else %}
+                    <button onclick="showUpgradeAlert()" class="text-[10px] bg-slate-50 px-3 py-1 rounded-full font-black uppercase text-slate-300">Export Ledger (Business+)</button>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleModal('addStaffModal', true)" class="w-full lg:w-auto px-10 py-5 bg-indigo-600 text-white text-[10px] font-black rounded-2xl uppercase tracking-widest shadow-xl shadow-indigo-100 hover:scale-[1.02] transition-all active:scale-95">
+            + Onboard Team Member
+        </button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12 stats-grid">
+        <div class="bg-slate-950 p-8 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden group">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-indigo-500/20 transition-all"></div>
+            <p class="text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Annual Revenue</p>
+            <h2 class="text-3xl xl:text-4xl font-black">₦{{ "{:,.0f}".format(financial_summary.annual_revenue) }}</h2>
+        </div>
+
+        <div class="bg-white border border-slate-100 p-8 rounded-[2.5rem] shadow-sm hover:shadow-md transition-shadow">
+            <p class="text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Total Outflow</p>
+            <h2 class="text-3xl xl:text-4xl font-black text-slate-900">₦{{ "{:,.0f}".format(financial_summary.annual_expenses) }}</h2>
+        </div>
+
+        <div class="bg-indigo-50 border border-indigo-100 p-8 rounded-[2.5rem] shadow-sm">
+            <p class="text-[10px] font-black uppercase text-indigo-400 mb-2 tracking-widest">Net Margin</p>
+            <h2 class="text-3xl xl:text-4xl font-black text-indigo-600">₦{{ "{:,.0f}".format(financial_summary.net_margin) }}</h2>
+        </div>
+
+        <div class="{% if current_user.organization.plan_name == 'Premium' %}bg-rose-50 border-rose-100 text-rose-600{% else %}bg-slate-50 border-slate-100 text-slate-300{% endif %} border p-8 rounded-[2.5rem] shadow-sm relative group">
+            <p class="text-[10px] font-black uppercase mb-2 tracking-widest">Restock Capital</p>
+            {% if current_user.organization.plan_name == 'Premium' %}
+                <h2 class="text-3xl xl:text-4xl font-black">₦{{ "{:,.0f}".format(financial_summary.restock_estimate) }}</h2>
+            {% else %}
+                <h2 class="text-2xl font-black flex items-center gap-2">LOCKED <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"/></svg></h2>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 main-dashboard-layout">
+        <div class="lg:col-span-2 space-y-8">
+            <div class="bg-white p-6 md:p-10 rounded-[3rem] border border-slate-100 shadow-sm">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h3 class="font-black text-slate-900 text-xl uppercase tracking-tighter">Net Profitability Trail</h3>
+                        <p class="text-xs text-slate-400 font-medium italic">Revenue vs. Operating Expenses</p>
+                    </div>
+                </div>
+                <div class="h-[400px] w-full">
+                    <canvas id="financialChart"></canvas>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-center px-4 gap-4">
+                    <h3 class="font-black text-slate-900 text-xl uppercase tracking-tighter">Workforce Efficiency</h3>
+                    <form action="" method="GET" class="flex gap-2 w-full sm:w-auto">
+                        <input type="text" name="search" value="{{ search_query }}" placeholder="Search Team..." class="w-full px-4 py-2 bg-white border border-slate-100 rounded-xl text-[10px] font-bold outline-none focus:border-indigo-300 transition-all">
+                        <button type="submit" class="px-6 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest">Filter</button>
+                    </form>
+                </div>
+                <div class="bg-white rounded-[3rem] border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="bg-slate-50/50 border-b border-slate-50">
+                                    <th class="px-8 py-5 text-[9px] font-black uppercase text-slate-400 tracking-widest">Member</th>
+                                    <th class="px-8 py-5 text-[9px] font-black uppercase text-slate-400 tracking-widest">Efficiency</th>
+                                    <th class="px-8 py-5 text-[9px] font-black uppercase text-slate-400 tracking-widest text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for member in staff %}
+                                <tr class="hover:bg-slate-50/50 transition-all group">
+                                    <td class="px-8 py-6">
+                                        <span class="font-black text-slate-900 uppercase tracking-tighter text-xs">{{ member.name or member.username }}</span>
+                                        <p class="text-[8px] font-bold text-slate-400 mt-1 uppercase">{{ member.role }}</p>
+                                    </td>
+                                    <td class="px-8 py-6">
+                                        <div class="flex flex-col">
+                                            <span class="text-[10px] font-black text-indigo-600 mb-1">{% if current_user.organization.plan_name != 'Starter' %}{{ member.efficiency }}%{% else %}--%{% endif %}</span>
+                                            <div class="w-32 h-1.5 bg-slate-100 rounded-full overflow-hidden {% if current_user.organization.plan_name == 'Starter' %}blur-[2px] opacity-30{% endif %}">
+                                                <div class="h-full bg-indigo-600" style="width: {{ member.efficiency if current_user.organization.plan_name != 'Starter' else 50 }}%"></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-8 py-6 text-right">
+                                        <form id="delete-staff-{{ member.id }}" action="{{ url_for('analytics_bp.delete_driver', driver_id=member.id) }}" method="POST">
+                                            <button type="button" onclick="confirmDecommission('{{ member.id }}', '{{ member.name or member.username }}')" class="px-4 py-2 bg-rose-50 text-rose-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all">Deactivate</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-8">
+            <div class="bg-white p-8 md:p-10 rounded-[3rem] border border-slate-100 shadow-sm h-fit">
+                <h3 class="font-black text-slate-900 text-xl uppercase tracking-tighter mb-1">Top Categories</h3>
+                <p class="text-xs text-slate-400 font-medium italic mb-8">Revenue Share</p>
+                <div class="h-[280px] w-full flex items-center justify-center">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-8 rounded-[3rem] border border-slate-200 shadow-inner">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="font-black text-slate-900 text-lg uppercase tracking-tighter italic">Low Stock</h3>
+                    <span class="bg-rose-100 text-rose-600 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest">Alerts</span>
+                </div>
+                <div class="space-y-3 max-h-[450px] overflow-y-auto pr-2 custom-scrollbar">
+                    {% for item in low_stock_items %}
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center hover:border-indigo-200 transition-colors">
+                        <div>
+                            <p class="text-[10px] font-black text-slate-900 uppercase">{{ item.name }}</p>
+                            <p class="text-[8px] font-bold text-slate-400 uppercase tracking-widest">{{ item.category }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-black text-rose-600">{{ item.stock_quantity }}</p>
+                            <p class="text-[7px] font-black text-slate-300 uppercase">Left</p>
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-center text-[10px] font-black text-slate-300 uppercase italic py-10">Stock levels healthy</p>
+                    {% endfor %}
+                </div>
+                <a href="{{ url_for('invoices_bp.invoices') }}" class="block w-full text-center mt-6 py-4 bg-white border border-slate-200 rounded-2xl text-[9px] font-black uppercase text-slate-500 hover:bg-slate-900 hover:text-white transition-all">
+                    Go to Procurement
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="addStaffModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md hidden flex items-center justify-center z-50 px-4">
+    <div class="bg-white rounded-[2.5rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/20">
+        <h3 class="text-2xl font-black text-slate-900 uppercase tracking-tighter mb-6">New Team <span class="text-indigo-600">Member</span></h3>
+        <form action="{{ url_for('analytics_bp.add_staff') }}" method="POST" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+                <input type="text" name="name" placeholder="Full Name" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+                <input type="text" name="username" placeholder="Login ID" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+            </div>
+            <input type="email" name="email" placeholder="Email Address" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+            <input type="password" name="password" placeholder="Access Key" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+            <div class="grid grid-cols-2 gap-3">
+                <select name="role" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none appearance-none">
+                    <option value="staff">Standard Staff</option>
+                    <option value="driver">Logistics Driver</option>
+                </select>
+                <select name="branch_id" class="w-full px-5 py-4 bg-slate-50 rounded-2xl text-xs font-bold outline-none appearance-none">
+                    <option value="None">HQ / Global</option>
+                    {% for b in branches %}
+                        <option value="{{ b.id }}">{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex gap-3 pt-6">
+                <button type="button" onclick="toggleModal('addStaffModal', false)" class="flex-1 py-4 bg-slate-100 text-slate-500 rounded-2xl text-[10px] font-black uppercase tracking-widest">Cancel</button>
+                <button type="submit" class="flex-1 py-4 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100">Deploy</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    function toggleModal(id, show) {
+        const modal = document.getElementById(id);
+        if (show) modal.classList.remove('hidden');
+        else modal.classList.add('hidden');
+    }
+
+    function showUpgradeAlert() {
+        Swal.fire({
+            title: 'FEATURE LOCKED',
+            text: 'Detailed financial exports require a Business or Premium plan.',
+            icon: 'info',
+            confirmButtonColor: '#4f46e5',
+            confirmButtonText: 'VIEW PLANS',
+            borderRadius: '2rem'
+        });
+    }
+
+    function confirmDecommission(memberId, name) {
+        Swal.fire({
+            title: 'DECOMMISSION MEMBER?',
+            text: `Revoking access for ${name} will remove them from active operations.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#f43f5e',
+            cancelButtonColor: '#94a3b8',
+            confirmButtonText: 'YES, DEACTIVATE',
+            cancelButtonText: 'CANCEL',
+            borderRadius: '2rem'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-staff-${memberId}`).submit();
+            }
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        // Flash Messages as Toasts
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: '{{ "success" if category == "success" else "error" }}',
+                        title: '{{ message }}',
+                        showConfirmButton: false,
+                        timer: 3000,
+                        timerProgressBar: true
+                    });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        const chartOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+
+        // Financial Chart
+        const finCtx = document.getElementById('financialChart').getContext('2d');
+        new Chart(finCtx, {
+            type: 'bar',
+            data: {
+                labels: [{% for s in monthly_stats %}"{{ s.month }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [
+                    { label: 'Revenue', data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}], backgroundColor: '#4f46e5', borderRadius: 8, barThickness: 20 },
+                    { label: 'Expenses', data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}], backgroundColor: '#e2e8f0', borderRadius: 8, barThickness: 20 }
+                ]
+            },
+            options: {
+                ...chartOptions,
+                scales: {
+                    y: { grid: { color: '#f8fafc' }, ticks: { font: { size: 10, weight: '600' }, color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { font: { size: 10, weight: '600' }, color: '#94a3b8' } }
+                }
+            }
+        });
+
+        // Category Chart
+        const catCtx = document.getElementById('categoryChart').getContext('2d');
+        new Chart(catCtx, {
+            type: 'doughnut',
+            data: {
+                labels: [{% for c in category_stats %}"{{ c.category }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [{
+                    data: [{% for c in category_stats %}{{ c.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#6366f1'],
+                    borderWidth: 0,
+                    cutout: '70%'
+                }]
+            },
+            options: {
+                ...chartOptions,
+                plugins: { legend: { display: true, position: 'bottom', labels: { usePointStyle: true, font: { size: 9, weight: 'bold' } } } }
+            }
+        });
+    });
+</script>
+{% endblock %}

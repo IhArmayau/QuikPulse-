@@ -1,0 +1,22 @@
+# --- PRIVATE SECRETS ---
+.env
+instance/
+flask_session/
+
+# --- DATABASE / CACHE ---
+*.db
+*.rdb
+backups/*.sql
+
+# --- PYTHON JUNK ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+
+# --- OS / MISC ---
+.DS_Store
+Thumbs.db
+SELECT
+start.sh

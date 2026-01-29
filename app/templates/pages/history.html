@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+
+<style>
+    /* --- 💼 PROFESSIONAL UI SYSTEM --- */
+    :root {
+        --border-color: #f1f5f9;
+        --text-main: #0f172a;
+        --text-muted: #64748b;
+    }
+
+    /* Flat Table Architecture (No Cards/Shadows) */
+    #historyTable {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        background: transparent;
+    }
+
+    #historyTable thead th {
+        background-color: #f8fafc;
+        color: var(--text-muted);
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 10px;
+        padding: 16px;
+        border-bottom: 2px solid var(--border-color);
+    }
+
+    #historyTable tbody tr {
+        border-bottom: 1px solid var(--border-color);
+        transition: background 0.1s ease;
+    }
+
+    #historyTable tbody tr:hover {
+        background-color: #fcfdfe;
+    }
+
+    #historyTable td {
+        padding: 18px 16px;
+        vertical-align: middle;
+    }
+
+    /* Precision Typography */
+    .order-ref {
+        font-family: 'Monaco', 'Consolas', monospace;
+        font-weight: 800;
+        color: var(--text-main);
+        font-size: 14px;
+    }
+
+    /* --- 🖨️ ADVANCED PRINT ISOLATION --- */
+    @media print {
+        nav, header, footer, .no-print, .dataTables_filter, .dataTables_paginate, .dataTables_info, button, .actions-col {
+            display: none !important;
+        }
+        body { background: white !important; }
+        .max-w-7xl { max-width: 100% !important; margin: 0; padding: 0; }
+        #historyTable { border: 1px solid #000; }
+        #historyTable th { background: #f0f0f0 !important; border-bottom: 2px solid #000 !important; }
+    }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 md:px-8 py-12">
+    <div class="flex flex-col md:flex-row justify-between items-baseline mb-12 border-b border-slate-100 pb-8 no-print">
+        <div>
+            <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase italic">History<span class="text-indigo-600">.</span></h1>
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mt-2">Audit Ledger • {{ deliveries|length }} records found</p>
+        </div>
+        <div class="mt-6 md:mt-0 flex gap-4">
+            <button onclick="window.print()" class="bg-slate-900 text-white px-6 py-3 rounded-lg font-black text-[10px] uppercase tracking-[0.2em] hover:bg-indigo-600 transition-all">
+                Export Statement
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12 no-print">
+        <div class="border-l-4 border-emerald-500 pl-6 py-2">
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Efficiency</p>
+            <p class="text-3xl font-black text-slate-900 leading-none mt-1">{{ success_rate }}%</p>
+        </div>
+        <div class="border-l-4 border-slate-900 pl-6 py-2">
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Avg Transit</p>
+            <p class="text-3xl font-black text-slate-900 leading-none mt-1">{{ avg_time }}</p>
+        </div>
+        <div class="border-l-4 border-indigo-500 pl-6 py-2 text-right">
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Session Status</p>
+            <p class="text-3xl font-black text-indigo-600 leading-none mt-1 uppercase italic">Active</p>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table id="historyTable">
+            <thead class="hidden md:table-header-group">
+                <tr>
+                    <th>Ref ID</th>
+                    <th>Client / Destination</th>
+                    <th>Completion Date</th>
+                    <th>Fulfillment</th>
+                    <th class="text-right no-print">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="text-slate-600 block md:table-row-group">
+                {% for d in deliveries %}
+                <tr class="block md:table-row mb-6 md:mb-0 border-x border-t md:border-none border-slate-100 p-4 md:p-0">
+                    
+                    <td class="block md:table-cell py-2 md:py-6">
+                        <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Ref ID</span>
+                        <span class="order-ref">#{{ d.order_number }}</span>
+                    </td>
+
+                    <td class="block md:table-cell py-2 md:py-6">
+                        <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Client</span>
+                        <div class="flex flex-col">
+                            <span class="text-sm font-black text-slate-900">{{ d.customer.name if d.customer else 'Unregistered' }}</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">{{ d.customer.phone if d.customer else '-' }}</span>
+                        </div>
+                    </td>
+
+                    <td class="block md:table-cell py-2 md:py-6 text-sm font-medium">
+                        <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Date</span>
+                        {{ d.last_updated.strftime('%b %d, %Y') if d.last_updated else 'N/A' }}
+                    </td>
+
+                    <td class="block md:table-cell py-2 md:py-6">
+                        <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Status</span>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 bg-emerald-500 rounded-full"></span>
+                            <span class="text-[10px] font-black text-slate-900 uppercase">Vaulted</span>
+                        </div>
+                    </td>
+
+                    <td class="block md:table-cell py-4 md:py-6 text-right no-print actions-col">
+                        <div class="flex justify-end gap-5">
+                            <a href="{{ url_for('tracking_bp.export_pdf', delivery_id=d.id) }}" class="text-[10px] font-black uppercase text-indigo-600 hover:text-indigo-900 transition-colors">
+                                Export PDF
+                            </a>
+                            <form action="{{ url_for('deliveries_bp.delete_delivery', delivery_id=d.id) }}" method="POST" onsubmit="return confirm('Confirm deletion?');" class="inline">
+                                <button type="submit" class="text-slate-300 hover:text-rose-600 transition-colors">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        $('#historyTable').DataTable({
+            "order": [[ 2, "desc" ]],
+            "pageLength": 15,
+            "dom": '<"flex flex-col md:flex-row justify-between items-center mb-8 no-print"f>rt<"flex justify-between items-center mt-8 no-print"ip>',
+            "language": {
+                "search": "",
+                "searchPlaceholder": "Search Archives...",
+                "paginate": { "previous": "←", "next": "→" }
+            }
+        });
+        $('.dataTables_filter input').addClass('border border-slate-200 bg-slate-50 rounded-lg px-4 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500 w-full md:w-64');
+    });
+</script>
+{% endblock %}

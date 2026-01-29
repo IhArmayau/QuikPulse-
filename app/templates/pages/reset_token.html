@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="max-w-md mx-auto mt-16 px-4">
+    <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 bg-slate-900 rounded-[2rem] shadow-2xl mb-4 border-4 border-white">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+            </svg>
+        </div>
+        <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase">Update <span class="text-indigo-600">Key</span></h2>
+        <p class="text-slate-400 font-bold text-xs uppercase tracking-[0.2em] mt-2">Security Override Protocol</p>
+    </div>
+
+    <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative overflow-hidden">
+        <div class="absolute -top-10 -right-10 w-32 h-32 bg-indigo-50 rounded-full blur-3xl"></div>
+
+        <form method="POST" class="space-y-5 relative z-10">
+            <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">New Access Key</label>
+                <input type="password" name="password" id="password" placeholder="••••••••" required
+                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 transition-all shadow-inner outline-none">
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Confirm New Key</label>
+                <input type="password" name="confirm_password" id="confirm_password" placeholder="••••••••" required
+                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 transition-all shadow-inner outline-none">
+            </div>
+
+            <div class="pt-4">
+                <button type="submit" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] shadow-2xl shadow-indigo-100 hover:bg-indigo-600 active:scale-95 transition-all">
+                    Apply Security Update
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="mt-8 text-center">
+        <p class="text-[9px] font-black text-slate-300 uppercase tracking-widest leading-loose max-w-xs mx-auto">
+            Once updated, all previous session tokens will be invalidated for this operator node.
+        </p>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        
+        form.onsubmit = (e) => {
+            const p1 = document.getElementById('password').value;
+            const p2 = document.getElementById('confirm_password').value;
+            
+            if (p1 !== p2) {
+                e.preventDefault();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'SYNC ERROR',
+                    text: 'Security Keys do not match. Please re-verify credentials.',
+                    confirmButtonColor: '#4f46e5',
+                    customClass: {
+                        popup: 'rounded-[2rem]',
+                        title: 'font-black uppercase tracking-tighter',
+                        confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
+                    }
+                });
+            }
+        };
+
+        // Handle Flask Flash Messages
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    Swal.fire({
+                        icon: '{{ "success" if category == "success" else "error" }}',
+                        title: '{{ "KEY UPDATED" if category == "success" else "OVERRIDE FAILED" }}',
+                        text: '{{ message }}',
+                        confirmButtonColor: '#4f46e5',
+                        customClass: {
+                            popup: 'rounded-[2rem]',
+                            title: 'font-black uppercase tracking-tighter',
+                            confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
+                        }
+                    });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base_external.html" %}
+
+{% block content %}
+<div class="max-w-xl mx-auto py-12 px-4">
+    <div class="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100">
+        
+        <div class="bg-emerald-600 p-8 text-center text-white">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-white/20 rounded-full mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-black uppercase tracking-tight leading-none">Delivery Confirmed</h1>
+            <p class="text-emerald-100 text-xs mt-2 opacity-80 uppercase tracking-widest font-bold">Order #{{ delivery.order_number }}</p>
+        </div>
+
+        <div class="p-8">
+            <div class="grid grid-cols-2 gap-6 mb-8 pb-6 border-b border-slate-100">
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Completed At</p>
+                    <p class="font-bold text-slate-700">
+                        {% if delivery.last_updated %}
+                            {{ delivery.last_updated.strftime('%H:%M') }}
+                        {% else %}
+                            --:--
+                        {% endif %}
+                    </p>
+                    <p class="text-xs text-slate-500">
+                        {% if delivery.last_updated %}
+                            {{ delivery.last_updated.strftime('%b %d, %Y') }}
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Customer</p>
+                    <p class="font-bold text-slate-700">{{ delivery.customer.name if delivery.customer else 'Guest Recipient' }}</p>
+                    <p class="text-xs text-slate-500">Verified Delivery</p>
+                </div>
+            </div>
+
+            {% if delivery.signature %}
+            <div class="mb-8">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">Proof of Delivery (Signature)</p>
+                <div class="bg-slate-50 rounded-3xl p-6 border-2 border-dashed border-slate-200 flex items-center justify-center">
+                    <img src="{{ delivery.signature }}" alt="Customer Signature" class="max-h-40 w-full object-contain mix-blend-multiply">
+                </div>
+            </div>
+            {% else %}
+            <div class="mb-8 p-6 bg-amber-50 rounded-2xl border border-amber-100 text-center">
+                <p class="text-xs text-amber-700 font-bold uppercase tracking-widest">Standard Handover</p>
+                <p class="text-[10px] text-amber-600 mt-1">Delivered without digital signature requirement.</p>
+            </div>
+            {% endif %}
+
+            <div class="text-center pt-4">
+                <p class="text-slate-500 text-sm mb-6 leading-relaxed">
+                    This order was fulfilled by <br>
+                    <span class="font-black text-slate-900 uppercase tracking-tight">{{ org.name if org else 'QuikFlo System' }}</span>
+                </p>
+
+                <div class="flex flex-col gap-3">
+                    <button onclick="window.print()" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-800 transition-colors shadow-lg shadow-slate-200">
+                        Print Digital Receipt
+                    </button>
+                    <p class="text-[9px] text-slate-400 uppercase tracking-tighter">Secure Tracking ID: {{ delivery.tracking_token[:12] }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-8 text-center text-slate-400">
+        <p class="text-[10px] uppercase tracking-[0.3em] font-bold">Powered by QuikFlo Security Protocol</p>
+    </div>
+</div>
+{% endblock %}

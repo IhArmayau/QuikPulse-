@@ -1,0 +1,208 @@
+{% extends "base_external.html" %}
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+<div class="min-h-screen bg-slate-50 py-6 px-4 sm:py-12 sm:px-6">
+    <div class="max-w-md mx-auto lg:max-w-2xl">
+        <div class="bg-white p-6 sm:p-10 rounded-[2.5rem] sm:rounded-[3.5rem] shadow-2xl border border-slate-100 transition-all">
+
+            <div class="flex justify-between items-center mb-8">
+                <div class="flex flex-col">
+                    <span class="text-[10px] font-black text-indigo-600 uppercase tracking-widest leading-none mb-1">
+                        {{ org.name if org else 'QUIKFLO' }} NETWORK
+                    </span>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Live Telemetry Link</span>
+                </div>
+                <div class="flex items-center gap-2 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-100">
+                    <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                    <span class="text-[9px] font-black text-emerald-700 uppercase tracking-tighter">Secure Signal</span>
+                </div>
+            </div>
+
+            <div class="text-center mb-8">
+                <h1 id="status-text" class="text-4xl sm:text-6xl font-black text-slate-900 tracking-tighter uppercase mb-6 leading-none">
+                    {{ delivery.status }}
+                </h1>
+
+                <div class="px-1 mb-8">
+                    <div class="flex justify-between text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3">
+                        <span>Dispatch</span>
+                        <span id="prog-percent" class="text-indigo-600">{{ progress }}% Arrived</span>
+                        <span>Arrival</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden p-0.5 border border-slate-50">
+                        <div id="prog-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-1000 ease-out shadow-lg shadow-indigo-500/20" style="width: {{ progress }}%;"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 sm:gap-6">
+                    <div class="p-5 bg-slate-900 rounded-[2rem] shadow-xl text-left border border-slate-800 relative overflow-hidden group">
+                        <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-1">Rem. Distance</p>
+                        <p class="text-2xl sm:text-3xl font-black text-white tracking-tighter">
+                            <span id="km-text">{{ remaining_km }}</span> <span class="text-xs text-indigo-400 ml-1 font-bold">KM</span>
+                        </p>
+                    </div>
+
+                    <div class="p-5 bg-indigo-600 rounded-[2rem] shadow-xl text-left border border-indigo-500 relative overflow-hidden group">
+                        <p class="text-[9px] font-black text-indigo-100 uppercase tracking-widest mb-1">Arrival ETA</p>
+                        <p class="text-2xl sm:text-3xl font-black text-white tracking-tighter">
+                            <span id="eta-text">{{ eta_mins }}</span> <span class="text-xs text-indigo-100 ml-1 font-bold">MINS</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative group">
+                <div id="map" class="h-80 sm:h-[480px] w-full rounded-[2.5rem] border-4 border-slate-50 shadow-inner z-0 overflow-hidden bg-slate-100"></div>
+
+                <button onclick="recenterMap()" class="absolute bottom-5 right-5 z-[1000] bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-2xl border border-slate-100 active:scale-90 hover:scale-105 transition-all text-indigo-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="mt-10 flex flex-col items-center gap-3">
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-[0.4em]">Package Trace #{{ delivery.order_number }}</p>
+                <div class="h-px w-12 bg-slate-100"></div>
+                <p class="text-[9px] text-slate-300 font-bold uppercase tracking-widest text-center px-6">
+                    This link is a secure read-only broadcast of real-time logistics data.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    const initialLat = {{ delivery.latitude or 12.0022 }};
+    const initialLng = {{ delivery.longitude or 8.5920 }};
+    const destLat = {{ delivery.dest_lat or 9.0563 }};
+    const destLng = {{ delivery.dest_lng or 7.4985 }};
+
+    // 1. Initialize Map
+    const map = L.map('map', { 
+        zoomControl: false, 
+        attributionControl: false 
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+
+    // 2. Markers
+    const truckIcon = L.divIcon({ 
+        html: '<div class="pulse-marker"></div>', 
+        className: 'custom-marker', 
+        iconSize: [20, 20] 
+    });
+    
+    const marker = L.marker([initialLat, initialLng], { icon: truckIcon }).addTo(map);
+    const destinationMarker = L.marker([destLat, destLng], {
+        icon: L.divIcon({
+            html: '<div class="text-4xl filter drop-shadow-lg">📍</div>',
+            className: 'dest-marker',
+            iconSize: [40, 40]
+        })
+    }).addTo(map);
+
+    // 3. Dynamic Nigeria-wide Zoom
+    function adjustMapView() {
+        const group = new L.featureGroup([marker, destinationMarker]);
+        map.fitBounds(group.getBounds(), { 
+            padding: [70, 70], 
+            maxZoom: 15        
+        });
+    }
+
+    adjustMapView(); // Initial view
+
+    // 4. Routing Line
+    let routingControl = L.Routing.control({
+        waypoints: [L.latLng(initialLat, initialLng), L.latLng(destLat, destLng)],
+        router: L.Routing.osrmv1({ 
+            serviceUrl: `https://router.project-osrm.org/route/v1`,
+            profile: 'car' 
+        }),
+        lineOptions: {
+            styles: [{ color: '#6366f1', opacity: 0.6, weight: 6, dashArray: '10, 10' }]
+        },
+        createMarker: () => null,
+        addWaypoints: false,
+        fitSelectedRoutes: false,
+        show: false
+    }).addTo(map);
+
+    let followMode = false; 
+    map.on('dragstart', () => { followMode = false; });
+    
+    window.recenterMap = () => {
+        followMode = true;
+        map.flyTo(marker.getLatLng(), 16, { animate: true, duration: 1.5 });
+    };
+
+    // 5. Live Telemetry & Auto-Refresh
+    function syncTelemetry() {
+        fetch("/deliveries/track/api/{{ delivery.tracking_token }}")
+        .then(res => res.status === 404 ? window.location.reload() : res.json())
+        .then(data => {
+            // If completed, reload to show signature/summary
+            if (data.status === "Completed") {
+                window.location.reload();
+                return;
+            }
+
+            if (data && data.lat) {
+                const newPos = L.latLng(data.lat, data.lng);
+                marker.setLatLng(newPos);
+                
+                // Update line to dest
+                routingControl.setWaypoints([newPos, L.latLng(destLat, destLng)]);
+
+                if (followMode) map.panTo(newPos);
+
+                // UI Updates
+                document.getElementById('status-text').innerText = data.status;
+                document.getElementById('km-text').innerText = data.remaining_km;
+                document.getElementById('eta-text').innerText = data.eta_mins;
+                document.getElementById('prog-bar').style.width = data.progress + "%";
+                
+                const progText = document.getElementById('prog-percent');
+                if(progText) progText.innerText = data.progress + "% Arrived";
+            }
+        }).catch(() => console.log("Pulse Lost"));
+    }
+
+    setInterval(syncTelemetry, 5000);
+</script>
+
+<style>
+    .leaflet-routing-container { display: none !important; }
+    .pulse-marker {
+        background: #4f46e5;
+        width: 18px;
+        height: 18px;
+        border: 4px solid white;
+        border-radius: 50%;
+        box-shadow: 0 0 25px rgba(79, 70, 229, 0.7);
+        position: relative;
+    }
+    .pulse-marker::after {
+        content: "";
+        position: absolute;
+        top: -6px; left: -6px; right: -6px; bottom: -6px;
+        border: 2px solid #4f46e5;
+        border-radius: 50%;
+        animation: marker-pulse 2.5s infinite;
+        opacity: 0;
+    }
+    @keyframes marker-pulse {
+        0% { transform: scale(1); opacity: 0.6; }
+        100% { transform: scale(3); opacity: 0; }
+    }
+    .custom-marker { border: none !important; background: none !important; }
+    .dest-marker { display: flex; align-items: center; justify-content: center; pointer-events: none; }
+</style>
+{% endblock %}

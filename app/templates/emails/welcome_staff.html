@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: sans-serif; color: #1e293b; line-height: 1.6;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 20px;">
+        <h2 style="color: #4f46e5; text-transform: uppercase; letter-spacing: 1px;">Welcome to the Grid</h2>
+        <p>Hello <strong>{{ name }}</strong>,</p>
+        <p>You have been officially onboarded to <strong>{{ org_name }}</strong> on the QuikFlo Logistics Platform.</p>
+        
+        <div style="background-color: #f8fafc; padding: 15px; border-radius: 10px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px;"><strong>Your Operator Identity:</strong> {{ username }}</p>
+        </div>
+
+        <p>To access your command terminal, you must first verify your identity:</p>
+        
+        <a href="{{ verify_url }}" style="display: inline-block; background-color: #0f172a; color: #ffffff; padding: 15px 25px; text-decoration: none; border-radius: 10px; font-weight: bold; font-size: 14px; text-transform: uppercase;">Activate Staff Account</a>
+        
+        <p style="margin-top: 30px; font-size: 12px; color: #94a3b8;">If you were not expecting this invitation, please ignore this email.</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="max-w-md mx-auto mt-16 px-4 relative">
+    <a href="{{ url_for('auth_bp.login') }}" class="inline-flex items-center gap-2 mb-8 text-[10px] font-black text-slate-400 hover:text-indigo-600 transition-all uppercase tracking-widest group">
+        <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+        </svg>                                                                 
+        Back to Login
+    </a>
+
+    <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 bg-rose-600 rounded-[2rem] shadow-2xl mb-4 border-4 border-white text-white">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+            </svg>
+        </div>
+        <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase">Protocol <span class="text-rose-600">Sync</span></h2>
+    </div>
+
+    <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative">
+        <form action="{{ url_for('auth_bp.resend_activation') }}" method="POST" class="space-y-5">
+            <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Operator Email</label>
+                <input type="email" name="email" required
+                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 font-bold text-slate-700 outline-none transition-all"
+                       placeholder="Enter registered email">
+            </div>
+                                                                   
+            <button type="submit" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] hover:bg-rose-600 transition-all shadow-lg hover:shadow-rose-200">
+                Dispatch Link
+            </button>
+        </form>
+
+        <div class="mt-8 pt-8 border-t border-slate-50 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            Identity Recovery Protocol
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    Swal.fire({
+                        icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
+                        title: '{{ "SUCCESS" if category == "success" else "STATUS" }}',
+                        text: '{{ message }}',
+                        confirmButtonColor: '#e11d48',
+                        background: '#ffffff',
+                        customClass: {
+                            popup: 'rounded-[2rem]',
+                            title: 'font-black uppercase tracking-tighter text-2xl',
+                            confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
+                        }
+                    });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    });
+</script>
+{% endblock %}
