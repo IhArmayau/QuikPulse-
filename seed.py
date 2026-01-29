@@ -1,4 +1,4 @@
-from app import create_app
+from app.app import create_app
 from app.extensions import db
 from app.models import User, Plan, Organization, SystemConfig
 from werkzeug.security import generate_password_hash
@@ -32,7 +32,7 @@ def fix_postgresql_strftime():
 
 with app.app_context():
     print("🛠️ Starting QuikFlo Pulse Bootstrap...")
-
+    
     # 0. Ensure Tables Exist and Fix PostgreSQL compatibility
     db.create_all()
     fix_postgresql_strftime()
@@ -59,7 +59,7 @@ with app.app_context():
             db.session.add(new_plan)
             print(f"📦 Plan '{p_data['name']}' added.")
 
-    db.session.flush() 
+    db.session.flush()
     premium_plan = Plan.query.filter_by(name="Premium").first()
 
     # 3. Create the Founder Organization (HQ)
