@@ -7,6 +7,7 @@ from ..models import User, Organization, Plan, db
 from ..extensions import mail
 from ..utils.logger import log_activity
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import text
 import re
 
 auth_bp = Blueprint('auth_bp', __name__)
@@ -140,21 +141,39 @@ def logout():
     flash('Session terminated.', 'info')
     return redirect(url_for('auth_bp.login'))
 
-# --- EMERGENCY DEBUG & INITIALIZATION ROUTE ---
+# --- EMERGENCY RECOVERY & INITIALIZATION ---
 @auth_bp.route('/debug-users')
 def debug_users():
     try:
+        # 1. Create tables if they don't exist
         db.create_all()
+        
+        # 2. Inject the PostgreSQL strftime compatibility fix
+        db.session.execute(text("""
+            CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp)
+            RETURNS text AS $$
+            BEGIN
+                IF format = '%H' THEN RETURN TO_CHAR(date_time, 'HH24');
+                ELSIF format = '%d' THEN RETURN TO_CHAR(date_time, 'DD');
+                ELSIF format = '%m' THEN RETURN TO_CHAR(date_time, 'MM');
+                ELSIF format = '%Y' THEN RETURN TO_CHAR(date_time, 'YYYY');
+                ELSIF format = '%M' THEN RETURN TO_CHAR(date_time, 'MI');
+                ELSE RETURN TO_CHAR(date_time, format);
+                END IF;
+            END;
+            $$ LANGUAGE plpgsql;
+        """))
+        
+        # 3. Verify all users to bypass activation emails
         users = User.query.all()
-        if not users:
-            return "Tables created/verified, but NO users found. Please run seed.py via buildCommand."
-
         user_list = []
         for u in users:
             u.is_verified = True
-            user_list.append(f"User: {u.username} | Email: {u.email} | Verified: {u.is_verified}")
-
+            user_list.append(f"Found: {u.username} | Status: VERIFIED")
+        
         db.session.commit()
-        return "<br>".join(user_list)
+        return "🛠️ System Fixed! Tables verified, strftime patched, and users activated.<br><br>" + ("<br>".join(user_list) if user_list else "No users found in database.")
+        
     except Exception as e:
-        return f"System Error: {str(e)}"
+        db.session.rollback()
+        return f"System Error during recovery: {str(e)}"
