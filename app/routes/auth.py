@@ -18,7 +18,7 @@ def generate_slug(text):
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
     if current_user.is_authenticated:
-        return redirect(url_for('main_bp.dashboard'))
+        return redirect('/dashboard')
     if request.method == 'POST':
         username = request.form.get('username').strip()
         email = request.form.get('email').lower().strip()
@@ -103,7 +103,7 @@ def verify_email(token):
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('main_bp.dashboard'))
+        return redirect('/dashboard')
     if request.method == 'POST':
         identity = request.form.get('username').strip()
         password = request.form.get('password')
@@ -125,7 +125,9 @@ def login():
             log_activity("Authentication Success", target="Terminal Login")
             next_page = request.args.get('next')
             flash(f'Welcome back, Operator {user.username}.', 'success')
-            return redirect(next_page) if next_page and next_page.startswith('/') else redirect(url_for('main_bp.dashboard'))
+            
+            # Using hardcoded path to avoid url_for BuildErrors
+            return redirect(next_page) if next_page and next_page.startswith('/') else redirect('/dashboard')
 
         flash('Invalid Identity or Access Key.', 'danger')
     return render_template('pages/login.html')
@@ -142,18 +144,16 @@ def logout():
 @auth_bp.route('/debug-users')
 def debug_users():
     try:
-        # Create tables if they don't exist
         db.create_all()
-        
         users = User.query.all()
         if not users:
             return "Tables created/verified, but NO users found. Please run seed.py via buildCommand."
-            
+
         user_list = []
         for u in users:
             u.is_verified = True
             user_list.append(f"User: {u.username} | Email: {u.email} | Verified: {u.is_verified}")
-        
+
         db.session.commit()
         return "<br>".join(user_list)
     except Exception as e:
