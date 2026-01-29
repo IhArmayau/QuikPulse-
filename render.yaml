@@ -4,7 +4,8 @@ services:
     name: quikflo-pulse
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    # Added 'python seed.py' to run after requirements are installed
+    buildCommand: pip install -r requirements.txt && python seed.py
     startCommand: gunicorn run:app
     envVars:
       - key: DATABASE_URL
@@ -21,13 +22,13 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.1
 
-  # 2. Redis for Sessions (Speed & Performance)
+  # 2. Redis for Sessions
   - type: redis
     name: quikflo-redis
     plan: free
-    ipAllowList: [] # Internal access only (Secure)
+    ipAllowList: []
 
-# 3. Managed PostgreSQL Database (The "Vault")
+# 3. Managed PostgreSQL Database
 databases:
   - name: quikflo-db
     plan: free
