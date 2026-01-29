@@ -64,9 +64,10 @@ def trial_expired():
 @main_bp.route("/dashboard")
 @login_required
 def dashboard():
-    if str(current_user.role).lower() == 'founder' or getattr(current_user, 'is_founder', False):
-        return redirect(url_for('admin_bp.founder_dashboard'))
-
+    # --- REDIRECT REMOVED --- 
+    # This allows Founders/Admins to view the User Dashboard 
+    # without being kicked out to the admin panel.
+    
     if not check_subscription() and not session.get("impersonator_id"):
         return redirect(url_for('main_bp.trial_expired'))
 
@@ -143,15 +144,15 @@ def dashboard():
     )).order_by(Broadcast.created_at.desc()).first()
 
     return render_template("pages/dashboard.html",
-                        total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),
-                        outstanding_debt=float(outstanding_debt or 0), net_profit=float(collected_cash or 0) - float(total_exp or 0),
-                        total_expenses=float(total_exp or 0), hot_products=hot_products,
-                        products=all_products, customers=Customer.query.filter_by(org_id=org_id).all(),
-                        debtor_list=debtor_list, chart_labels=chart_labels,
-                        chart_data=chart_data, delivery_stats=delivery_stats,
-                        forecast_data=forecast_data, available_branches=available_branches,
-                        active_branch_id=branch_id, active_branch_name=active_branch_name,
-                        progress=progress_data, now=now, broadcast=broadcast)
+                           total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),
+                           outstanding_debt=float(outstanding_debt or 0), net_profit=float(collected_cash or 0) - float(total_exp or 0),
+                           total_expenses=float(total_exp or 0), hot_products=hot_products,
+                           products=all_products, customers=Customer.query.filter_by(org_id=org_id).all(),
+                           debtor_list=debtor_list, chart_labels=chart_labels,
+                           chart_data=chart_data, delivery_stats=delivery_stats,
+                           forecast_data=forecast_data, available_branches=available_branches,
+                           active_branch_id=branch_id, active_branch_name=active_branch_name,
+                           progress=progress_data, now=now, broadcast=broadcast)
 
 # --- THE SYNC SYSTEM ---
 @main_bp.route("/api/sync", methods=['POST'])
@@ -263,24 +264,19 @@ def billing():
 @login_required
 def submit_transfer():
     p_id = request.form.get('plan_id')
-    file = request.files.get('proof_img') # Matches name in modal
-
+    file = request.files.get('proof_img')
     if file and p_id:
         try:
-            # Upload to Cloudinary with organization folder structure
             upload_result = cloudinary.uploader.upload(
                 file,
                 folder=f"quikflo/subscriptions/{current_user.org_id}",
                 public_id=f"receipt_{current_user.id}_{p_id}_{int(datetime.now().timestamp())}"
             )
-
-            # CRITICAL FIX: Explicitly pull the full URL
             secure_url = upload_result.get('secure_url')
-
             new_req = SubscriptionRequest(
                 org_id=current_user.org_id,
                 plan_id=int(p_id),
-                proof_img=secure_url, # Stores the full cloud URL (https://...)
+                proof_img=secure_url,
                 user_id=current_user.id,
                 status='Pending',
                 request_date=datetime.now(timezone.utc)
@@ -293,8 +289,6 @@ def submit_transfer():
             flash(f"Upload failed: {str(e)}", "danger")
     else:
         flash("Missing plan selection or receipt file.", "warning")
-
-    # Redirect back to billing instead of dashboard
     return redirect(url_for('main_bp.billing'))
 
 @main_bp.route("/broadcast/dismiss/<int:broadcast_id>", methods=['POST'])
@@ -313,7 +307,7 @@ def add_sales_goal():
     if amount and end_date:
         SalesGoal.query.filter_by(org_id=current_user.org_id).update({"is_active": False})
         db.session.add(SalesGoal(org_id=current_user.org_id, target_amount=float(amount),
-                                end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
+                                 end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
         db.session.commit()
         flash("Goal set!", "success")
     return redirect(url_for('main_bp.dashboard'))
