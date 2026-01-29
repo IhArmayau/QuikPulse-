@@ -1,14 +1,16 @@
-// 1. PRODUCTION IMPORT: Path adjusted for root-level service worker execution
+// 1. PRODUCTION IMPORT
 importScripts('/static/js/dexie.js');
 
-const CACHE_NAME = 'quikflo-v1.7'; // Incremented to trigger update across all clients
+// Incrementing to v1.8 to force browser to update the Service Worker
+const CACHE_NAME = 'quikflo-v1.8'; 
 const ASSETS_TO_CACHE = [
-    '/',
+    '/', 
     '/static/js/tailwind.js',
     '/static/js/alpine.js',
     '/static/js/dexie.js',
     '/static/js/qrcode.js',
     '/static/js/signature_pad.js',
+    '/static/manifest.json',
     '/invoices/',
     '/customers/',
     '/inventory/'
@@ -20,12 +22,12 @@ db.version(1).stores({
     outbox: '++id, type, data, timestamp'
 });
 
-// INSTALL: Pre-cache UI shell and local JS libraries
+// INSTALL: Pre-cache UI shell
 self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            console.log('QuikFlo: Offline assets cached.');
+            console.log('QuikFlo: Pre-caching critical assets');
             return cache.addAll(ASSETS_TO_CACHE);
         })
     );
@@ -42,19 +44,26 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// FETCH: Stale-While-Revalidate Strategy
+// FETCH: Network-First with Offline Fallback
 self.addEventListener('fetch', (event) => {
+    // Skip non-GET requests and API calls (handled by Dexie/Background Sync)
     if (event.request.method !== 'GET' || event.request.url.includes('/api/')) return;
 
     event.respondWith(
-        caches.match(event.request).then((cachedResponse) => {
-            const fetchPromise = fetch(event.request).then((networkResponse) => {
+        fetch(event.request)
+            .then((networkResponse) => {
+                // If network is online, update the cache with the new version
                 const cln = networkResponse.clone();
                 caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cln));
                 return networkResponse;
-            });
-            return cachedResponse || fetchPromise;
-        })
+            })
+            .catch(() => {
+                // IF OFFLINE: Try to find the page in cache
+                return caches.match(event.request).then((cachedResponse) => {
+                    // Return cached page OR fallback to the main dashboard root '/'
+                    return cachedResponse || caches.match('/');
+                });
+            })
     );
 });
 
@@ -65,7 +74,7 @@ self.addEventListener('sync', (event) => {
     }
 });
 
-// MANUAL SYNC
+// MANUAL SYNC (via Alpine.js/UI)
 self.addEventListener('message', (event) => {
     if (event.data.type === 'FORCE_SYNC') {
         syncOutbox();
@@ -73,7 +82,7 @@ self.addEventListener('message', (event) => {
 });
 
 /**
- * Optimized Batch Sync: Groups all offline data and sends to unified /api/sync
+ * Optimized Batch Sync Logic
  */
 async function syncOutbox() {
     const pendingItems = await db.outbox.toArray();
@@ -81,7 +90,6 @@ async function syncOutbox() {
 
     broadcastMessage({ type: 'SYNC_START' });
 
-    // Group data into the format expected by main.py /api/sync
     const syncPayload = {
         customers: pendingItems.filter(i => i.type === 'CREATE_CUSTOMER').map(i => i.data),
         invoices: pendingItems.filter(i => i.type === 'CREATE_INVOICE').map(i => i.data)
@@ -96,21 +104,15 @@ async function syncOutbox() {
 
         if (response.ok) {
             const result = await response.json();
-
-            // Clear only the items that were successfully synced
             await db.outbox.clear();
-
             broadcastMessage({
                 type: 'SYNC_COMPLETED',
                 count: (result.counts.invoices || 0) + (result.counts.customers || 0),
                 status: 'success'
             });
-        } else {
-            console.error("Server rejected sync batch.");
-            broadcastMessage({ type: 'SYNC_ERROR', message: 'Server rejected data' });
         }
     } catch (error) {
-        console.error("Sync fetch failed:", error);
+        console.error("Sync failed:", error);
         broadcastMessage({ type: 'SYNC_ERROR', message: 'Network connection lost' });
     }
 }
