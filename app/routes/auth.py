@@ -23,7 +23,7 @@ def register():
         business_name = request.form.get('business_name') or f"{username} Logistics"
         email = request.form.get('email', f"{username}@quikflo.io").lower().strip()
         if User.query.filter_by(username=username).first():
-            flash('This identity node already exists.', 'danger')
+            flash('Identity node exists.', 'danger')
             return redirect(url_for('auth_bp.register'))
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
@@ -34,7 +34,7 @@ def register():
             db.session.add(new_user)
             db.session.commit()
             return redirect(url_for('auth_bp.login'))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
             flash('Init failed.', 'danger')
     return render_template('pages/register.html')
@@ -53,15 +53,15 @@ def login():
         flash('Invalid Credentials.', 'danger')
     return render_template('pages/login.html')
 
-# --- TEMPLATE COMPATIBILITY ROUTES ---
-@auth_bp.route('/reset-password', methods=['GET', 'POST'])
-@auth_bp.route('/reset_password', methods=['GET', 'POST'])
-def reset_password():
-    return "Offline. Contact HQ."
+# --- MATCHING TEMPLATE ENDPOINTS ---
+@auth_bp.route('/reset-request', methods=['GET', 'POST'])
+def reset_request():
+    return render_template('pages/reset_request.html')
 
-@auth_bp.route('/reset-password-request', methods=['GET', 'POST'])
-def reset_password_request():
-    return "Offline. Contact HQ."
+@auth_bp.route('/resend-activation')
+def resend_activation():
+    flash('Activation protocol re-sent to console.', 'info')
+    return redirect(url_for('auth_bp.login'))
 
 @auth_bp.route('/reset-password/<token>', methods=['GET', 'POST'])
 def reset_token(token):
