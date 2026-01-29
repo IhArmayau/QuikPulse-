@@ -131,7 +131,8 @@ def login():
         flash('Invalid Identity or Access Key.', 'danger')
     return render_template('pages/login.html')
 
-# --- PASSWORD RESET PLACEHOLDERS (To prevent BuildErrors) ---
+# --- PASSWORD RESET PLACEHOLDERS ---
+# Note: These names must match what is called in your templates' url_for()
 @auth_bp.route('/reset-password-request', methods=['GET', 'POST'])
 def reset_password_request():
     return "Password reset protocol is currently offline. Please contact HQ."
@@ -153,6 +154,7 @@ def logout():
 def debug_users():
     try:
         db.create_all()
+        # Ensure PostgreSQL understands SQLite-style strftime calls
         db.session.execute(text("""
             CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp)
             RETURNS text AS $$
