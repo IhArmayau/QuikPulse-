@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /invoices/
+Disallow: /customers/
+Disallow: /inventory/
+Disallow: /analytics/
+Allow: /auth/login
+Allow: /static/

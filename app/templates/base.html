@@ -7,12 +7,19 @@
 }" :class="{ 'dark': darkMode }" @online.window="isOnline = true" @offline.window="isOnline = false" x-init="updatePendingCount()">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>{{ app_name }} | Command Center</title>
+    
     <meta name="theme-color" content="#4f46e5">
-    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-192x192.png') }}">
-    <meta name="apple-mobile-web-app-status-bar" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="QuikFlo">
+    
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/static/img/icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/icon-192x192.png">
+
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
     <script>
         tailwind.config = {
@@ -85,8 +92,7 @@
                 </div>
                 <button onclick="closeSyncModal()" class="w-full py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-colors">Dismiss</button>
             </div>
-        </div>
-    </div>
+        </div>                                                             </div>
 
     <div x-show="!isOnline" x-cloak class="bg-rose-600 text-white py-2 px-4 text-center font-black uppercase text-[10px] tracking-[0.2em] sticky top-0 z-[110] animate-pulse">
         Offline Mode Active: Changes will sync when network returns
@@ -95,10 +101,8 @@
     <div id="flash-container" class="fixed top-5 right-5 z-[200] flex flex-col gap-3 pointer-events-none">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
-                {% for category, message in messages %}
-                <div class="flash-msg pointer-events-auto bg-white dark:bg-slate-800 border-l-4 {{ 'border-emerald-500' if category == 'success' else 'border-rose-500' }} shadow-2xl rounded-xl p-4 min-w-[300px] flex items-center gap-3 border-y border-r border-transparent dark:border-slate-700">
-                    <div class="flex-1">
-                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">{{ category }}</p>
+                {% for category, message in messages %}                                <div class="flash-msg pointer-events-auto bg-white dark:bg-slate-800 border-l-4 {{ 'border-emerald-500' if category == 'success' else 'border-rose-500' }} shadow-2xl rounded-xl p-4 min-w-[300px] flex items-center gap-3 border-y border-r border-transparent dark:border-slate-700">
+                    <div class="flex-1">                                                       <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">{{ category }}</p>
                         <p class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ message }}</p>
                     </div>
                     <button onclick="this.parentElement.remove()" class="text-slate-300 hover:text-rose-500 transition-colors">✕</button>
@@ -111,11 +115,9 @@
     {% set is_public = (request.endpoint == 'tracking_bp.public_track' or request.endpoint == 'invoices_bp.public_receipt') %}
     {% set show_sidebar = (current_user.is_authenticated and not is_public) %}
 
-    {% if current_user.is_authenticated %}
-        {% set user_role = current_user.role | lower %}
+    {% if current_user.is_authenticated %}                                     {% set user_role = current_user.role | lower %}
         {% set is_founder = (user_role == 'founder' or current_user.is_founder or session.get('impersonator_id') or (current_user.username | upper == 'FOUNDER')) %}
-        {% set is_admin = (user_role == 'admin' or is_founder) %}
-        {% set sub_active = (current_user.subscription_active or is_founder) %}
+        {% set is_admin = (user_role == 'admin' or is_founder) %}              {% set sub_active = (current_user.subscription_active or is_founder) %}
     {% else %}
         {% set sub_active = false %}
         {% set is_founder = false %}
@@ -149,8 +151,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </div>
                     <input type="text" x-model="searchQuery" placeholder="Search operations..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all">
-                </div>
-            </div>
+                </div>                                                             </div>
 
             <nav class="flex-1 space-y-1 overflow-y-auto custom-scrollbar pr-1">
                 {% if is_founder %}
@@ -163,12 +164,9 @@
                 </div>
                 {% endif %}
 
-                <div x-show="!searchQuery || 'control tower fleet command dispatch queue analytics intel'.includes(searchQuery.toLowerCase())">
-                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Operations</p>
+                <div x-show="!searchQuery || 'control tower fleet command dispatch queue analytics intel'.includes(searchQuery.toLowerCase())">                                                                                          <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Operations</p>
                     <a x-show="!searchQuery || 'control tower'.includes(searchQuery.toLowerCase())" href="{{ url_for('main_bp.dashboard') }}" class="nav-link {{ 'active' if active_page == 'main_bp.dashboard' }} {{ 'locked' if not sub_active }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                        Control Tower {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
-                    </a>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>                                                      Control Tower {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}                                                   </a>
                     <a x-show="!searchQuery || 'fleet command'.includes(searchQuery.toLowerCase())" href="{{ url_for('tracking_bp.tracking') }}" class="nav-link {{ 'active' if active_page == 'tracking_bp.tracking' }} {{ 'locked' if not sub_active }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         Fleet Command {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
@@ -184,19 +182,15 @@
                 </div>
 
                 <div class="py-2" x-show="!searchQuery || 'billing ledger crm directory history archive'.includes(searchQuery.toLowerCase())">
-                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Commercial</p>
-                    <a x-show="!searchQuery || 'billing ledger'.includes(searchQuery.toLowerCase())" href="{{ url_for('invoices_bp.invoices') }}" class="nav-link {{ 'active' if active_page == 'invoices_bp.invoices' }} {{ 'locked' if not sub_active }}">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Commercial</p>                                           <a x-show="!searchQuery || 'billing ledger'.includes(searchQuery.toLowerCase())" href="{{ url_for('invoices_bp.invoices') }}" class="nav-link {{ 'active' if active_page == 'invoices_bp.invoices' }} {{ 'locked' if not sub_active }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         Billing Ledger {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                     </a>
                     <a x-show="!searchQuery || 'crm directory'.includes(searchQuery.toLowerCase())" href="{{ url_for('customers_bp.customers') }}" class="nav-link {{ 'active' if active_page == 'customers_bp.customers' }} {{ 'locked' if not sub_active }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                        CRM Directory {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
-                    </a>
+                        CRM Directory {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}                                                   </a>
                     <a x-show="!searchQuery || 'history archive'.includes(searchQuery.toLowerCase())" href="{{ url_for('deliveries_bp.history') }}" class="nav-link {{ 'active' if active_page == 'deliveries_bp.history' }} {{ 'locked' if not sub_active }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Audit Archive {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
-                    </a>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>                                                                                    Audit Archive {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}                                                   </a>
                 </div>
 
                 <div class="py-2" x-show="!searchQuery || 'stock control branches nodes'.includes(searchQuery.toLowerCase())">
@@ -210,8 +204,7 @@
                         Store Outlets {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                     </a>
                 </div>
-
-                <div class="py-2" x-show="!searchQuery || 'staff access subscription business settings my profile'.includes(searchQuery.toLowerCase())">
+                                                                                       <div class="py-2" x-show="!searchQuery || 'staff access subscription business settings my profile'.includes(searchQuery.toLowerCase())">
                     <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Administration</p>
                     {% if is_admin %}
                     <a x-show="!searchQuery || 'staff access'.includes(searchQuery.toLowerCase())" href="{{ url_for('users_bp.list_users') }}" class="nav-link {{ 'active' if active_page == 'users_bp.list_users' }} {{ 'locked' if not sub_active }}">
@@ -225,10 +218,7 @@
                     <a x-show="!searchQuery || 'business settings'.includes(searchQuery.toLowerCase())" href="{{ url_for('main_bp.settings') }}" class="nav-link {{ 'active' if active_page == 'main_bp.settings' }} {{ 'locked' if not sub_active }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         Business Settings {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
-                    </a>
-                    {% endif %}
-                    <a x-show="!searchQuery || 'my profile'.includes(searchQuery.toLowerCase())" href="{{ url_for('main_bp.profile') }}" class="nav-link {{ 'active' if active_page == 'my_bp.profile' }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                    </a>                                                                   {% endif %}                                                            <a x-show="!searchQuery || 'my profile'.includes(searchQuery.toLowerCase())" href="{{ url_for('main_bp.profile') }}" class="nav-link {{ 'active' if active_page == 'my_bp.profile' }}">                                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                         My Profile
                     </a>
                 </div>
@@ -271,20 +261,15 @@
                 </div>
             </div>
         </div>
-    </aside>
-    {% endif %}
+    </aside>                                                               {% endif %}
 
-    <main class="{{ 'md:ml-72' if show_sidebar else '' }} min-h-screen flex flex-col">
-        <div class="flex-grow max-w-7xl mx-auto p-4 md:p-10 w-full">
+    <main class="{{ 'md:ml-72' if show_sidebar else '' }} min-h-screen flex flex-col">                                                                <div class="flex-grow max-w-7xl mx-auto p-4 md:p-10 w-full">
             {% block content %}{% endblock %}
         </div>
-        {% include 'includes/_footer.html' %}
-    </main>
-
-    <script>
+        {% include 'includes/_footer.html' %}                              </main>
+                                                                           <script>
         function initAlertDismissal() {
-            const alerts = document.querySelectorAll('.flash-msg');
-            alerts.forEach(alert => {
+            const alerts = document.querySelectorAll('.flash-msg');                alerts.forEach(alert => {
                 setTimeout(() => {
                     if(alert) {
                         alert.style.opacity = '0';
@@ -296,146 +281,94 @@
         }
         document.addEventListener('DOMContentLoaded', initAlertDismissal);
 
-        const db = new Dexie("QuikFlo_Offline");
-        db.version(3).stores({
-            outbox: '++id, type, url, data, timestamp',
-            inventory_cache: 'id, name, sku',
-            branches_cache: 'id, name',
-            customers_cache: 'id, name, phone'
+        const db = new Dexie("QuikFlo_Offline");                               db.version(3).stores({
+            outbox: '++id, type, url, data, timestamp',                            inventory_cache: 'id, name, sku',
+            branches_cache: 'id, name',                                            customers_cache: 'id, name, phone'
         });
 
-        const SyncManager = {
-            pushLocalDataToServer: async function() {
-                if (!navigator.onLine) return;
+        const SyncManager = {                                                      pushLocalDataToServer: async function() {                                  if (!navigator.onLine) return;
                 const root = document.querySelector('[x-data]');
                 const alpineData = root ? Alpine.$data(root) : null;
-                const pendingItems = await db.outbox.toArray();
-                if (pendingItems.length === 0) {
-                    if (alpineData) alpineData.isSyncing = false;
-                    return;
-                }
-                if (alpineData) alpineData.isSyncing = true;
-                try {
-                    for (const item of pendingItems) {
-                        let endpoint = item.url || "";
+                const pendingItems = await db.outbox.toArray();                        if (pendingItems.length === 0) {                                           if (alpineData) alpineData.isSyncing = false;
+                    return;                                                            }
+                if (alpineData) alpineData.isSyncing = true;                           try {                                                                      for (const item of pendingItems) {                                         let endpoint = item.url || "";
                         if (!endpoint) {
-                            switch(item.type) {
-                                case 'invoice': endpoint = "/invoices/create_api"; break;
-                                case 'customer': endpoint = "/customers/add_api"; break;
-                                case 'inventory_add': endpoint = "/inventory/add"; break;
+                            switch(item.type) {                                                        case 'invoice': endpoint = "/invoices/create_api"; break;                                                                                     case 'customer': endpoint = "/customers/add_api"; break;                                                                                      case 'inventory_add': endpoint = "/inventory/add"; break;
                                 case 'branch_update': endpoint = "/branches/update_api"; break;
                                 case 'branch_add': endpoint = "/branches/add"; break;
                                 case 'inventory_transfer': endpoint = "/inventory/transfer_stock"; break;
                                 case 'staff_onboard': endpoint = "/users/add_api"; break;
                                 default: endpoint = "/api/sync";
                             }
-                        }
-
+                        }                                              
                         const response = await fetch(endpoint, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
+                            method: 'POST',                                                        headers: {                                                                 'Content-Type': 'application/json',
                                 'X-Requested-With': 'XMLHttpRequest'
                             },
-                            body: JSON.stringify(item.data)
-                        });
-
-                        if (response.ok) {
+                            body: JSON.stringify(item.data)                                    });
+                                                                                               if (response.ok) {
                             await db.outbox.delete(item.id);
                         } else {
                             console.error(`Sync failed for ${item.type}:`, await response.text());
-                        }
-                    }
+                        }                                                                  }
 
                     if (alpineData) {
-                        alpineData.isSyncing = false;
-                        updatePendingCount();
-                        const finalCount = await db.outbox.count();
-                        if (finalCount === 0) showSyncSuccess(pendingItems.length);
+                        alpineData.isSyncing = false;                                          updatePendingCount();                                                  const finalCount = await db.outbox.count();                            if (finalCount === 0) showSyncSuccess(pendingItems.length);
                     }
                     SyncManager.refreshCaches();
                     if (window.location.pathname.includes('/inventory/list') ||
-                        window.location.pathname.includes('/branches') ||
-                        window.location.pathname.includes('/users')) {
-                        setTimeout(() => window.location.reload(), 800);
-                    }
+                        window.location.pathname.includes('/branches') ||                                                                                             window.location.pathname.includes('/users')) {                         setTimeout(() => window.location.reload(), 800);                                                                                          }
                 } catch (err) {
-                    console.error("Sync failed:", err);
-                    if (alpineData) alpineData.isSyncing = false;
-                }
-            },
-            refreshCaches: async function() {
-                if (!navigator.onLine) return;
+                    console.error("Sync failed:", err);                                    if (alpineData) alpineData.isSyncing = false;                      }
+            },                                                                     refreshCaches: async function() {                                          if (!navigator.onLine) return;
                 try {
-                    const [inv, br] = await Promise.all([
-                        fetch('/inventory/api/list').then(r => r.ok ? r.json() : null),
-                        fetch('/branches/api/list').then(r => r.ok ? r.json() : null)
-                    ]);
-                    if (inv) {
+                    const [inv, br] = await Promise.all([                                      fetch('/inventory/api/list').then(r => r.ok ? r.json() : null),
+                        fetch('/branches/api/list').then(r => r.ok ? r.json() : null)                                                                             ]);                                                                    if (inv) {
                         await db.inventory_cache.clear();
                         await db.inventory_cache.bulkAdd(inv.products || inv);
-                    }
-                    if (br) {
-                        await db.branches_cache.clear();
+                    }                                                                      if (br) {                                                                  await db.branches_cache.clear();
                         await db.branches_cache.bulkAdd(br.branches || br);
                     }
-                } catch (e) { console.warn("Cache refresh failed"); }
-            }
-        };
-
+                } catch (e) { console.warn("Cache refresh failed"); }              }
+        };                                                             
         async function updatePendingCount() {
             const count = await db.outbox.count();
-            const root = document.querySelector('[x-data]');
-            if(window.Alpine && root) {
-                const alpineData = Alpine.$data(root);
+            const root = document.querySelector('[x-data]');                       if(window.Alpine && root) {                                                const alpineData = Alpine.$data(root);
                 if(alpineData) {
                     alpineData.pendingSyncCount = count;
                     alpineData.isOnline = navigator.onLine;
                 }
-            }
-        }
-
+            }                                                                  }                                                              
         async function triggerManualSync() {
             if (!navigator.onLine) return;
             await SyncManager.pushLocalDataToServer();
-        }
-
-        function showSyncSuccess(count) {
-            const modal = document.getElementById('sync-success-modal');
-            const countSpan = document.getElementById('sync-stat-count');
-            if(countSpan) countSpan.innerText = count;
-            if(modal) modal.classList.remove('hidden');
-        }
-
+        }                                                              
+        function showSyncSuccess(count) {                                          const modal = document.getElementById('sync-success-modal');
+            const countSpan = document.getElementById('sync-stat-count');                                                                                 if(countSpan) countSpan.innerText = count;                             if(modal) modal.classList.remove('hidden');                        }                                                              
         function closeSyncModal() {
             const modal = document.getElementById('sync-success-modal');
-            if(modal) modal.classList.add('hidden');
-        }
+            if(modal) modal.classList.add('hidden');                           }
 
+        // PRODUCTION FIX: Registering from root /sw.js to ensure full site coverage
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register("{{ url_for('static', filename='js/sw.js') }}").then(reg => {
+                // Pointing specifically to the root route served by app.py
+                navigator.serviceWorker.register("/sw.js", { scope: '/' }).then(reg => {
+                    console.log("QuikFlo: Offline Mode Protocol Active with scope: ", reg.scope);
                     navigator.serviceWorker.addEventListener('message', event => {
                         const root = document.querySelector('[x-data]');
                         const alpineData = root ? Alpine.$data(root) : null;
-                        if (event.data.type === 'SYNC_START' && alpineData) alpineData.isSyncing = true;
-                        if (event.data.type === 'SYNC_COMPLETED' && alpineData) {
+                        if (event.data.type === 'SYNC_START' && alpineData) alpineData.isSyncing = true;                                                              if (event.data.type === 'SYNC_COMPLETED' && alpineData) {
                             alpineData.isSyncing = false;
-                            updatePendingCount();
-                            showSyncSuccess(event.data.count || 0);
+                            updatePendingCount();                                                  showSyncSuccess(event.data.count || 0);
                         }
                     });
                 });
             });
         }
 
-        window.addEventListener('online', SyncManager.pushLocalDataToServer);
-        window.addEventListener('load', () => {
-            updatePendingCount();
-            SyncManager.pushLocalDataToServer();
-            SyncManager.refreshCaches();
-        });
-        setInterval(updatePendingCount, 3000);
-    </script>
+        window.addEventListener('online', SyncManager.pushLocalDataToServer);                                                                         window.addEventListener('load', () => {                                    updatePendingCount();
+            SyncManager.pushLocalDataToServer();                                   SyncManager.refreshCaches();
+        });                                                                    setInterval(updatePendingCount, 3000);                             </script>
 </body>
 </html>

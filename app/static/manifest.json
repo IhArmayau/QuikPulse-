@@ -1,21 +1,27 @@
 {
   "name": "QuikFlo Business Manager",
   "short_name": "QuikFlo",
+  "id": "/?source=pwa",
   "description": "Business Management & Invoicing for Kano Markets",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#4f46e5",
   "theme_color": "#4f46e5",
+  "categories": ["business", "finance"],
   "icons": [
     {
-      "src": "/static/img/icon-192.png",
+      "src": "/static/img/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "/static/img/icon-512.png",
+      "src": "/static/img/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

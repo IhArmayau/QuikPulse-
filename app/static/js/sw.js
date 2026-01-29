@@ -1,7 +1,7 @@
-// 1. LOCAL IMPORT: No internet required to start the worker
+// 1. PRODUCTION IMPORT: Path adjusted for root-level service worker execution
 importScripts('/static/js/dexie.js');
 
-const CACHE_NAME = 'quikflo-v1.6'; // Incremented version to force update
+const CACHE_NAME = 'quikflo-v1.7'; // Incremented to trigger update across all clients
 const ASSETS_TO_CACHE = [
     '/',
     '/static/js/tailwind.js',
@@ -96,9 +96,9 @@ async function syncOutbox() {
 
         if (response.ok) {
             const result = await response.json();
-            
+
             // Clear only the items that were successfully synced
-            await db.outbox.clear(); 
+            await db.outbox.clear();
 
             broadcastMessage({
                 type: 'SYNC_COMPLETED',

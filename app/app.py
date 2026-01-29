@@ -3,7 +3,7 @@ import redis
 import cloudinary
 import cloudinary.uploader
 from dotenv import load_dotenv
-from flask import Flask, redirect, url_for, session, render_template, request, make_response
+from flask import Flask, redirect, url_for, session, render_template, request, make_response, send_from_directory
 from flask_login import current_user, login_user
 from flask_session import Session
 from flask_migrate import Migrate
@@ -23,25 +23,20 @@ def create_app():
     app.config.from_object(Config)
 
     # --- DATABASE FALLBACK LOGIC ---
-    # Detect if we can use PostgreSQL, otherwise switch to SQLite for local/Termux
     original_db_url = os.getenv('DATABASE_URL', '')
-    
-    # Handle the 'postgres://' vs 'postgresql://' fix for modern SQLAlchemy
     if original_db_url.startswith("postgres://"):
         original_db_url = original_db_url.replace("postgres://", "postgresql://", 1)
 
     try:
-        import psycopg2
         if not original_db_url:
             raise ImportError("DATABASE_URL not set")
         app.config['SQLALCHEMY_DATABASE_URI'] = original_db_url
     except (ImportError, Exception):
-        # Fallback to SQLite if psycopg2 is missing or no DB URL is provided
         sqlite_path = os.path.join(app.root_path, 'quikflo.db')
         app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{sqlite_path}'
         print(f"⚠️  PostgreSQL driver/URL not found. Using local SQLite: {sqlite_path}")
 
-    # 2. SPEED OPTIMIZATION (CDN-LIKE COMPRESSION)
+    # 2. SPEED OPTIMIZATION
     Compress(app)
 
     # 3. CLOUDINARY INITIALIZATION
@@ -62,13 +57,13 @@ def create_app():
         app.config['SESSION_TYPE'] = 'redis'
         app.config['SESSION_REDIS'] = redis_conn
     except Exception as e:
-        print(f"📡 Redis connection failed: {e}. Falling back to filesystem sessions.")
+        print(f"📡 Redis connection failed: {e}. Falling back to filesystem.")
         app.task_queue = None
         app.config['SESSION_TYPE'] = 'filesystem'
 
     Session(app)
 
-    # SaaS Asset Paths
+    # Asset Paths
     app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static/uploads/signatures')
     app.config['LOGO_FOLDER'] = os.path.join(app.root_path, 'static/uploads/logos')
     app.config['INVOICE_FOLDER'] = os.path.join(app.root_path, 'static/uploads/invoices')
@@ -88,7 +83,6 @@ def create_app():
         except (ValueError, TypeError):
             return None
 
-    # --- PRODUCTION DATABASE FIX ---
     @app.teardown_appcontext
     def shutdown_session(exception=None):
         db.session.remove()
@@ -98,35 +92,26 @@ def create_app():
     def forbidden_error(error):
         return render_template('errors/403.html'), 403
 
-    @app.errorhandler(410)
-    def gone_error(error):
-        return make_response("Access Expired: This session has ended.", 410)
-
     # 6. Global Middleware
     @app.before_request
     def handle_global_access():
         if session.get('impersonator_id') and current_user.is_authenticated:
             current_user.is_active = True
             current_user.is_verified = True
-            if current_user.organization:
-                current_user.organization.is_active = True
 
         from app.models import SystemConfig
         try:
             config = SystemConfig.query.first()
             if config and config.maintenance_mode:
                 if request.endpoint and 'static' not in request.endpoint and 'auth_bp' not in request.endpoint:
-                    is_founder = current_user.is_authenticated and (
-                        getattr(current_user, 'is_founder', False) or session.get('impersonator_id')
-                    )
+                    is_founder = current_user.is_authenticated and (getattr(current_user, 'is_founder', False) or session.get('impersonator_id'))
                     if not is_founder:
                         return render_template('errors/maintenance.html'), 503
-        except (exc.SQLAlchemyError, Exception):
+        except:
             pass
 
     # 7. Register Blueprints
     from app.routes.auth import auth_bp
-    from app.routes.main import main_bp
     from app.routes.admin import admin_bp
     from app.routes.customers import customers_bp
     from app.routes.invoices import invoices_bp
@@ -137,8 +122,14 @@ def create_app():
     from app.routes.branches import branches_bp
     from app.routes.users import users_bp
 
+    # Check if main_bp exists, if not, we gracefully skip to avoid crash
+    try:
+        from app.routes.main import main_bp
+        app.register_blueprint(main_bp)
+    except ImportError:
+        print("ℹ️  main_bp not found, skipping registration.")
+
     app.register_blueprint(auth_bp)
-    app.register_blueprint(main_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(customers_bp, url_prefix='/customers')
     app.register_blueprint(invoices_bp, url_prefix='/invoices')
@@ -149,22 +140,37 @@ def create_app():
     app.register_blueprint(branches_bp, url_prefix='/branches')
     app.register_blueprint(users_bp, url_prefix='/users')
 
+    # FIX: Root route uses direct path to bypass url_for errors
     @app.route('/')
     def index():
         if current_user.is_authenticated:
-            return redirect(url_for('main_bp.dashboard'))
+            return redirect('/dashboard')
         return redirect(url_for('auth_bp.login'))
+
+    # PRODUCTION PWA & SEO ROUTES
+    @app.route('/sw.js')
+    def serve_sw():
+        response = make_response(app.send_static_file('js/sw.js'))
+        response.headers['Service-Worker-Allowed'] = '/'
+        response.headers['Content-Type'] = 'application/javascript'
+        return response
+
+    @app.route('/manifest.json')
+    def serve_manifest():
+        return app.send_static_file('manifest.json')
+
+    @app.route('/robots.txt')
+    def serve_robots():
+        return app.send_static_file('robots.txt')
 
     # 8. Global Context Processor
     @app.context_processor
     def inject_global_vars():
         from datetime import datetime, timezone
         from app.models import SystemConfig
-
         display_name = "QuikFlo Pulse"
         org = None
         sys_config = None
-
         try:
             sys_config = SystemConfig.query.first()
             if current_user.is_authenticated:
@@ -172,9 +178,8 @@ def create_app():
                     display_name = "QuikFlo Pulse Ops"
                 else:
                     org = getattr(current_user, 'organization', None)
-                    if org:
-                        display_name = org.name
-        except (exc.SQLAlchemyError, Exception):
+                    if org: display_name = org.name
+        except:
             pass
 
         return {
