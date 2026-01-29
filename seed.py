@@ -3,11 +3,39 @@ from app.extensions import db
 from app.models import User, Plan, Organization, SystemConfig
 from werkzeug.security import generate_password_hash
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import text
 
 app = create_app()
 
+def fix_postgresql_strftime():
+    """Injects a compatibility function to make PostgreSQL support strftime"""
+    try:
+        db.session.execute(text("""
+            CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp)
+            RETURNS text AS $$
+            BEGIN
+                IF format = '%H' THEN RETURN TO_CHAR(date_time, 'HH24');
+                ELSIF format = '%d' THEN RETURN TO_CHAR(date_time, 'DD');
+                ELSIF format = '%m' THEN RETURN TO_CHAR(date_time, 'MM');
+                ELSIF format = '%Y' THEN RETURN TO_CHAR(date_time, 'YYYY');
+                ELSIF format = '%M' THEN RETURN TO_CHAR(date_time, 'MI');
+                ELSE RETURN TO_CHAR(date_time, format);
+                END IF;
+            END;
+            $$ LANGUAGE plpgsql;
+        """))
+        db.session.commit()
+        print("🛠️ PostgreSQL strftime compatibility function installed.")
+    except Exception as e:
+        db.session.rollback()
+        print(f"⚠️ Note: Could not inject strftime function (might already exist): {e}")
+
 with app.app_context():
     print("🛠️ Starting QuikFlo Pulse Bootstrap...")
+
+    # 0. Ensure Tables Exist and Fix PostgreSQL compatibility
+    db.create_all()
+    fix_postgresql_strftime()
 
     # 1. Initialize System Config
     sys_config = SystemConfig.query.first()
@@ -16,7 +44,7 @@ with app.app_context():
         db.session.add(sys_config)
         print("✅ System Config initialized.")
 
-    # 2. SaaS Plans (Seed these first so we can assign one to the Founder)
+    # 2. SaaS Plans
     print("💳 Seeding SaaS Plans...")
     plans_data = [
         {"name": "Starter", "price": 5000.0, "invoice_limit": 500, "deliveries_per_month": 150, "max_branches": 2, "staff_limit": 5, "customers": 500, "inventory_products": 1000, "branding": False},
@@ -30,21 +58,21 @@ with app.app_context():
             new_plan = Plan(**p_data)
             db.session.add(new_plan)
             print(f"📦 Plan '{p_data['name']}' added.")
-    
-    db.session.flush() # Ensure plans are in the DB before we query for one
+
+    db.session.flush() 
     premium_plan = Plan.query.filter_by(name="Premium").first()
 
     # 3. Create the Founder Organization (HQ)
     hq = Organization.query.filter_by(slug="hq").first()
     if not hq:
         hq = Organization(
-            name="QuikFlo Pulse HQ", 
-            slug="hq", 
+            name="QuikFlo Pulse HQ",
+            slug="hq",
             address="Kano, Nigeria",
             phone="0800-PULSE"
         )
         db.session.add(hq)
-        db.session.flush() 
+        db.session.flush()
         print("✅ HQ Organization created.")
 
     # 4. Create Habibu (The Founder)
@@ -60,14 +88,13 @@ with app.app_context():
             is_verified=True,
             is_active=True,
             org_id=hq.id,
-            plan_id=premium_plan.id if premium_plan else None, # Assigning Premium Plan
+            plan_id=premium_plan.id if premium_plan else None,
             plan_name="Premium",
             subscription_end=datetime.now(timezone.utc) + timedelta(days=36500)
         )
         db.session.add(founder)
         print(f"👤 Founder account for {founder.name} created with Premium Plan.")
     else:
-        # If founder exists but has no plan, update it
         if premium_plan and not founder.plan_id:
             founder.plan_id = premium_plan.id
             founder.plan_name = "Premium"
