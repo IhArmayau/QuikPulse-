@@ -1,13 +1,10 @@
 from flask import session, Blueprint, render_template, redirect, url_for, request, flash, current_app
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import login_user, logout_user, login_required, current_user
-from flask_mail import Message
 from itsdangerous import URLSafeTimedSerializer
 from ..models import User, Organization, Plan, db
-from ..extensions import mail
-from ..utils.logger import log_activity
-from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
+from datetime import datetime, timedelta, timezone
 import re
 
 auth_bp = Blueprint('auth_bp', __name__)
@@ -22,84 +19,27 @@ def register():
         return redirect('/dashboard')
     if request.method == 'POST':
         username = request.form.get('username').strip()
-        email = request.form.get('email').lower().strip()
         password = request.form.get('password')
         business_name = request.form.get('business_name') or f"{username} Logistics"
-
+        email = request.form.get('email', f"{username}@quikflo.io").lower().strip()
         if User.query.filter_by(username=username).first():
             flash('This identity node already exists in the grid.', 'danger')
             return redirect(url_for('auth_bp.register'))
-
-        if User.query.filter_by(email=email).first():
-            flash('This email is already associated with an account.', 'danger')
-            return redirect(url_for('auth_bp.register'))
-
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
-            new_org = Organization(
-                name=business_name,
-                slug=generate_slug(business_name),
-                is_active=True,
-                plan_id=starter_plan.id if starter_plan else None,
-                plan_type="Starter"
-            )
+            new_org = Organization(name=business_name, slug=generate_slug(business_name), is_active=True, plan_id=starter_plan.id if starter_plan else None, plan_type="Starter")
             db.session.add(new_org)
             db.session.flush()
-
             trial_expiry = datetime.now(timezone.utc) + timedelta(days=15)
-
-            new_user = User(
-                username=username,
-                email=email,
-                password=generate_password_hash(password),
-                org_id=new_org.id,
-                role="admin",
-                is_founder=True,
-                subscription_end=trial_expiry,
-                is_verified=False
-            )
+            new_user = User(username=username, email=email, password=generate_password_hash(password), org_id=new_org.id, role="admin", is_founder=True, subscription_end=trial_expiry, is_verified=True)
             db.session.add(new_user)
             db.session.commit()
-
-            s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-            token = s.dumps(new_user.email, salt='email-confirm-salt')
-            verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
-            msg = Message('QuikFlo: Account Activation Required', recipients=[new_user.email])
-            msg.html = render_template('emails/verify_email.html', verify_url=verify_url, username=username)
-
-            try:
-                mail.send(msg)
-                flash(f'Protocol initiated. Activation link sent to {email}.', 'info')
-            except Exception as e:
-                current_app.logger.error(f"MAIL ERROR: {e}")
-                flash('Account created, but activation email failed.', 'warning')
-
+            flash(f'Protocol established.', 'success')
             return redirect(url_for('auth_bp.login'))
-
         except Exception as e:
             db.session.rollback()
-            current_app.logger.error(f"CRITICAL AUTH ERROR: {e}")
-            flash('Initialization failed. Database sync error.', 'danger')
+            flash('Initialization failed.', 'danger')
     return render_template('pages/register.html')
-
-@auth_bp.route('/verify-email/<token>')
-def verify_email(token):
-    try:
-        s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
-        email = s.loads(token, salt='email-confirm-salt', max_age=3600)
-    except:
-        flash('The activation link is invalid or has expired.', 'danger')
-        return redirect(url_for('auth_bp.login'))
-
-    user = User.query.filter(db.func.lower(User.email) == email.lower()).first_or_404()
-    if user.is_verified:
-        flash('Account already activated. Please login.', 'info')
-    else:
-        user.is_verified = True
-        db.session.commit()
-        log_activity("Identity Verified", target=f"User: {user.username}")
-        flash('Identity verified. Access to the grid granted.', 'success')
-    return redirect(url_for('auth_bp.login'))
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -108,74 +48,36 @@ def login():
     if request.method == 'POST':
         identity = request.form.get('username').strip()
         password = request.form.get('password')
-        user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) |
-            (db.func.lower(User.email) == db.func.lower(identity))
-        ).first()
-
+        user = User.query.filter((db.func.lower(User.username) == db.func.lower(identity)) | (db.func.lower(User.email) == db.func.lower(identity))).first()
         if user and check_password_hash(user.password, password):
-            if user.organization and not user.organization.is_active:
-                flash('Your organization access has been suspended.', 'danger')
-                return redirect(url_for('auth_bp.login'))
-
-            if not user.is_verified:
-                flash('Account activation required. Please check your email.', 'warning')
-                return redirect(url_for('auth_bp.login'))
-
             login_user(user)
-            log_activity("Authentication Success", target="Terminal Login")
             next_page = request.args.get('next')
-            flash(f'Welcome back, Operator {user.username}.', 'success')
             return redirect(next_page) if next_page and next_page.startswith('/') else redirect('/dashboard')
-
-        flash('Invalid Identity or Access Key.', 'danger')
+        flash('Invalid Credentials.', 'danger')
     return render_template('pages/login.html')
 
-# --- PASSWORD RESET PLACEHOLDERS ---
-# Note: These names must match what is called in your templates' url_for()
-@auth_bp.route('/reset-password-request', methods=['GET', 'POST'])
+@auth_bp.route('/reset-password', methods=['GET', 'POST'])
 def reset_password_request():
-    return "Password reset protocol is currently offline. Please contact HQ."
+    return "Offline. Contact HQ."
 
 @auth_bp.route('/reset-password/<token>', methods=['GET', 'POST'])
-def reset_password(token):
+def reset_token(token):
     return redirect(url_for('auth_bp.login'))
 
 @auth_bp.route('/logout')
 @login_required
 def logout():
-    log_activity("Session Terminated", target="Logout")
     logout_user()
-    flash('Session terminated.', 'info')
     return redirect(url_for('auth_bp.login'))
 
-# --- EMERGENCY RECOVERY & INITIALIZATION ---
 @auth_bp.route('/debug-users')
 def debug_users():
     try:
         db.create_all()
-        # Ensure PostgreSQL understands SQLite-style strftime calls
-        db.session.execute(text("""
-            CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp)
-            RETURNS text AS $$
-            BEGIN
-                IF format = '%H' THEN RETURN TO_CHAR(date_time, 'HH24');
-                ELSIF format = '%d' THEN RETURN TO_CHAR(date_time, 'DD');
-                ELSIF format = '%m' THEN RETURN TO_CHAR(date_time, 'MM');
-                ELSIF format = '%Y' THEN RETURN TO_CHAR(date_time, 'YYYY');
-                ELSIF format = '%M' THEN RETURN TO_CHAR(date_time, 'MI');
-                ELSE RETURN TO_CHAR(date_time, format);
-                END IF;
-            END;
-            $$ LANGUAGE plpgsql;
-        """))
+        db.session.execute(text("CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp) RETURNS text AS $$ BEGIN IF format = '%H' THEN RETURN TO_CHAR(date_time, 'HH24'); ELSIF format = '%d' THEN RETURN TO_CHAR(date_time, 'DD'); ELSIF format = '%m' THEN RETURN TO_CHAR(date_time, 'MM'); ELSIF format = '%Y' THEN RETURN TO_CHAR(date_time, 'YYYY'); ELSIF format = '%M' THEN RETURN TO_CHAR(date_time, 'MI'); ELSE RETURN TO_CHAR(date_time, format); END IF; END; $$ LANGUAGE plpgsql;"))
         users = User.query.all()
-        user_list = []
-        for u in users:
-            u.is_verified = True
-            user_list.append(f"Found: {u.username} | Status: VERIFIED")
+        for u in users: u.is_verified = True
         db.session.commit()
-        return "🛠️ System Fixed! Tables verified, strftime patched, and users activated.<br><br>" + ("<br>".join(user_list) if user_list else "No users found in database.")
+        return "🛠️ System Fixed! PostgreSQL patched and users activated."
     except Exception as e:
-        db.session.rollback()
-        return f"System Error during recovery: {str(e)}"
+        return f"Error: {str(e)}"
