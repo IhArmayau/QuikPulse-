@@ -126,12 +126,19 @@ def login():
             log_activity("Authentication Success", target="Terminal Login")
             next_page = request.args.get('next')
             flash(f'Welcome back, Operator {user.username}.', 'success')
-            
-            # Using hardcoded path to avoid url_for BuildErrors
             return redirect(next_page) if next_page and next_page.startswith('/') else redirect('/dashboard')
 
         flash('Invalid Identity or Access Key.', 'danger')
     return render_template('pages/login.html')
+
+# --- PASSWORD RESET PLACEHOLDERS (To prevent BuildErrors) ---
+@auth_bp.route('/reset-password-request', methods=['GET', 'POST'])
+def reset_password_request():
+    return "Password reset protocol is currently offline. Please contact HQ."
+
+@auth_bp.route('/reset-password/<token>', methods=['GET', 'POST'])
+def reset_password(token):
+    return redirect(url_for('auth_bp.login'))
 
 @auth_bp.route('/logout')
 @login_required
@@ -145,10 +152,7 @@ def logout():
 @auth_bp.route('/debug-users')
 def debug_users():
     try:
-        # 1. Create tables if they don't exist
         db.create_all()
-        
-        # 2. Inject the PostgreSQL strftime compatibility fix
         db.session.execute(text("""
             CREATE OR REPLACE FUNCTION strftime(format text, date_time timestamp)
             RETURNS text AS $$
@@ -163,17 +167,13 @@ def debug_users():
             END;
             $$ LANGUAGE plpgsql;
         """))
-        
-        # 3. Verify all users to bypass activation emails
         users = User.query.all()
         user_list = []
         for u in users:
             u.is_verified = True
             user_list.append(f"Found: {u.username} | Status: VERIFIED")
-        
         db.session.commit()
         return "🛠️ System Fixed! Tables verified, strftime patched, and users activated.<br><br>" + ("<br>".join(user_list) if user_list else "No users found in database.")
-        
     except Exception as e:
         db.session.rollback()
         return f"System Error during recovery: {str(e)}"
