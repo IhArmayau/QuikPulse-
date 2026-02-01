@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" x-data="{
+<html lang="en" x-data="{ 
     darkMode: localStorage.getItem('dark') === 'true',
     isOnline: navigator.onLine,
     isSyncing: false,
@@ -9,7 +9,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ app_name if app_name else 'QuikFlo' }} | Command Center</title>
-
+    
     <meta name="csrf-token" content="{{ csrf_token() if csrf_token else '' }}">
     <meta name="theme-color" content="#4f46e5">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -30,7 +30,7 @@
     <script defer src="{{ url_for('static', filename='js/alpine.js') }}"></script>
     <script src="{{ url_for('static', filename='js/dexie.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
+    
     <style>
         [x-cloak] { display: none !important; }
         body { background-color: #fafbfc; font-family: 'Plus Jakarta Sans', sans-serif; color: #1e293b; opacity: 0; transition: opacity 0.4s ease-in, background-color 0.3s ease; }
@@ -52,7 +52,7 @@
 </head>
 
 <body class="antialiased" x-data="{ sidebarOpen: false, searchQuery: '' }" onload="document.body.classList.add('loaded')">
-
+    
     {% if session.get('impersonator_id') %}
     <div class="bg-indigo-900 text-white py-3 px-4 flex items-center justify-between sticky top-0 z-[200] border-b border-indigo-700 shadow-lg">
         <div class="flex items-center gap-3">
@@ -291,60 +291,31 @@
             return originalFetch(resource, config);
         };
 
-        // 1. DATABASE INITIALIZATION (VERSION 3 FOR STABILITY)
+        // 1. DATABASE INITIALIZATION (VERSION 4 - Unified with sw.js)
         const db = new Dexie("QuikFlo_Offline");
-        db.version(3).stores({
-            outbox: '++id, type, url, data, timestamp',
-            inventory_cache: 'id, name, sku',
-            branches_cache: 'id, name',
-            customers_cache: 'id, name, phone'
+        db.version(4).stores({
+            outbox: "++id, type, action, url, data, timestamp",
+            products: "id, name, sku, branch_id",
+            customers: "id, name",
+            branches: "id, name"
         });
 
         // 2. OFFLINE ENGINE
         const OfflineCore = {
-            saveToOutbox: async function(type, url, data) {
+            saveToOutbox: async function(type, url, data, action = "create") {
                 await db.outbox.add({
                     type: type,
+                    action: action,
                     url: url,
                     data: data,
                     timestamp: new Date().toISOString()
                 });
                 await updatePendingCount();
                 showToast("Saved to Local Outbox. Syncing when possible.", "warning");
-                if (navigator.onLine) SyncManager.pushLocalDataToServer();
-            }
-        };
-
-        const SyncManager = {
-            pushLocalDataToServer: async function() {
-                if (!navigator.onLine) return;
-                const root = document.querySelector('[x-data]');
-                const alpineData = window.Alpine ? Alpine.$data(root) : null;
-
-                const pendingItems = await db.outbox.toArray();
-                if (pendingItems.length === 0) {
-                    if (alpineData) alpineData.isSyncing = false;
-                    return;
-                }
-
-                if (alpineData) alpineData.isSyncing = true;
-                try {
-                    for (const item of pendingItems) {
-                        const response = await fetch(item.url || "/api/sync", {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(item.data)
-                        });
-                        if (response.ok) await db.outbox.delete(item.id);
-                    }
-                    if (alpineData) {
-                        alpineData.isSyncing = false;
-                        await updatePendingCount();
-                        showSyncSuccess(pendingItems.length);
-                    }
-                } catch (err) {
-                    console.error("Sync failed:", err);
-                    if (alpineData) alpineData.isSyncing = false;
+                
+                // If online, tell SW to sync immediately
+                if (navigator.onLine && navigator.serviceWorker.controller) {
+                    navigator.serviceWorker.controller.postMessage({ type: 'FORCE_SYNC' });
                 }
             }
         };
@@ -363,7 +334,14 @@
         }
 
         function triggerManualSync() {
-            if (navigator.onLine) SyncManager.pushLocalDataToServer();
+            if (navigator.onLine && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'FORCE_SYNC' });
+                showToast("Sync triggered...", "success");
+            } else if (!navigator.onLine) {
+                showToast("You are currently offline.", "warning");
+            } else {
+                showToast("Service Worker starting...", "warning");
+            }
         }
 
         function showSyncSuccess(count) {
@@ -389,18 +367,25 @@
         // 4. SERVICE WORKER & LIFECYCLE (FIXED TO ROOT /sw.js)
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                // IMPORTANT: Changed from "/static/sw.js" to "/sw.js"
                 navigator.serviceWorker.register("/sw.js").then(reg => {
-                    console.log("✅ Root Service Worker active:", reg.scope);
-                    
+                    console.log("✅ QuikFlo Engine Active Scope:", reg.scope);
+
                     navigator.serviceWorker.addEventListener('message', event => {
                         const root = document.querySelector('[x-data]');
                         const alpineData = window.Alpine ? Alpine.$data(root) : null;
-                        if (event.data.type === 'SYNC_START' && alpineData) alpineData.isSyncing = true;
+                        
+                        if (event.data.type === 'SYNC_START' && alpineData) {
+                            alpineData.isSyncing = true;
+                        }
+                        
                         if (event.data.type === 'SYNC_COMPLETED' && alpineData) {
                             alpineData.isSyncing = false;
                             updatePendingCount();
-                            showSyncSuccess(event.data.count);
+                            showSyncSuccess(event.data.count || "Items");
+                        }
+                        
+                        if (event.data.type === 'SYNC_PARTIAL' && alpineData) {
+                            updatePendingCount();
                         }
                     });
                 }).catch(err => {
@@ -409,9 +394,15 @@
             });
         }
 
-        window.addEventListener('online', () => { updatePendingCount(); SyncManager.pushLocalDataToServer(); });
+        window.addEventListener('online', () => { 
+            updatePendingCount(); 
+            if (navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'FORCE_SYNC' });
+            }
+        });
+        
         window.addEventListener('load', () => { updatePendingCount(); });
-        setInterval(updatePendingCount, 3000);
+        setInterval(updatePendingCount, 5000);
     </script>
 </body>
 </html>
