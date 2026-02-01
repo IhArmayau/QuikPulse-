@@ -36,7 +36,6 @@ class OfflineUser:
         self.email = session.get("user_email", "offline@quikflo.app")
         self.is_founder = session.get("is_founder", False)
         self.role = session.get("role", "staff")
-        
         self.plan_name = session.get("plan_name", "Starter")
         self.plan_type = session.get("plan_type", "Starter")
         self._sub_active = session.get("subscription_active", False)
@@ -70,15 +69,10 @@ class OfflineUser:
     @property
     def is_anonymous(self): return False
     def get_id(self): return str(self.id)
-
     @property
-    def subscription_active(self):
-        # Prevent trial-expired redirect while offline
-        return True 
-
+    def subscription_active(self): return True
     @property
-    def has_active_subscription(self):
-        return True
+    def has_active_subscription(self): return True
 
     def as_dict(self):
         return {
@@ -97,19 +91,29 @@ def create_app():
     app = Flask(__name__)
 
     # ======================================================
-    # 1. LOAD CONFIGURATION & RENDER STABILITY
+    # 1. LOAD CONFIGURATION & DATABASE STABILITY
     # ======================================================
     app.config.from_object(Config)
-    
-    # Fix for pg8000 / Render Connection Drops
+
+    # REPAIR DATABASE URL: Ensure standard postgresql:// for psycopg2
+    db_url = os.getenv("DATABASE_URL")
+    if db_url:
+        if db_url.startswith("postgres://"):
+            db_url = db_url.replace("postgres://", "postgresql://", 1)
+        # Remove pg8000 dialect if it's accidentally passed
+        if "+pg8000" in db_url:
+            db_url = db_url.replace("+pg8000", "")
+        app.config['SQLALCHEMY_DATABASE_URI'] = db_url
+
+    # Optimized Engine Options for Render + Aiven
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        "pool_pre_ping": True,  # Verifies connection before use
-        "pool_recycle": 280,    # Recycle before Render's 300s timeout
+        "pool_pre_ping": True,  
+        "pool_recycle": 280,    
         "pool_timeout": 30,
     }
 
     # ======================================================
-    # 2. SESSION MANAGEMENT (Offline-First)
+    # 2. SESSION MANAGEMENT
     # ======================================================
     session_dir = app.config.get("SESSION_FILE_DIR") or os.path.join(app.root_path, "flask_session")
     os.makedirs(session_dir, exist_ok=True)
@@ -117,28 +121,25 @@ def create_app():
     app.config["SESSION_FILE_DIR"] = session_dir
     Session(app)
 
-    # ======================================================
-    # 3. SaaS Asset Paths
-    # ======================================================
+    # Asset Paths
     app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "static/uploads/signatures")
     app.config["LOGO_FOLDER"] = os.path.join(app.root_path, "static/uploads/logos")
     app.config["INVOICE_FOLDER"] = os.path.join(app.root_path, "static/uploads/invoices")
 
     # ======================================================
-    # 4. INITIALIZE EXTENSIONS
+    # 3. INITIALIZE EXTENSIONS
     # ======================================================
     db.init_app(app)
     Migrate(app, db)
     login_manager.init_app(app)
     login_manager.login_view = "auth_bp.login"
     login_manager.login_message_category = "info"
-    login_manager.session_protection = None 
-    
+    login_manager.session_protection = None
     mail.init_app(app)
     csrf.init_app(app)
 
     # ======================================================
-    # 5. USER LOADER (Offline-Safe)
+    # 4. USER LOADER (Offline-Safe)
     # ======================================================
     @login_manager.user_loader
     def load_user(user_id):
@@ -151,23 +152,21 @@ def create_app():
             return None
 
     # ======================================================
-    # 6. ERROR HANDLERS & PING
+    # 5. ERROR HANDLERS & PING
     # ======================================================
     @app.route("/ping")
     def ping():
-        """Lightweight endpoint for frontend connectivity checks."""
         return jsonify({"status": "online"}), 200
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(e):
-        app.logger.warning(f"CSRF Failure at {request.path}: {e.description}")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
             return make_response({"error": "Security token expired", "next": url_for("auth_bp.login")}, 400)
         flash("Security token refreshed. Please try again.", "warning")
         return redirect(request.referrer or url_for("auth_bp.login"))
 
     # ======================================================
-    # 7. GLOBAL MIDDLEWARE
+    # 6. GLOBAL MIDDLEWARE
     # ======================================================
     @app.before_request
     def handle_global_access():
@@ -187,7 +186,7 @@ def create_app():
                 db.session.rollback()
 
     # ======================================================
-    # 8. BLUEPRINTS
+    # 7. BLUEPRINTS
     # ======================================================
     from .routes.auth import auth_bp
     from .routes.main import main_bp
@@ -223,7 +222,7 @@ def create_app():
         return redirect(url_for("auth_bp.login"))
 
     # ======================================================
-    # 10. GLOBAL CONTEXT PROCESSOR
+    # 8. GLOBAL CONTEXT PROCESSOR
     # ======================================================
     @app.context_processor
     def inject_global_vars():
@@ -244,7 +243,7 @@ def create_app():
         except Exception:
             db_online = False
             display_name = f"{session.get('org_name', 'QuikFlo')} (Offline)"
-            
+
         return {
             "now": datetime.now(timezone.utc),
             "app_name": display_name,
