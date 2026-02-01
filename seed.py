@@ -39,7 +39,7 @@ def fix_postgresql_strftime():
 def bootstrap():
     with app.app_context():
         print("🛠️ Starting QuikFlo Pulse Bootstrap...")
-        
+
         # 0. Ensure Tables Exist
         db.create_all()
         fix_postgresql_strftime()
@@ -65,7 +65,7 @@ def bootstrap():
                 new_plan = Plan(**p_data)
                 db.session.add(new_plan)
                 print(f"📦 Plan '{p_data['name']}' added.")
-        
+
         db.session.flush()
         premium_plan = Plan.query.filter_by(name="Premium").first()
 
@@ -76,13 +76,15 @@ def bootstrap():
                 name="QuikFlo",
                 slug="hq",
                 address="Kano, Nigeria",
-                phone="0800-PULSE"
+                phone="0800-PULSE",
+                plan_type="Premium",  # Critical for OfflineUser stub
+                is_active=True
             )
             db.session.add(hq)
             db.session.flush()
             print("✅ HQ Organization (QuikFlo) created.")
 
-        # 4. Create Habibu (The Founder)
+        # 4. Create Habibu (The Founder) - Optimized for Offline Mode
         founder_email = "habibuarmayau@gmail.com"
         founder = User.query.filter_by(email=founder_email).first()
         if not founder:
@@ -91,25 +93,29 @@ def bootstrap():
                 username="Habibu",
                 email=founder_email,
                 password=generate_password_hash("H4b!b0Ar9486"),
-                role="founder",
-                is_founder=True,
-                is_verified=True,
+                role="founder",       # Matches OfflineUser role check
+                is_founder=True,      # Matches OfflineUser founder check
+                is_verified=True,     # Bypasses login activation blocks
                 is_active=True,
                 org_id=hq.id,
                 plan_id=premium_plan.id if premium_plan else None,
-                plan_name="Premium",
+                plan_name="Premium",  # Saved to session for offline plan checks
                 subscription_end=datetime.now(timezone.utc) + timedelta(days=36500)
             )
             db.session.add(founder)
-            print(f"👤 Founder account for {founder.name} created with Premium Plan.")
+            print(f"👤 Founder account for {founder.name} created (Offline Ready).")
         else:
-            if premium_plan and not founder.plan_id:
+            # Update existing founder to ensure offline compatibility
+            founder.role = "founder"
+            founder.is_founder = True
+            founder.is_verified = True
+            if premium_plan:
                 founder.plan_id = premium_plan.id
                 founder.plan_name = "Premium"
-                print(f"🔄 Updated {founder.name}'s account with Premium Plan.")
+            print(f"🔄 Synced {founder.name}'s account for Offline Architecture.")
 
         db.session.commit()
-        print("\n🚀 SUCCESS: QuikFlo Pulse is ready for launch!")
+        print("\n🚀 SUCCESS: QuikFlo Pulse Bootstrap Complete!")
 
 if __name__ == "__main__":
     bootstrap()
