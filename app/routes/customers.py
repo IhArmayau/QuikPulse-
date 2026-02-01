@@ -1,5 +1,6 @@
+import os
+from datetime import datetime, timezone
 from flask import (
-    session,
     Blueprint,
     render_template,
     request,
@@ -11,15 +12,12 @@ from flask import (
 )
 from flask_login import login_required, current_user
 from sqlalchemy import func
-from datetime import datetime, timezone
-import os
+from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
-import uuid
 
 from app.models import (
     Customer,
     db,
-    Organization,
     Invoice,
     Delivery,
     SubscriptionRequest,
@@ -54,14 +52,14 @@ def upload_receipt():
     if not DBGuard.is_live():
         flash("Cannot upload receipts while offline.", "danger")
         return redirect(url_for("main_bp.billing"))
-
+    
     plan_id = request.form.get("plan_id")
     file = request.files.get("proof_img")
-
+    
     if not file or file.filename == "":
         flash("Please select a valid payment receipt image.", "danger")
         return redirect(url_for("main_bp.billing"))
-
+        
     allowed_exts = {".png", ".jpg", ".jpeg", ".pdf"}
     ext = os.path.splitext(file.filename)[1].lower()
 
@@ -96,12 +94,13 @@ def upload_receipt():
     return redirect(url_for("main_bp.billing"))
 
 # ---------------------------------------------------
-# ✅ List Customers
+# ✅ List Customers (The Ledger)
 # ---------------------------------------------------
 @customers_bp.route("/", methods=["GET"])
 @login_required
 @subscription_required
 def customers():
+    # If the database engine is flagged as offline, serve the specialized offline template
     if not DBGuard.is_live():
         return render_template(
             "pages/customers.html",
@@ -125,6 +124,7 @@ def customers():
         fallback=[]
     )
 
+    # Calculate financial metrics for each customer in the list
     for customer in customers_results:
         customer.total_spent = db_safe(
             lambda: db.session.query(func.sum(Invoice.total))
@@ -132,7 +132,7 @@ def customers():
             .scalar(),
             fallback=0
         ) or 0
-
+        
     return render_template(
         "pages/customers.html",
         customers=customers_results,
@@ -141,14 +141,14 @@ def customers():
     )
 
 # ---------------------------------------------------
-# ✅ Add Customer (Web Form)
+# ✅ Add Customer (Web Form - Online Path)
 # ---------------------------------------------------
 @customers_bp.route("/add", methods=["GET", "POST"])
 @login_required
 @subscription_required
 def add_customer():
-    # We allow GET even if DB is offline so Service Worker can serve the cached form
     if request.method == "POST":
+        # Enforce subscription tier limits
         limit_check = guard_access("customers", redirect_to="customers_bp.customers")
         if limit_check:
             return limit_check
@@ -168,11 +168,14 @@ def add_customer():
             )
             db.session.add(new_customer)
             db.session.commit()
-            flash(f"Customer {new_customer.name} added.", "success")
+            flash(f"Customer {new_customer.name} provisioned successfully.", "success")
             return redirect(url_for("customers_bp.customers"))
-        except Exception:
+        except IntegrityError:
             db.session.rollback()
-            flash("Error: Ensure data is valid and email/phone is unique.", "danger")
+            flash("Error: Email or Phone Number already registered in the ledger.", "danger")
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Provisioning failed: {str(e)}", "danger")
 
     return render_template("pages/add_customer.html")
 
@@ -181,12 +184,14 @@ def add_customer():
 # ---------------------------------------------------
 @customers_bp.route("/add_api", methods=["POST"])
 def add_api():
+    """Background sync endpoint for Service Worker to push Dexie outbox items."""
     if not current_user.is_authenticated:
-        return jsonify({"error": "Authentication required"}), 401
+        return jsonify({"status": "error", "message": "Authentication required"}), 401
 
+    # Re-verify usage limits upon sync arrival
     reached, count, limit = check_usage(current_user.organization, "customers")
     if reached:
-        return jsonify({"error": f"Limit reached ({limit})."}), 403
+        return jsonify({"status": "error", "message": f"Organization limit reached ({limit})."}), 403
 
     data = request.get_json() or {}
     try:
@@ -210,22 +215,27 @@ def add_api():
             "id": new_customer.id,
             "name": new_customer.name
         }), 201
+
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "Duplicate detected during sync (Email/Phone)."}), 409
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"status": "error", "message": str(e)}), 400
 
 # ---------------------------------------------------
-# ✅ Edit/Delete/Profile
+# ✅ Edit Customer
 # ---------------------------------------------------
 @customers_bp.route("/edit/<int:id>", methods=["GET", "POST"])
 @login_required
 @subscription_required
 def edit_customer(id):
     if not DBGuard.is_live():
-        flash("Cannot edit customers while offline.", "danger")
+        flash("Cannot edit customer nodes while offline.", "danger")
         return redirect(url_for("customers_bp.customers"))
-
+        
     customer = Customer.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
+    
     if request.method == "POST":
         try:
             customer.name = request.form.get("name")
@@ -233,42 +243,55 @@ def edit_customer(id):
             customer.phone = request.form.get("phone")
             customer.mode = request.form.get("mode", "retail")
             customer.credit_limit = float(request.form.get("credit_limit", 0)) if customer.mode == "corporate" else 0.0
+            
             db.session.commit()
-            flash(f"Details for {customer.name} updated.", "success")
+            flash(f"Configuration for {customer.name} updated.", "success")
             return redirect(url_for("customers_bp.customers"))
+        except IntegrityError:
+            db.session.rollback()
+            flash("Update failed: Identity conflict (Duplicate Email/Phone).", "danger")
         except Exception:
             db.session.rollback()
-            flash("Update failed. Check if email/phone is already taken.", "danger")
+            flash("System error during record update.", "danger")
 
     return render_template("pages/edit_customer.html", customer=customer)
 
+# ---------------------------------------------------
+# ✅ Delete (Purge) Customer
+# ---------------------------------------------------
 @customers_bp.route("/delete/<int:id>", methods=["POST"])
 @login_required
 @subscription_required
 def delete_customer(id):
     if not DBGuard.is_live():
-        flash("Cannot delete customers while offline.", "danger")
+        flash("Purge operation restricted during offline mode.", "danger")
         return redirect(url_for("customers_bp.customers"))
 
     customer = Customer.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
     try:
         db.session.delete(customer)
         db.session.commit()
-        flash("Customer deleted.", "info")
+        flash(f"Customer node {customer.name} purged from ledger.", "info")
     except Exception:
         db.session.rollback()
-        flash("Error: Customer has transaction history.", "danger")
+        flash("Integrity Error: Customer has active transaction history and cannot be deleted.", "danger")
+        
     return redirect(url_for("customers_bp.customers"))
 
+# ---------------------------------------------------
+# ✅ Customer Profile View
+# ---------------------------------------------------
 @customers_bp.route("/profile/<int:id>")
 @login_required
 @subscription_required
 def customer_profile(id):
     if not DBGuard.is_live():
-        flash("Cannot load customer profile while offline.", "danger")
+        flash("Node profile unavailable in offline mode.", "danger")
         return redirect(url_for("customers_bp.customers"))
 
     customer = Customer.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
+    
+    # Financial data retrieval
     invoices = Invoice.query.filter_by(customer_id=id).order_by(Invoice.date.desc()).all()
     deliveries = Delivery.query.filter_by(customer_id=id).order_by(Delivery.id.desc()).all()
     
@@ -276,10 +299,10 @@ def customer_profile(id):
     outstanding_debt = sum(inv.total for inv in invoices if inv.status == "Unpaid")
 
     return render_template(
-        "pages/customer_profile.html", 
-        customer=customer, 
-        invoices=invoices, 
-        total_revenue=total_revenue, 
-        outstanding_debt=outstanding_debt, 
+        "pages/customer_profile.html",
+        customer=customer,
+        invoices=invoices,
+        total_revenue=total_revenue,
+        outstanding_debt=outstanding_debt,
         deliveries=deliveries
     )

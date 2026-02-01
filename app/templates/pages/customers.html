@@ -1,51 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
-<script src="/static/js/dexie.js"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <div class="max-w-7xl mx-auto px-4 py-10"
      x-data="{
         localCustomers: [],
-        offlineMode: {{ 'true' if db_offline else 'false' }},
+        offlineMode: {{ 'true' if db_offline else 'false' }} || !navigator.onLine,
 
-        // ✅ Function to re-scan Dexie outbox for pending items
-        refreshLocalData() {
-            const db = new Dexie('QuikFlo_Offline');
-            db.version(4).stores({ outbox: '++id, type, action, url, data, timestamp' });
-            
-            db.outbox.where('type').equals('customer')
-                 .filter(item => item.action === 'create')
-                 .toArray()
-                 .then(data => {
-                    this.localCustomers = data;
-                 });
+        // ✅ Fetches pending customer creations from the Dexie outbox
+        async refreshLocalData() {
+            if (!window.db) return;
+            try {
+                const data = await db.outbox
+                    .where('type').equals('customer')
+                    .filter(item => item.action === 'create')
+                    .toArray();
+                this.localCustomers = data;
+            } catch (err) {
+                console.error('Dexie Ledger Error:', err);
+            }
         },
 
+        // ✅ Enterprise Purge Logic with Offline Safeguards
         confirmPurge(customerId, customerName) {
             if (this.offlineMode) {
                 Swal.fire({
                     icon: 'info',
-                    title: 'Offline Mode',
-                    text: 'Cannot delete verified ledger nodes while offline.',
+                    title: 'OFFLINE RESTRICTION',
+                    text: 'Cannot purge verified ledger nodes while disconnected from the enterprise backbone.',
                     background: '#ffffff',
-                    confirmButtonColor: '#4f46e5'
+                    confirmButtonColor: '#4f46e5',
+                    customClass: {
+                        popup: 'rounded-[2rem]',
+                        title: 'text-xl font-black uppercase tracking-tighter text-slate-900',
+                        confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
+                    }
                 });
                 return;
             }
+
             Swal.fire({
                 title: 'PURGE CLIENT NODE?',
-                text: 'Account ' + customerName + ' and all associated history will be permanently erased from the enterprise ledger.',
+                text: 'Account ' + customerName + ' and all associated history will be permanently erased from the ledger.',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#4f46e5',
-                cancelButtonColor: '#f43f5e',
+                confirmButtonColor: '#f43f5e',
+                cancelButtonColor: '#64748b',
                 confirmButtonText: 'CONFIRM DELETION',
                 cancelButtonText: 'ABORT',
                 background: '#ffffff',
-                borderRadius: '2rem',
                 customClass: {
+                    popup: 'rounded-[2rem]',
                     title: 'text-2xl font-black uppercase tracking-tighter text-slate-900',
-                    htmlContainer: 'font-bold text-slate-500 text-[12px] uppercase tracking-tight',
                     confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest',
                     cancelButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
                 }
@@ -57,21 +64,33 @@
         }
      }"
      x-init="() => {
-        // Initial load of pending items
+        // 1. Initial Data Load
         refreshLocalData();
 
-        // ✅ LISTEN FOR SYNC EVENTS FROM SERVICE WORKER
+        // 2. Hardware-level Network Observers
+        window.addEventListener('online', () => { offlineMode = false; refreshLocalData(); });
+        window.addEventListener('offline', () => { offlineMode = true; });
+
+        // 3. Service Worker Message Pipeline
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.addEventListener('message', (event) => {
                 if (event.data && (event.data.type === 'SYNC_COMPLETED' || event.data.type === 'SYNC_START')) {
-                    // Update local list to remove items the SW just cleared
                     refreshLocalData();
-                    
-                    // If we are online and sync finished, refresh the page to pull the new DB records
+                    // Auto-refresh the page once sync is done to pull server-side IDs
                     if (event.data.type === 'SYNC_COMPLETED' && navigator.onLine) {
-                        setTimeout(() => window.location.reload(), 1000);
+                        setTimeout(() => window.location.reload(), 1200);
                     }
                 }
+            });
+        }
+
+        // 4. Dexie Database Hooks for Real-Time UI Updates
+        if (window.db) {
+            db.outbox.hook('creating', () => { 
+                $nextTick(() => refreshLocalData()); 
+            });
+            db.outbox.hook('deleting', () => { 
+                $nextTick(() => refreshLocalData()); 
             });
         }
      }"
@@ -81,16 +100,16 @@
         <div class="flex items-center gap-5">
             <div class="h-16 w-16 bg-indigo-600 rounded-[1.5rem] flex items-center justify-center shadow-2xl shadow-indigo-100 overflow-hidden">
                 <span class="text-2xl font-black text-white uppercase">
-                    {{ current_user.organization.name[0] if current_user.organization else "O" }}
+                    {{ current_user.organization.name[0] if current_user.organization else 'O' }}
                 </span>
             </div>
             <div>
                 <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-                    {{ current_user.organization.name.split(' ')[0] if current_user.organization else "Offline" }}
+                    {{ current_user.organization.name.split(' ')[0] if current_user.organization else 'Client' }}
                     <span class="text-indigo-600">Ledger</span>
                 </h1>
                 <p class="text-slate-500 font-bold italic text-sm uppercase tracking-widest text-[10px] mt-2">
-                    Enterprise Client Directory for {{ current_user.organization.name if current_user.organization else "Offline Mode" }}
+                    Enterprise Client Directory for {{ current_user.organization.name if current_user.organization else 'System' }}
                 </p>
             </div>
         </div>
@@ -101,29 +120,26 @@
         </a>
     </div>
 
-    {% if request.args.get('offline_notice') %}
-    <div class="mb-6 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex items-center gap-4 animate-pulse">
-        <div class="h-8 w-8 bg-amber-500 rounded-full flex items-center justify-center text-white text-xs">📍</div>
-        <p class="text-[10px] font-black text-amber-700 uppercase tracking-widest">
-            Client cached locally. Syncing once network stabilizes.
-        </p>
-    </div>
-    {% endif %}
+    <template x-if="localCustomers.length > 0">
+        <div class="mb-6 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex items-center gap-4 animate-pulse">
+            <div class="h-8 w-8 bg-amber-500 rounded-full flex items-center justify-center text-white text-xs">📍</div>
+            <p class="text-[10px] font-black text-amber-700 uppercase tracking-widest">
+                <span x-text="localCustomers.length"></span> Node(s) cached locally. Syncing once network stabilizes.
+            </p>
+        </div>
+    </template>
 
     <div class="mb-8 max-w-2xl">
         <form method="GET" action="{{ url_for('customers_bp.customers') }}" class="flex gap-3">
             <div class="relative flex-1">
                 <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </span>
                 <input type="text" name="search"
-                       placeholder="Search by company name or billing email..."
+                       placeholder="Filter ledger by company or email..."
                        value="{{ search_query or '' }}"
                        class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-50 focus:border-indigo-500 outline-none transition-all font-bold text-slate-600 text-xs shadow-sm"
-                       :disabled="offlineMode"
-                >
+                       :disabled="offlineMode">
             </div>
 
             <button type="submit"
@@ -156,9 +172,7 @@
                                     </div>
                                     <div class="ml-4">
                                         <div class="text-sm font-black text-slate-900 uppercase tracking-tighter" x-text="item.data.name"></div>
-                                        <div class="text-[9px] font-bold text-amber-600 uppercase tracking-widest">
-                                            Pending Synchronization
-                                        </div>
+                                        <div class="text-[9px] font-bold text-amber-600 uppercase tracking-widest">Pending Synchronization</div>
                                     </div>
                                 </div>
                             </td>
@@ -167,12 +181,10 @@
                                       x-text="item.data.mode"></span>
                             </td>
                             <td class="px-8 py-6">
-                                <span class="text-[10px] font-black text-amber-600 uppercase tracking-tight">
-                                    Queued
-                                </span>
+                                <span class="text-[10px] font-black text-amber-600 uppercase tracking-tight">Queued</span>
                             </td>
                             <td class="px-8 py-6 text-right">
-                                <div class="h-2 w-24 bg-slate-200 rounded-full overflow-hidden ml-auto">
+                                <div class="h-1.5 w-24 bg-slate-200 rounded-full overflow-hidden ml-auto">
                                     <div class="bg-amber-400 h-full animate-progress" style="width: 45%"></div>
                                 </div>
                             </td>
@@ -206,9 +218,7 @@
                                 <span class="text-sm font-black text-slate-900">
                                     ₦{{ "{:,.2f}".format(customer.total_spent) }}
                                 </span>
-                                <span class="text-[8px] font-black uppercase tracking-tight text-slate-400">
-                                    Lifetime Spent
-                                </span>
+                                <span class="text-[8px] font-black uppercase tracking-tight text-slate-400">Lifetime Spent</span>
                             </div>
                         </td>
                         <td class="px-8 py-6 text-right">
@@ -217,11 +227,6 @@
                                    class="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all"
                                    :class="{ 'pointer-events-none opacity-50': offlineMode }">
                                     Ledger
-                                </a>
-                                <a href="{{ url_for('customers_bp.edit_customer', id=customer.id) }}"
-                                   class="text-[9px] font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest"
-                                   :class="{ 'pointer-events-none opacity-50': offlineMode }">
-                                    Settings
                                 </a>
                                 <form id="purge-form-{{ customer.id }}" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST" class="inline">
                                     <button type="button"
@@ -237,10 +242,9 @@
                     {% else %}
                     <tr x-show="localCustomers.length === 0">
                         <td colspan="4" class="px-8 py-24 text-center">
-                            <h3 class="text-lg font-black text-slate-900 uppercase">No Client Nodes Found</h3>
-                            <p class="text-slate-500 font-medium mt-2">
-                                Begin provisioning enterprise accounts for
-                                {{ current_user.organization.name if current_user.organization else "Offline Mode" }}.
+                            <h3 class="text-lg font-black text-slate-900 uppercase tracking-tighter">No Client Nodes Found</h3>
+                            <p class="text-slate-500 font-bold uppercase text-[10px] tracking-widest mt-2">
+                                Begin provisioning accounts to populate the enterprise ledger.
                             </p>
                         </td>
                     </tr>
@@ -254,10 +258,11 @@
 <style>
 @keyframes progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 .animate-progress { animation: progress 2s infinite linear; }
-.swal2-popup { border-radius: 2.5rem !important; padding: 2.5rem !important; font-family: 'Plus Jakarta Sans', sans-serif !important; }
+.swal2-popup { border-radius: 2.5rem !important; padding: 2.5rem !important; font-family: inherit !important; }
 </style>
 
 <script>
+// Toast Notifications for Flask Flashes
 document.addEventListener('DOMContentLoaded', function() {
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
@@ -271,13 +276,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     timer: 3500,
                     timerProgressBar: true,
                     background: '#ffffff',
-                    customClass: {
-                        title: 'text-[11px] font-black uppercase tracking-widest text-slate-800'
-                    }
+                    customClass: { title: 'text-[11px] font-black uppercase tracking-widest text-slate-800' }
                 });
             {% endfor %}
         {% endif %}
     {% endwith %}
 });
 </script>
+
 {% endblock %}

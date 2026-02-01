@@ -1,6 +1,15 @@
 {% extends "base.html" %}
-{% block content %}                                                    
-<div class="max-w-2xl mx-auto px-4 py-10">
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="max-w-2xl mx-auto px-4 py-10" x-data="{ isSubmitting: false }">
+    <nav class="flex mb-6 text-[10px] font-black uppercase tracking-widest text-slate-400" aria-label="Breadcrumb">
+        <a href="{{ url_for('customers_bp.customers') }}" class="hover:text-indigo-600 transition-colors">Directory</a>
+        <span class="mx-3 text-slate-300">/</span>
+        <span class="text-slate-900">Provision Account</span>
+    </nav>
+
     <div class="flex items-center gap-4 mb-8 bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm">
         <div class="h-14 w-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-100 overflow-hidden">
             <span class="text-xl font-black text-white uppercase">
@@ -8,29 +17,17 @@
             </span>
         </div>
         <div>
-            <p class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.2em] leading-none mb-1">
-                Service Provider
-            </p>
+            <p class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.2em] leading-none mb-1">Service Provider</p>
             <h2 class="text-lg font-black text-slate-900 uppercase tracking-tight leading-none">
                 {{ current_user.organization.name if current_user.organization else "QuikFlo" }}
             </h2>
         </div>
     </div>
 
-    <nav class="flex mb-6 text-[10px] font-black uppercase tracking-widest text-slate-400" aria-label="Breadcrumb">
-        <a href="{{ url_for('customers_bp.customers') }}" class="hover:text-indigo-600">Directory</a>
-        <span class="mx-3 text-slate-300">/</span>
-        <span class="text-slate-900">Provision Account</span>
-    </nav>
-
     <div class="bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-8 border-b border-slate-50 bg-slate-50/50">
-            <h1 class="text-2xl font-black text-slate-900 uppercase tracking-tight">
-                Provision Client Account
-            </h1>
-            <p class="text-sm text-slate-500 font-medium">
-                Onboarding a new partner to the {{ current_user.organization.name if current_user.organization else "QuikFlo" }} service network.
-            </p>
+            <h1 class="text-2xl font-black text-slate-900 uppercase tracking-tight">Provision Client Account</h1>
+            <p class="text-sm text-slate-500 font-medium">Onboarding a new partner to the enterprise service network.</p>
         </div>
 
         <form id="customerForm" action="{{ url_for('customers_bp.add_customer') }}" method="POST" class="p-8 space-y-6">
@@ -57,22 +54,26 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="md:col-span-2">
                     <label for="name" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Company / Account Name</label>
-                    <input type="text" name="name" id="name" required placeholder="e.g. Nexus Tech Systems" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                    <input type="text" name="name" id="name" required placeholder="e.g. Nexus Tech Systems" 
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
                 </div>
 
                 <div id="credit_limit_container" class="md:col-span-2 hidden">
                     <label for="credit_limit" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Maximum Credit Limit (₦)</label>
-                    <input type="number" name="credit_limit" id="credit_limit" placeholder="0.00" step="0.01" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                    <input type="number" name="credit_limit" id="credit_limit" placeholder="0.00" step="0.01" 
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
                 </div>
 
                 <div>
-                    <label for="email" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Primary Billing Email</label>
-                    <input type="email" name="email" id="email" required placeholder="billing@client.com" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                    <label for="email" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Billing Email</label>
+                    <input type="email" name="email" id="email" required placeholder="billing@client.com" 
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
                 </div>
 
                 <div>
                     <label for="phone" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Phone Number</label>
-                    <input type="text" name="phone" id="phone" placeholder="+234..." class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                    <input type="text" name="phone" id="phone" placeholder="+234..." 
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
                 </div>
             </div>
 
@@ -81,16 +82,17 @@
 
             <div class="pt-6 border-t border-slate-50 flex items-center justify-end gap-6">
                 <a href="{{ url_for('customers_bp.customers') }}" class="text-xs font-black text-slate-400 hover:text-slate-600 uppercase tracking-widest">Discard</a>
-                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 transition-all uppercase text-xs tracking-[0.1em]">
-                    Provision Account
+                <button type="submit" 
+                        :disabled="isSubmitting"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 transition-all uppercase text-xs tracking-[0.1em] disabled:opacity-50">
+                    <span x-show="!isSubmitting">Provision Account</span>
+                    <span x-show="isSubmitting">Securing Node...</span>
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-<script src="/static/js/dexie.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 function toggleCreditField(show) {
     const container = document.getElementById("credit_limit_container");
@@ -98,26 +100,28 @@ function toggleCreditField(show) {
     if (!show) document.getElementById("credit_limit").value = "";
 }
 
-const db = new Dexie("QuikFlo_Offline");
-db.version(4).stores({
-    outbox: "++id, type, action, url, data, timestamp"
-});
-
 document.getElementById("customerForm").addEventListener("submit", async function(e) {
-    // If online, let the standard form submission happen
+    // 1. Check online status
     if (navigator.onLine) {
+        return; // Proceed with normal Flask POST
+    }
+
+    // 2. Offline Mode Logic
+    e.preventDefault();
+    
+    // Safety check for Dexie instance
+    if (!window.db) {
+        console.error("Dexie not initialized.");
         return;
     }
 
-    e.preventDefault();
     const formData = new FormData(this);
     const rawData = Object.fromEntries(formData.entries());
 
-    // Format data strictly for the API endpoint requirements
     const customerData = {
         name: rawData.name,
         email: rawData.email,
-        phone: rawData.phone,
+        phone: rawData.phone || "",
         mode: rawData.mode,
         credit_limit: parseFloat(rawData.credit_limit || 0),
         latitude: parseFloat(rawData.latitude || 12.0022),
@@ -127,25 +131,27 @@ document.getElementById("customerForm").addEventListener("submit", async functio
     const syncItem = {
         type: "customer",
         action: "create",
-        url: "/customers/add_api", // ✅ Hits the CSRF-exempt API
+        url: "/customers/add_api", // Ensure your Flask blueprint has this endpoint CSRF-exempt
         data: customerData,
         timestamp: Date.now()
     };
 
     try {
         await db.outbox.add(syncItem);
-        
-        if (navigator.serviceWorker.controller) {
+
+        // Notify Service Worker to attempt background sync if possible
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
             navigator.serviceWorker.controller.postMessage({ type: "FORCE_SYNC" });
         }
 
         Swal.fire({
             icon: 'success',
             title: 'QUEUED OFFLINE',
-            text: 'Account cached in ledger. Synchronizing once connection is restored.',
+            text: 'Account secured in local ledger. Syncing once connection is restored.',
             background: '#ffffff',
             confirmButtonColor: '#4f46e5',
             customClass: {
+                popup: 'rounded-[2rem]',
                 title: 'text-lg font-black uppercase tracking-tighter text-slate-900',
                 confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
             }
@@ -153,8 +159,13 @@ document.getElementById("customerForm").addEventListener("submit", async functio
             window.location.href = "{{ url_for('customers_bp.customers') }}?offline_notice=true";
         });
     } catch (err) {
-        console.error("Offline Save Failed:", err);
-        Swal.fire({ icon: 'error', title: 'Storage Error', text: 'Local ledger failed to save.' });
+        console.error("Offline Storage Failed:", err);
+        Swal.fire({ 
+            icon: 'error', 
+            title: 'LEDGER ERROR', 
+            text: 'Could not cache account data locally.',
+            confirmButtonColor: '#f43f5e'
+        });
     }
 });
 </script>

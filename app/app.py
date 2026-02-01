@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 from flask import (
     Flask, redirect, url_for, session, render_template,
-    request, make_response, flash, jsonify
+    request, make_response, flash, jsonify, send_from_directory
 )
 from flask_login import current_user
 from flask_session import Session
@@ -29,7 +29,7 @@ class OfflineUser:
         self.is_founder = session.get("is_founder", False)
         self.role = session.get("role", "staff")
         self.org_id = session.get("org_id")
-        
+
         org_name = session.get("org_name")
         if org_name:
             class StubOrg: pass
@@ -53,6 +53,16 @@ class OfflineUser:
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+
+    # 1. ROOT SERVICE WORKER ROUTE (The Fix for Android Scope)
+    # This allows the Service Worker to control the WHOLE site
+    @app.route('/sw.js')
+    def serve_sw():
+        # Serves sw.js from the 'app' directory as if it were at the root
+        response = make_response(send_from_directory(app.root_path, 'sw.js'))
+        response.headers['Content-Type'] = 'application/javascript'
+        response.headers['Service-Worker-Allowed'] = '/'
+        return response
 
     # 2. DATABASE PROTOCOL REPAIR
     db_url = os.getenv("DATABASE_URL")
@@ -91,13 +101,14 @@ def create_app():
     mail.init_app(app)
     csrf.init_app(app)
 
-    # 6. USER LOADER (FIXED INDENTATION)
+    # 6. USER LOADER (OFFLINE AWARE)
     @login_manager.user_loader
     def load_user(user_id):
         from .models import User
         try:
             return db.session.get(User, int(user_id))
         except (InterfaceError, OperationalError, Exception):
+            # If DB is down, check if this user was the one who logged in
             if session.get("_user_id") == str(user_id):
                 return OfflineUser(user_id)
             return None

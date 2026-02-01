@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" x-data="{ 
-    darkMode: localStorage.getItem('dark') === 'true', 
-    isOnline: navigator.onLine, 
-    isSyncing: false, 
-    pendingSyncCount: 0 
+<html lang="en" x-data="{
+    darkMode: localStorage.getItem('dark') === 'true',
+    isOnline: navigator.onLine,
+    isSyncing: false,
+    pendingSyncCount: 0
 }" :class="{ 'dark': darkMode }" @online.window="isOnline = true" @offline.window="isOnline = false" x-init="updatePendingCount()">
 <head>
     <meta charset="UTF-8">
@@ -386,10 +386,13 @@
             setTimeout(() => toast.remove(), 4000);
         }
 
-        // 4. SERVICE WORKER & LIFECYCLE
+        // 4. SERVICE WORKER & LIFECYCLE (FIXED TO ROOT /sw.js)
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register("/static/sw.js").then(reg => {
+                // IMPORTANT: Changed from "/static/sw.js" to "/sw.js"
+                navigator.serviceWorker.register("/sw.js").then(reg => {
+                    console.log("✅ Root Service Worker active:", reg.scope);
+                    
                     navigator.serviceWorker.addEventListener('message', event => {
                         const root = document.querySelector('[x-data]');
                         const alpineData = window.Alpine ? Alpine.$data(root) : null;
@@ -400,6 +403,8 @@
                             showSyncSuccess(event.data.count);
                         }
                     });
+                }).catch(err => {
+                    console.error("❌ SW Registration failed:", err);
                 });
             });
         }
