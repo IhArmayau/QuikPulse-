@@ -3,7 +3,7 @@ import uuid
 import cloudinary.uploader
 from datetime import datetime, timedelta, timezone
 from flask import (
-    session, Blueprint, render_template, request, redirect, 
+    session, Blueprint, render_template, request, redirect,
     url_for, flash, current_app, jsonify, make_response, send_from_directory
 )
 from flask_login import login_required, current_user
@@ -83,7 +83,7 @@ def trial_expired():
 def dashboard():
     if not check_subscription() and not session.get("impersonator_id"):
         return redirect(url_for('main_bp.trial_expired'))
-
+    
     org_id = current_user.org_id
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
@@ -155,7 +155,10 @@ def dashboard():
         db.session.query(BroadcastRead.broadcast_id).filter_by(user_id=current_user.id)
     )).order_by(Broadcast.created_at.desc()).first()
 
+    # HTMX Check: If request is from HTMX, Flask serves the partial. 
+    # The 'active_page' helps your sidebar identify where you are.
     return render_template("pages/dashboard.html",
+        active_page="dashboard",
         total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),
         outstanding_debt=float(outstanding_debt or 0), net_profit=float(collected_cash or 0) - float(total_exp or 0),
         total_expenses=float(total_exp or 0), hot_products=hot_products,
@@ -176,12 +179,11 @@ def sync_data():
     payload = request.get_json()
     if not payload:
         return jsonify({"status": "error", "message": "No data received"}), 400
-
+    
     invoices_to_process = payload.get('invoices') if isinstance(payload, dict) else (payload if isinstance(payload, list) else [payload])
     org = Organization.query.get(current_user.org_id)
     tax_rate = float(org.tax_rate or 0)
     count = 0
-
     try:
         for inv in invoices_to_process:
             if not inv or not isinstance(inv, dict): continue
@@ -189,7 +191,7 @@ def sync_data():
             
             if Invoice.query.filter_by(org_id=org.id, invoice_number=inv_no).first():
                 continue
-
+            
             raw_c_id = inv.get('customer_id')
             customer_id = int(raw_c_id) if (raw_c_id and str(raw_c_id).isdigit()) else None
             target_branch_id = inv.get('branch_id') or current_user.branch_id
@@ -216,7 +218,7 @@ def sync_data():
                 qty = int(item.get('qty') or item.get('quantity') or 0)
                 price = float(item.get('price') or item.get('unit_price') or 0)
                 if qty <= 0: continue
-
+                
                 product = Product.query.get(int(p_id))
                 if product and product.org_id == org.id:
                     line_total = round(qty * price, 2)
@@ -235,13 +237,13 @@ def sync_data():
                         change_amount=-qty,
                         reason=f"Sale: {inv_no}"
                     ))
-
+            
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total = subtotal + tax_val
             new_inv.tax_amount = tax_val
             new_inv.tax_rate = tax_rate
             count += 1
-
+            
         db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
@@ -265,7 +267,7 @@ def settings():
                 org.logo_path = upload_result.get('secure_url')
         db.session.commit()
         flash("Settings saved.", "success")
-    return render_template("pages/settings.html", org=org)
+    return render_template("pages/settings.html", org=org, active_page="settings")
 
 @main_bp.route("/profile", methods=['GET', 'POST'])
 @login_required
@@ -276,7 +278,7 @@ def profile():
             current_user.password = generate_password_hash(request.form.get('password'))
         db.session.commit()
         flash("Profile updated.", "success")
-    return render_template("pages/profile.html")
+    return render_template("pages/profile.html", active_page="profile")
 
 @main_bp.route("/billing")
 @login_required
@@ -284,7 +286,7 @@ def billing():
     all_plans = Plan.query.order_by(Plan.price.asc()).all()
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
-    return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired, pending_request=pending_request)
+    return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired, pending_request=pending_request, active_page="billing")
 
 @main_bp.route("/submit-transfer", methods=['POST'])
 @login_required
@@ -333,7 +335,7 @@ def add_sales_goal():
     if amount and end_date:
         SalesGoal.query.filter_by(org_id=current_user.org_id).update({"is_active": False})
         db.session.add(SalesGoal(org_id=current_user.org_id, target_amount=float(amount),
-                                end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
+                                 end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
         db.session.commit()
         flash("Goal set!", "success")
     return redirect(url_for('main_bp.dashboard'))
@@ -341,4 +343,4 @@ def add_sales_goal():
 @main_bp.route("/sync-log")
 @login_required
 def sync_log():
-    return render_template("dashboard/sync_log.html")
+    return render_template("dashboard/sync_log.html", active_page="sync")
