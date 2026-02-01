@@ -55,13 +55,14 @@ def create_app():
     app.config.from_object(Config)
 
     # 1. ROOT SERVICE WORKER ROUTE (The Fix for Android Scope)
-    # This allows the Service Worker to control the WHOLE site
     @app.route('/sw.js')
     def serve_sw():
         # Serves sw.js from the 'app' directory as if it were at the root
         response = make_response(send_from_directory(app.root_path, 'sw.js'))
         response.headers['Content-Type'] = 'application/javascript'
+        # CRITICAL: Allows the Service Worker to control the WHOLE site
         response.headers['Service-Worker-Allowed'] = '/'
+        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         return response
 
     # 2. DATABASE PROTOCOL REPAIR
@@ -69,8 +70,6 @@ def create_app():
     if db_url:
         if db_url.startswith("postgres://"):
             db_url = db_url.replace("postgres://", "postgresql://", 1)
-        if "+pg8000" in db_url:
-            db_url = db_url.replace("+pg8000", "")
         app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
@@ -108,7 +107,6 @@ def create_app():
         try:
             return db.session.get(User, int(user_id))
         except (InterfaceError, OperationalError, Exception):
-            # If DB is down, check if this user was the one who logged in
             if session.get("_user_id") == str(user_id):
                 return OfflineUser(user_id)
             return None

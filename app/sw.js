@@ -1,9 +1,10 @@
-/* QuikFlo Service Worker v2.3.4
+/* QuikFlo Service Worker v2.3.6
    Handles offline caching, background sync, and auth-drop protection.
 */
-importScripts("/static/js/dexie.js");
+// ✅ FIX: Use CDN for Dexie to prevent registration failure on Android
+importScripts("https://unpkg.com/dexie@4.0.1/dist/dexie.js");                                  
 
-const CACHE_NAME = "quikflo-v2.3.4";
+const CACHE_NAME = "quikflo-v2.3.6";
 const OFFLINE_URL = "/offline-shell";
 
 /* CORE ASSETS */
@@ -12,7 +13,7 @@ const ASSETS_TO_CACHE = [
     "/dashboard",
     "/invoices",
     "/customers",
-    "/customers/add", // Cache the form page itself
+    "/customers/add",
     "/inventory",
     "/tracking",
     "/static/js/tailwind.js",
@@ -63,7 +64,6 @@ self.addEventListener("activate", (event) => {
    FETCH INTERCEPTOR
    =========================== */
 self.addEventListener("fetch", (event) => {
-    /* Block logout offline */
     if (event.request.url.includes("/logout") && !navigator.onLine) {
         event.respondWith(
             new Response(JSON.stringify({ error: "Logout disabled offline" }), {
@@ -74,39 +74,29 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    /* Ignore non-GET requests for caching */
     if (event.request.method !== "GET") return;
 
-    const isPageNavigation =
-        event.request.mode === "navigate" ||
+    const isPageNavigation = event.request.mode === "navigate" ||
         event.request.headers.get("accept")?.includes("text/html");
 
     event.respondWith(
         (async () => {
             try {
-                /* Network First */
-                const networkResponse = await fetch(event.request, {
-                    credentials: "include"
-                });
-
-                /* Auth-drop protection */
+                const networkResponse = await fetch(event.request, { credentials: "include" });
+                
                 if (networkResponse.redirected && networkResponse.url.includes("/login")) {
                     if (isPageNavigation) return caches.match(OFFLINE_URL);
                 }
 
-                /* Cache successful GET */
                 if (networkResponse.ok) {
                     const cache = await caches.open(CACHE_NAME);
                     cache.put(event.request, networkResponse.clone());
                 }
                 return networkResponse;
-
             } catch (err) {
-                /* Offline fallback */
                 const cached = await caches.match(event.request);
                 if (cached) return cached;
                 if (isPageNavigation) return caches.match(OFFLINE_URL);
-
                 return new Response("Offline Mode: Resource not available", {
                     status: 503,
                     headers: { "Content-Type": "text/plain" }
@@ -121,23 +111,14 @@ self.addEventListener("fetch", (event) => {
    =========================== */
 let isSyncing = false;
 
-/* ✅ FIX: AUTO ROUTER - Now points to API endpoints */
 function resolveUrl(item) {
     if (item.url) return item.url;
-
-    if (item.type === "customer" && item.action === "create") {
-        return "/customers/add_api"; // Point to the CSRF-exempt API
-    }
-    if (item.type === "invoice" && item.action === "create") {
-        return "/invoices/add_api";
-    }
-    if (item.type === "product" && item.action === "create") {
-        return "/inventory/add_api";
-    }
+    if (item.type === "customer" && item.action === "create") return "/customers/add_api";
+    if (item.type === "invoice" && item.action === "create") return "/invoices/add_api";
+    if (item.type === "product" && item.action === "create") return "/inventory/add_api";
     return null;
 }
 
-/* PROCESS OUTBOX */
 async function processOutbox() {
     if (isSyncing || !navigator.onLine) return;
     isSyncing = true;
@@ -168,31 +149,26 @@ async function processOutbox() {
             if (res.ok) {
                 await db.outbox.delete(item.id);
             } else if (res.status === 401 || res.status === 403) {
-                // Auth failure: Stop syncing to prevent spamming
                 break;
             }
         } catch (err) {
-            break; // Network error: Wait for next attempt
+            break;
         }
     }
 
     const remaining = await db.outbox.count();
     broadcast({
         type: remaining === 0 ? "SYNC_COMPLETED" : "SYNC_PARTIAL",
-        remaining
+        remaining: remaining,
+        count: pending.length
     });
-
     isSyncing = false;
 }
 
 /* ===========================
    EVENTS
    =========================== */
-
-// ✅ FIX: Force sync when the browser detects connection recovery
-self.addEventListener("online", () => {
-    processOutbox();
-});
+self.addEventListener("online", () => processOutbox());
 
 self.addEventListener("message", (event) => {
     if (event.data?.type === "FORCE_SYNC") {
@@ -206,9 +182,6 @@ self.addEventListener("sync", (event) => {
     }
 });
 
-/* ===========================
-   BROADCAST STATUS
-   =========================== */
 function broadcast(msg) {
     self.clients.matchAll().then((clients) => {
         clients.forEach((c) => c.postMessage(msg));
