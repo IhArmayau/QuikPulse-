@@ -20,6 +20,8 @@
 
     <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative">
         <form method="POST" action="{{ url_for('auth_bp.register') }}" class="space-y-5">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
             <div>
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Business Name</label>
                 <input type="text" name="business_name" placeholder="e.g. Kano Wholesales" required
@@ -63,7 +65,7 @@
             {% if messages %}
                 {% for category, message in messages %}
                     Swal.fire({
-                        icon: '{{ "success" if category == "success" else "error" }}',
+                        icon: '{{ "success" if category == "success" else "error" if category == "danger" else "warning" }}',
                         title: '{{ "SYSTEM DEPLOYED" if category == "success" else "INIT ERROR" }}',
                         text: '{{ message }}',
                         confirmButtonColor: '#4f46e5',

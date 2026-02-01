@@ -1,13 +1,17 @@
 import os
 import uuid
-import cloudinary.uploader # Added for cloud storage
+import cloudinary.uploader
 from datetime import datetime, timedelta, timezone
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, current_app, jsonify
+from flask import (
+    session, Blueprint, render_template, request, redirect, 
+    url_for, flash, current_app, jsonify, make_response, send_from_directory
+)
 from flask_login import login_required, current_user
 from sqlalchemy import func, desc, or_
 from sqlalchemy.sql.functions import coalesce
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash
+
 from app.models import (
     db, Delivery, Invoice, Customer, Product, User, Expense, StockLog,
     Branch, InvoiceItem, Organization, SalesGoal, Plan, SubscriptionRequest,
@@ -15,24 +19,37 @@ from app.models import (
 )
 from app.decorators import subscription_required
 
-# Initialize Blueprint
 main_bp = Blueprint("main_bp", __name__)
 
-# --- SYSTEM HEALTH (RENDER UPTIME) ---
+# --- PWA CORE FILES ---
+@main_bp.route('/sw.js')
+def service_worker():
+    response = make_response(send_from_directory('static', 'sw.js'))
+    response.headers['Content-Type'] = 'application/javascript'
+    response.headers['Service-Worker-Allowed'] = '/'
+    return response
+
+@main_bp.route('/manifest.json')
+def manifest():
+    return send_from_directory('static', 'manifest.json')
+
+# --- SYSTEM HEALTH ---
 @main_bp.route('/health')
 def health_check():
-    """
-    Endpoint for Render and UptimeRobot to keep the app awake.
-    Prevents the free-tier service from sleeping.
-    """
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}, 200
+
+# --- OFFLINE FALLBACK ---
+@main_bp.route("/offline-shell")
+def offline_shell():
+    """Serves the offline fallback page cached by the Service Worker."""
+    return render_template("errors/offline.html")
 
 # --- ACCESS CONTROL HELPERS ---
 def has_admin_privileges():
     if not current_user.is_authenticated:
         return False
     role = str(current_user.role).lower()
-    return role == 'admin' or role == 'founder' or getattr(current_user, 'is_founder', False) or current_user.email.lower() == 'admin@kano.com'
+    return role in ['admin', 'founder'] or getattr(current_user, 'is_founder', False) or current_user.email.lower() == 'admin@kano.com'
 
 def check_subscription():
     if not current_user.is_authenticated:
@@ -64,10 +81,6 @@ def trial_expired():
 @main_bp.route("/dashboard")
 @login_required
 def dashboard():
-    # --- REDIRECT REMOVED --- 
-    # This allows Founders/Admins to view the User Dashboard 
-    # without being kicked out to the admin panel.
-    
     if not check_subscription() and not session.get("impersonator_id"):
         return redirect(url_for('main_bp.trial_expired'))
 
@@ -105,7 +118,7 @@ def dashboard():
             "remaining": max(active_goal.target_amount - m_sales, 0)
         }
 
-    # Chart Data (Last 7 Days)
+    # Chart Data
     chart_labels, chart_data = [], []
     for i in range(6, -1, -1):
         day = (now - timedelta(days=i)).date()
@@ -133,7 +146,6 @@ def dashboard():
         .join(InvoiceItem).join(Invoice).filter(*get_filters(Product), Invoice.date >= thirty_days_ago)\
         .group_by(Product.id).order_by(desc('total_sold')).limit(5).all()
 
-    # Misc Stats
     delivery_stats = db.session.query(func.count(Delivery.id), Delivery.status).filter(*get_filters(Delivery)).group_by(Delivery.status).all()
     debtor_list = Invoice.query.filter(*get_filters(Invoice), Invoice.status == 'Unpaid').order_by(Invoice.date.desc()).limit(8).all()
     available_branches = Branch.query.filter_by(org_id=org_id).all() if user_is_admin else []
@@ -144,15 +156,15 @@ def dashboard():
     )).order_by(Broadcast.created_at.desc()).first()
 
     return render_template("pages/dashboard.html",
-                           total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),
-                           outstanding_debt=float(outstanding_debt or 0), net_profit=float(collected_cash or 0) - float(total_exp or 0),
-                           total_expenses=float(total_exp or 0), hot_products=hot_products,
-                           products=all_products, customers=Customer.query.filter_by(org_id=org_id).all(),
-                           debtor_list=debtor_list, chart_labels=chart_labels,
-                           chart_data=chart_data, delivery_stats=delivery_stats,
-                           forecast_data=forecast_data, available_branches=available_branches,
-                           active_branch_id=branch_id, active_branch_name=active_branch_name,
-                           progress=progress_data, now=now, broadcast=broadcast)
+        total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),
+        outstanding_debt=float(outstanding_debt or 0), net_profit=float(collected_cash or 0) - float(total_exp or 0),
+        total_expenses=float(total_exp or 0), hot_products=hot_products,
+        products=all_products, customers=Customer.query.filter_by(org_id=org_id).all(),
+        debtor_list=debtor_list, chart_labels=chart_labels,
+        chart_data=chart_data, delivery_stats=delivery_stats,
+        forecast_data=forecast_data, available_branches=available_branches,
+        active_branch_id=branch_id, active_branch_name=active_branch_name,
+        progress=progress_data, now=now, broadcast=broadcast)
 
 # --- THE SYNC SYSTEM ---
 @main_bp.route("/api/sync", methods=['POST'])
@@ -160,12 +172,12 @@ def dashboard():
 def sync_data():
     if not check_subscription():
         return jsonify({"status": "error", "message": "Subscription required"}), 403
-
+    
     payload = request.get_json()
     if not payload:
         return jsonify({"status": "error", "message": "No data received"}), 400
 
-    invoices_to_process = payload.get('invoices') if isinstance(payload, dict) and 'invoices' in payload else [payload]
+    invoices_to_process = payload.get('invoices') if isinstance(payload, dict) else (payload if isinstance(payload, list) else [payload])
     org = Organization.query.get(current_user.org_id)
     tax_rate = float(org.tax_rate or 0)
     count = 0
@@ -174,12 +186,13 @@ def sync_data():
         for inv in invoices_to_process:
             if not inv or not isinstance(inv, dict): continue
             inv_no = str(inv.get('invoice_number') or f"QS-{uuid.uuid4().hex[:6].upper()}")
+            
             if Invoice.query.filter_by(org_id=org.id, invoice_number=inv_no).first():
                 continue
 
             raw_c_id = inv.get('customer_id')
             customer_id = int(raw_c_id) if (raw_c_id and str(raw_c_id).isdigit()) else None
-            target_branch_id = inv.get('branch_id') or request.args.get('branch_id', type=int) or current_user.branch_id
+            target_branch_id = inv.get('branch_id') or current_user.branch_id
 
             new_inv = Invoice(
                 invoice_number=inv_no,
@@ -196,32 +209,46 @@ def sync_data():
             db.session.flush()
 
             subtotal = 0
-            for item in inv.get('items', []):
+            items_list = inv.get('items', [])
+            for item in items_list:
                 p_id = item.get('product_id')
                 if not p_id: continue
                 qty = int(item.get('qty') or item.get('quantity') or 0)
                 price = float(item.get('price') or item.get('unit_price') or 0)
-
                 if qty <= 0: continue
+
                 product = Product.query.get(int(p_id))
                 if product and product.org_id == org.id:
                     line_total = round(qty * price, 2)
                     subtotal += line_total
-                    db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
+                    db.session.add(InvoiceItem(
+                        invoice_id=new_inv.id,
+                        product_id=product.id,
+                        quantity=qty,
+                        unit_price=price,
+                        subtotal=line_total
+                    ))
                     product.stock_quantity -= qty
-                    db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
+                    db.session.add(StockLog(
+                        product_id=product.id,
+                        user_id=current_user.id,
+                        change_amount=-qty,
+                        reason=f"Sale: {inv_no}"
+                    ))
 
             tax_val = round(subtotal * (tax_rate / 100), 2)
-            new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
+            new_inv.total = subtotal + tax_val
+            new_inv.tax_amount = tax_val
+            new_inv.tax_rate = tax_rate
             count += 1
 
         db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
         db.session.rollback()
-        return jsonify({"status": "error", "message": str(e)}), 500
+        current_app.logger.error(f"SYNC ERROR: {str(e)}")
+        return jsonify({"status": "error", "message": "Database sync conflict"}), 500
 
-# --- UTILITIES & SETTINGS ---
 @main_bp.route("/settings", methods=['GET', 'POST'])
 @login_required
 def settings():
@@ -231,7 +258,6 @@ def settings():
         org.name, org.address, org.phone = request.form.get('business_name'), request.form.get('address'), request.form.get('phone')
         org.slug, org.sender_id = request.form.get('slug'), request.form.get('sender_id')
         org.tax_rate = float(request.form.get('tax_rate') or 0.0)
-
         if 'logo' in request.files:
             file = request.files['logo']
             if file and file.filename != '':
@@ -307,7 +333,7 @@ def add_sales_goal():
     if amount and end_date:
         SalesGoal.query.filter_by(org_id=current_user.org_id).update({"is_active": False})
         db.session.add(SalesGoal(org_id=current_user.org_id, target_amount=float(amount),
-                                 end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
+                                end_date=datetime.strptime(end_date, '%Y-%m-%d'), is_active=True))
         db.session.commit()
         flash("Goal set!", "success")
     return redirect(url_for('main_bp.dashboard'))

@@ -38,6 +38,8 @@
     </div>
 
     <form action="{{ url_for('deliveries_bp.add_delivery') }}" method="POST" class="space-y-8" id="deliveryForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div class="space-y-4">
                 <div class="flex justify-between items-center ml-2">
@@ -47,7 +49,7 @@
                         <button type="button" onclick="setPickupMode('manual')" id="btn-mode-manual" class="px-3 py-1 text-[9px] font-bold uppercase rounded-md text-slate-500 hover:text-indigo-600 transition-all">External/Manual</button>
                     </div>
                 </div>
-                
+
                 <div id="pickup-branch-container" class="relative">
                     <select id="pickup-select" onchange="jumpToPickup()" class="w-full border-none rounded-[1.5rem] p-5 bg-white shadow-sm font-black text-slate-700 outline-none appearance-none cursor-pointer focus:ring-4 focus:ring-emerald-50">
                         <option value="">-- Select Source Branch --</option>
@@ -64,7 +66,7 @@
                     <input type="text" id="manual-pickup-input" class="flex-1 border-none rounded-[1.5rem] p-5 bg-white shadow-sm focus:ring-4 focus:ring-emerald-50 outline-none font-bold" placeholder="Enter pickup street/area...">
                     <button type="button" onclick="executeManualPickupSearch()" class="bg-emerald-600 text-white px-6 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-700 transition shadow-lg">Locate</button>
                 </div>
-                
+
                 <input type="hidden" name="pickup_location" id="final-pickup-location" value="Central Warehouse">
             </div>
 
@@ -84,7 +86,7 @@
 
         <div class="bg-white p-2 rounded-[3rem] border border-slate-100 overflow-hidden shadow-2xl relative">
             <div id="picker-map" style="height: 550px; width: 100%;" class="z-0 rounded-[2.5rem]"></div>
-            
+
             <div class="absolute bottom-8 left-8 z-[1000] space-y-2">
                 <div class="bg-slate-950/90 backdrop-blur-xl p-5 rounded-[2rem] shadow-2xl border border-white/10 min-w-[200px]">
                     <div class="flex items-center gap-3 mb-2">
@@ -135,7 +137,7 @@
             </div>
         </div>
 
-        <button type="submit" {% if usage_data and usage_data.reached %}disabled title="Upgrade Plan to continue"{% endif %} 
+        <button type="submit" {% if usage_data and usage_data.reached %}disabled title="Upgrade Plan to continue"{% endif %}
                 class="w-full {% if usage_data and usage_data.reached %}bg-slate-300 cursor-not-allowed{% else %}bg-indigo-600 hover:bg-indigo-700{% endif %} text-white font-black py-8 rounded-[2.5rem] shadow-2xl transition-all hover:-translate-y-1 flex items-center justify-center gap-4 text-xl group">
             <span class="tracking-tighter uppercase">{% if usage_data and usage_data.reached %}Plan Limit Reached{% else %}Initialize Dispatch & Broadcast{% endif %}</span>
             <svg class="w-6 h-6 group-hover:translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -146,6 +148,7 @@
 </div>
 
 <script>
+    // ... Existing Leaflet Logic preserved 100% ...
     let map, destMarker, pickupMarker, routingControl, isSatellite = false;
     const lightTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '© OS' });
     const satelliteTiles = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: '© Google' });
@@ -156,7 +159,7 @@
 
         const destIcon = L.divIcon({ className: 'custom-icon', html: "<div class='marker-pulse bg-indigo-600'></div>", iconSize: [20, 20] });
         const pickupIcon = L.divIcon({ className: 'custom-icon', html: "<div class='marker-pulse bg-emerald-500'></div>", iconSize: [20, 20] });
-        
+
         destMarker = L.marker([12.0222, 8.6120], { draggable: true, icon: destIcon }).addTo(map);
         pickupMarker = L.marker([12.0022, 8.5920], { draggable: true, icon: pickupIcon }).addTo(map);
 
@@ -285,14 +288,14 @@
     });
 </script>
 
-<style>
+<style>                                                                    
     .marker-pulse { width: 18px; height: 18px; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(0,0,0,0.3); animation: pulse-shadow 2s infinite; }
-    @keyframes pulse-shadow { 0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); } 70% { box-shadow: 0 0 0 10px rgba(99,102,241,0); } 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); } }
+    @keyframes pulse-shadow { 0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); } 70% { box-shadow: 0 0 0 10px rgba(99,102,241,0); } 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); } }                                     
     .bg-indigo-600 { background-color: #4f46e5; }
-    .bg-emerald-500 { background-color: #10b981; }
+    .bg-emerald-500 { background-color: #10b981; }                         
     .bg-emerald-600 { background-color: #059669; }
     .custom-icon { border: none; background: none; }
     .leaflet-routing-container { display: none !important; }
     .leaflet-fade-anim .leaflet-tile,.leaflet-zoom-anim .leaflet-zoom-animated { will-change:transform; }
-</style>
+</style>                                                               
 {% endblock %}

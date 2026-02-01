@@ -1,22 +1,129 @@
-from app.extensions import db
-from flask_login import UserMixin
 from datetime import datetime, timezone
+import time
+import logging
 from flask import current_app, session
+from flask_login import UserMixin
 from itsdangerous import URLSafeTimedSerializer as Serializer
+from sqlalchemy.exc import SQLAlchemyError, InterfaceError, OperationalError
+from app.extensions import db
 
-# --- SYSTEM & CONFIG MODELS ---
+# -------------------------
+# DATABASE GUARD (Circuit Breaker)
+# -------------------------
+class DBGuard:
+    """Manages global DB health state to prevent timeout hangs and log spam."""
+    _is_offline = False
+    _last_check = 0
+    _check_interval = 20  # Seconds to wait before retrying the DB after a failure
+
+    @classmethod
+    def is_live(cls):
+        if cls._is_offline and (time.time() - cls._last_check < cls._check_interval):
+            return False
+        return True
+
+    @classmethod
+    def mark_offline(cls, error=None):
+        if not cls._is_offline:
+            current_app.logger.error(f"DATABASE OFFLINE: {error}")
+            cls._is_offline = True
+        cls._last_check = time.time()
+
+    @classmethod
+    def mark_online(cls):
+        if cls._is_offline:
+            current_app.logger.info("DATABASE RESTORED: Resuming normal operations.")
+            cls._is_offline = False
+
+def db_safe(func, fallback=None):
+    """Executes a DB query safely. If DB is down, returns `fallback` immediately."""
+    if not DBGuard.is_live():
+        return fallback
+    try:
+        result = func()
+        DBGuard.mark_online()
+        return result
+    except (SQLAlchemyError, InterfaceError, OperationalError) as e:
+        db.session.rollback()
+        DBGuard.mark_offline(e)
+        return fallback
+
+# -------------------------
+# OfflineUser Fallback
+# -------------------------
+class OfflineUser:
+    """
+    Robust User stub to allow Flask-Login and template rendering 
+    when the database is offline. Pulls from session storage.
+    """
+    last_warn_time = 0
+
+    def __init__(self, user_id=None, org_id=None, username=None, role=None):
+        # Identity
+        self.id = int(user_id or session.get('_user_id', 0))
+        self.org_id = org_id or session.get('org_id')
+        self.username = username or session.get('username', 'offline_user')
+        self.name = session.get('user_name', self.username)
+        self.email = session.get('user_email', 'offline@quikflo.app')
+
+        # Permissions & Status
+        self.role = role or session.get('role', 'staff')
+        self.is_active = True
+        self.is_verified = True
+        self.is_founder = session.get('is_founder', False)
+        self.plan_name = session.get('plan_name', 'Starter')
+
+        # Relations Stubs
+        self.branch = None
+        self.branch_id = session.get('branch_id')
+        self.phone_number = session.get('phone_number', "")
+
+        # Organization stub for templates
+        class StubOrg:
+            def __init__(self, name):
+                self.name = name
+        self.organization = StubOrg(session.get('org_name', 'Offline Mode'))
+
+        # Throttled Warning
+        now = time.time()
+        if now - OfflineUser.last_warn_time > 10:
+            current_app.logger.warning(f"DB Connection Lost. User {self.id} switched to OfflineUser Stub.")
+            OfflineUser.last_warn_time = now
+
+    @property
+    def is_authenticated(self): return True
+    @property
+    def is_anonymous(self): return False
+    def get_id(self): return str(self.id)
+
+    @property
+    def subscription_active(self):
+        # Force True in offline mode to prevent UI lockouts
+        return True
+
+    @property
+    def has_active_subscription(self):
+        return True
+
+    def has_role(self, role_name):
+        return self.role == role_name.lower()
+
+# -------------------------
+# SYSTEM & CONFIG MODELS
+# -------------------------
 class SystemConfig(db.Model):
     __tablename__ = 'system_config'
     id = db.Column(db.Integer, primary_key=True)
     maintenance_mode = db.Column(db.Boolean, default=False)
-    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), 
+                         onupdate=lambda: datetime.now(timezone.utc))
 
 class ActivityLog(db.Model):
     __tablename__ = 'activity_log'
     id = db.Column(db.Integer, primary_key=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
-    action = db.Column(db.String(100), nullable=False, index=True) # Indexed for audit searches
+    action = db.Column(db.String(100), nullable=False, index=True)
     target = db.Column(db.String(100), nullable=True)
     ip_address = db.Column(db.String(45), nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
@@ -30,7 +137,9 @@ class DeviceSyncLog(db.Model):
     status = db.Column(db.String(20), default="Success", index=True)
     details = db.Column(db.String(255), nullable=True)
 
-# --- BROADCAST MODELS ---
+# -------------------------
+# BROADCAST MODELS
+# -------------------------
 class Broadcast(db.Model):
     __tablename__ = 'broadcast'
     id = db.Column(db.Integer, primary_key=True)
@@ -48,15 +157,18 @@ class BroadcastRead(db.Model):
     broadcast_id = db.Column(db.Integer, db.ForeignKey('broadcast.id'), nullable=False, index=True)
     read_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
-# --- SAAS & AUTH MODELS ---
+# -------------------------
+# SAAS & AUTH MODELS
+# -------------------------
 class Organization(db.Model):
     __tablename__ = 'organization'
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(150), unique=True, nullable=False)
     slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
-    logo_path = db.Column(db.String(500), nullable=True) # Production size for Cloudinary
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), 
+                         onupdate=lambda: datetime.now(timezone.utc))
+    logo_path = db.Column(db.String(500), nullable=True)
     address = db.Column(db.Text, nullable=True)
     phone = db.Column(db.String(50), nullable=True)
     tax_rate = db.Column(db.Float, default=7.5)
@@ -118,10 +230,12 @@ class User(db.Model, UserMixin):
 
     @staticmethod
     def verify_token(token, salt='security-token', expires_sec=1800):
+        if not DBGuard.is_live():
+            return None
         s = Serializer(current_app.config['SECRET_KEY'])
         try:
             data = s.loads(token, salt=salt, max_age=expires_sec)
-            return User.query.get(data['user_id'])
+            return db_safe(lambda: User.query.get(data['user_id']))
         except:
             return None
 
@@ -140,6 +254,9 @@ class User(db.Model, UserMixin):
     def has_active_subscription(self):
         return self.subscription_active
 
+# -------------------------
+# PLAN & TRANSACTION MODELS
+# -------------------------
 class Plan(db.Model):
     __tablename__ = 'plan'
     id = db.Column(db.Integer, primary_key=True)
@@ -179,7 +296,9 @@ class SubscriptionRequest(db.Model):
     plan = db.relationship('Plan', backref='subscription_requests')
     organization = db.relationship('Organization', backref='sub_requests')
 
-# --- BUSINESS LOGIC MODELS ---
+# -------------------------
+# BUSINESS LOGIC MODELS
+# -------------------------
 class Product(db.Model):
     __tablename__ = 'product'
     id = db.Column(db.Integer, primary_key=True)
@@ -260,7 +379,6 @@ class Delivery(db.Model):
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
     synced = db.Column(db.Boolean, default=True, index=True)
-    
     creator = db.relationship('User', foreign_keys=[user_id], backref='created_deliveries')
     driver_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True, index=True)
     driver = db.relationship('User', foreign_keys=[driver_id], backref='assigned_deliveries')
@@ -268,7 +386,6 @@ class Delivery(db.Model):
     customer = db.relationship('Customer', backref='deliveries')
     invoice_id = db.Column(db.Integer, db.ForeignKey('invoice.id'), nullable=True, index=True)
     invoice = db.relationship('Invoice', backref='delivery')
-    
     pickup_location = db.Column(db.String(200), default="Warehouse")
     latitude = db.Column(db.Float)
     longitude = db.Column(db.Float)

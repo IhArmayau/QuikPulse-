@@ -1,83 +1,104 @@
-{% extends "base.html" %}
+{% extends "base.html" %}                                              
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>    
 <div class="max-w-md mx-auto mt-16 px-4 relative">
     <a href="/" class="inline-flex items-center gap-2 mb-8 text-[10px] font-black text-slate-400 hover:text-indigo-600 transition-all uppercase tracking-widest group">
         <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
-        </svg>
+        </svg>                                                                 
         Return to HQ
     </a>
 
-    <div class="text-center mb-8">
+    <div class="text-center mb-8">                                             
         <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-600 rounded-[2rem] shadow-2xl mb-4 border-4 border-white">
-            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">                                                            
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-            </svg>
+            </svg>                                                             
         </div>
-        <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase">Command <span class="text-indigo-600">Auth</span></h2>
+        <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase">Command <span class="text-indigo-600">Auth</span></h2>          
     </div>
 
     <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative">
-        <form action="{{ url_for('auth_bp.login') }}" method="POST" class="space-y-5">
+        <form id="loginForm" action="{{ url_for('auth_bp.login') }}" method="POST" class="space-y-5">                                                                    
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">                                                                
+            
             <div>
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Operator Identity</label>
-                <input type="text" name="username" required
-                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none transition-all"
-                       placeholder="Username or Email">
+                <input type="text" name="username" required                                   
+                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none transition-all"                                                                 
+                       placeholder="Username or Email">                            
             </div>
 
             <div>
-                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Access Key</label>
-                <input type="password" name="password" required
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Access Key</label>                             
+                <input type="password" name="password" required                               
                        class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none transition-all"
                        placeholder="••••••••">
                 <div class="flex justify-end mt-2">
-                    <a href="{{ url_for('auth_bp.reset_request') }}" class="text-[9px] font-black text-slate-400 hover:text-rose-600 tracking-widest uppercase">Forgot Key?</a>
+                    <a href="{{ url_for('auth_bp.reset_request') }}" class="text-[9px] font-black text-slate-400 hover:text-rose-600 tracking-widest uppercase">Forgot Key?</a>                                                      
                 </div>
             </div>
 
             <button type="submit" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] hover:bg-indigo-600 transition-all shadow-lg hover:shadow-indigo-200">
                 Login to Command
-            </button>
+            </button>                                                          
         </form>
-
+        
         <div class="mt-8 pt-8 border-t border-slate-50 text-center space-y-4">
-            <p class="text-xs font-bold text-slate-400 uppercase tracking-tight">
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-tight">                                                                             
                 New Terminal?
-                <a href="{{ url_for('auth_bp.register') }}" class="text-indigo-600 hover:text-indigo-700 ml-1">Claim 15-Day Trial</a>
+                <a href="{{ url_for('auth_bp.register') }}" class="text-indigo-600 hover:text-indigo-700 ml-1">Claim 15-Day Trial</a>                     
             </p>
-            
+
             <p class="text-[9px] font-black text-slate-300 uppercase tracking-[0.1em]">
-                Missing activation code? 
+                Missing activation code?
                 <a href="{{ url_for('auth_bp.resend_activation') }}" class="text-slate-500 hover:text-indigo-600 ml-1 underline underline-offset-4 decoration-2">Resend Protocol</a>
-            </p>
+            </p>                                                               
         </div>
-    </div>
-</div>
+    </div>                                                             
+</div>                                                                                                                                        
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Handle login errors, warnings (like unverified), or success messages
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    Swal.fire({
-                        icon: '{{ "success" if category == "success" else "warning" if category == "warning" else "error" }}',
-                        title: '{{ "SUCCESS" if category == "success" else "IDENTITY REQUIRED" if category == "warning" else "AUTH ERROR" }}',
-                        text: '{{ message }}',
-                        confirmButtonColor: '#4f46e5',
-                        background: '#ffffff',
-                        customClass: {
-                            popup: 'rounded-[2rem]',
-                            title: 'font-black uppercase tracking-tighter text-2xl',
-                            confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
-                        }
-                    });
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
+    // 1. OFFLINE INTERCEPTOR: Prevent submission if the node is unreachable
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+        if (!navigator.onLine) {
+            e.preventDefault();
+            Swal.fire({
+                icon: 'warning',
+                title: 'IDENTITY REQUIRED',
+                text: 'System Offline: Unable to reach the database. Please check your network.',
+                confirmButtonColor: '#4f46e5',
+                customClass: { popup: 'rounded-[2rem]', title: 'font-black uppercase tracking-tighter' }
+            });
+        }
     });
+
+    // 2. SESSION CLEANUP & FLASH HANDLER
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}                                                          
+            {% for category, message in messages %}
+                {% if "expired" in message.lower() or "session" in message.lower() or "csrf" in message.lower() %}
+                    // Force-clear security cookies if a token handshake failure occurred
+                    console.warn("Security Handshake Failed. Clearing local cache...");
+                    document.cookie.split(";").forEach(function(c) {                           
+                        document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");                               
+                    });
+                {% endif %}
+
+                Swal.fire({
+                    icon: '{{ "success" if category == "success" else "warning" if category == "warning" else "error" if category == "danger" else "info" }}',
+                    title: '{{ "SUCCESS" if category == "success" else "IDENTITY REQUIRED" if category == "warning" else "SYSTEM ALERT" }}',
+                    text: '{{ message }}',
+                    confirmButtonColor: '#4f46e5',                                         
+                    background: '#ffffff',                                                 
+                    customClass: {
+                        popup: 'rounded-[2rem]',
+                        title: 'font-black uppercase tracking-tighter text-2xl',                                                                                      
+                        confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
+                    }                                                                  
+                });                                                                
+            {% endfor %}
+        {% endif %}                                                        
+    {% endwith %}                                                      
 </script>
 {% endblock %}

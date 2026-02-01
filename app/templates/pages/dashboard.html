@@ -6,14 +6,14 @@
 <style>
     @keyframes pulse-indigo { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); } }
     .animate-pulse-indigo { animation: pulse-indigo 2s infinite; }
-    
-    .stat-card { 
-        background: white; 
-        border: 1px solid #f1f5f9; 
-        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+
+    .stat-card {
+        background: white;
+        border: 1px solid #f1f5f9;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
     .stat-card:hover { transform: translateY(-6px); box-shadow: 0 25px 30px -10px rgb(79 70 229 / 0.08); border-color: #e0e7ff; }
-    
+
     .dark .stat-card { background: #0f172a; border-color: #1e293b; }
     .dark .stat-card:hover { border-color: #312e81; box-shadow: 0 25px 30px -10px rgb(0 0 0 / 0.5); }
 
@@ -28,7 +28,7 @@
     .select2-container--default .select2-selection--single .select2-selection__arrow { height: 56px !important; }
     .select2-dropdown { border-radius: 1.5rem !important; border: 1px solid #f1f5f9 !important; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1) !important; overflow: hidden; z-index: 9999 !important; }
     .dark .select2-dropdown { background-color: #0f172a !important; border-color: #334155 !important; }
-    
+
     .custom-scroll::-webkit-scrollbar { width: 4px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
@@ -46,7 +46,7 @@
         } %}
         {% set s = config.get(broadcast.category, config['update']) %}
         <div id="broadcast-container-{{ broadcast.id }}" class="group relative overflow-hidden {{ s.bg }} {{ s.dark_bg }} border-l-4 {{ s.border }} rounded-r-[2rem] p-6 mb-8 shadow-sm transition-all duration-300">
-            <button onclick="dismissBroadcast('{{ broadcast.id }}')" 
+            <button onclick="dismissBroadcast('{{ broadcast.id }}')"
                     class="absolute top-4 right-4 z-40 flex flex-col items-center justify-center w-12 h-12 bg-white/50 dark:bg-slate-900/50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-2xl transition-all border border-rose-100 dark:border-rose-900/30 shadow-sm group/btn">
                 <i class="fas fa-times text-xs"></i>
                 <span class="text-[7px] font-black uppercase mt-0.5">Clear</span>
@@ -67,7 +67,7 @@
                                 View Details <i class="fas fa-arrow-right"></i>
                             </a>
                         {% endif %}
-                        <a href="https://wa.me/2348065395103?text=Hi%20Quikflo%20Founder,%20I%20have%20a%20question%20about%20the%20{{ broadcast.category }}%20broadcast" 
+                        <a href="https://wa.me/2348065395103?text=Hi%20Quikflo%20Founder,%20I%20have%20a%20question%20about%20the%20{{ broadcast.category }}%20broadcast"
                            target="_blank"
                            class="inline-flex items-center gap-2 {{ s.bg }} {{ s.dark_bg }} border {{ s.border }} px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest {{ s.text }} {{ s.dark_text }} hover:opacity-80 transition-all">
                             <i class="fab fa-whatsapp"></i> Chat Support
@@ -116,7 +116,7 @@
             <p class="text-[10px] font-black text-indigo-500 dark:text-indigo-400 uppercase tracking-[0.3em] mb-2">Total Revenue</p>
             <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(total_revenue or 0) }}</h2>
         </div>
-        
+
         {% if progress %}
         <div class="stat-card p-8 rounded-[3rem] bg-white dark:bg-slate-900 border-indigo-100 dark:border-indigo-950 cursor-pointer hover:border-indigo-400 transition-all" onclick="document.getElementById('goalModal').classList.remove('hidden')">
             <div class="flex justify-between items-start mb-4">
@@ -151,7 +151,7 @@
             </div>
             <div class="h-[350px]"><canvas id="salesChart"></canvas></div>
         </div>
-        
+
         <div class="bg-slate-900 p-8 rounded-[3rem] text-white shadow-2xl border border-slate-800 flex flex-col">
             <div class="flex justify-between items-center mb-8">
                 <h3 class="font-black text-[10px] uppercase tracking-[0.3em] text-indigo-400">Inventory Forecast</h3>
@@ -344,100 +344,62 @@
                 <i class="fas fa-times fa-lg"></i>
             </button>
         </div>
-        <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-6">
-            <div class="space-y-2">
+        <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-6">                                                           <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">Target Amount (₦)</label>
                 <input type="number" name="target_amount" placeholder="e.g. 5000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
             </div>
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">End Date</label>
-                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
-            </div>
+            <div class="space-y-2">                                                    <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">End Date</label>                      <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">                                           </div>
             <div class="space-y-3 pt-2">
-                <button type="submit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-slate-900 transition-all">Activate Goal</button>
-                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">Close</button>
-            </div>
-        </form>
+                <button type="submit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-slate-900 transition-all">Activate Goal</button>                   <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">Close</button>
+            </div>                                                             </form>
     </div>
 </div>
-
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+                                                                       <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<script>
-    const isDarkMode = document.documentElement.classList.contains('dark') || window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
-
-    const OfflineManager = {
-        save: (payload, customerName) => {
-            let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-            outbox.push({ ...payload, customerName, timestamp: new Date().getTime() });
-            localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-            updateSyncUI();
-        },
-        sync: async () => {
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>          
+<script>                                                                   const isDarkMode = document.documentElement.classList.contains('dark') || window.matchMedia('(prefers-color-scheme: dark)').matches;          const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
+                                                                           const OfflineManager = {
+        save: (payload, customerName) => {                                         let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');                                                               outbox.push({ ...payload, customerName, timestamp: new Date().getTime() });                                                                   localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));                                                                        updateSyncUI();
+        },                                                                     sync: async () => {
             if (!navigator.onLine) return;
             let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-            if (outbox.length === 0) return;
-            for (let i = 0; i < outbox.length; i++) {
-                try {
-                    const r = await fetch("{{ url_for('invoices_bp.create_api') }}", {
-                        method: 'POST',
+            if (outbox.length === 0) return;                                       for (let i = 0; i < outbox.length; i++) {
+                try {                                                                      const r = await fetch("{{ url_for('invoices_bp.create_api') }}", {                                                                                method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(outbox[i])
-                    });
-                    if (r.ok) outbox.splice(i, 1);
-                } catch (e) { console.error("Sync failed for item", i); }
-            }
+                        body: JSON.stringify(outbox[i])                                    });
+                    if (r.ok) outbox.splice(i, 1);                                     } catch (e) { console.error("Sync failed for item", i); }                                                                                 }
             localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-            updateSyncUI();
-        }
+            updateSyncUI();                                                    }
     };
-
-    function updateSyncUI() {
+                                                                           function updateSyncUI() {
         const outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
         const btn = document.getElementById('syncLogBtn');
         const count = document.getElementById('syncCount');
         if (btn && count) {
-            if (outbox.length > 0) { btn.classList.remove('hidden'); count.innerText = outbox.length; } 
-            else { btn.classList.add('hidden'); }
+            if (outbox.length > 0) { btn.classList.remove('hidden'); count.innerText = outbox.length; }                                                   else { btn.classList.add('hidden'); }
         }
-    }
-
+    }                                                                  
     function showSyncLog() {
-        const outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-        let listHtml = outbox.map((s, idx) => `
+        const outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');                                                             let listHtml = outbox.map((s, idx) => `
             <div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-800 rounded-xl mb-2 text-left">
                 <div>
                     <p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName}</p>
                     <p class="text-[9px] text-slate-400 uppercase">${new Date(s.timestamp).toLocaleTimeString()}</p>
-                </div>
-                <button onclick="deleteOfflineSale(${idx})" class="text-rose-500 hover:text-rose-700"><i class="fas fa-trash"></i></button>
-            </div>
-        `).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
-
-        Swal.fire({
+                </div>                                                                 <button onclick="deleteOfflineSale(${idx})" class="text-rose-500 hover:text-rose-700"><i class="fas fa-trash"></i></button>
+            </div>                                                             `).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
+                                                                               Swal.fire({
             title: 'OFFLINE OUTBOX',
             html: `<div class="max-h-60 overflow-y-auto custom-scroll px-2">${listHtml}</div>`,
             showConfirmButton: true,
-            confirmButtonText: 'Retry Sync Now',
-            confirmButtonColor: '#4f46e5'
+            confirmButtonText: 'Retry Sync Now',                                   confirmButtonColor: '#4f46e5'
         }).then((res) => { if(res.isConfirmed) OfflineManager.sync(); });
     }
-
-    window.deleteOfflineSale = (index) => {
+                                                                           window.deleteOfflineSale = (index) => {
         let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-        outbox.splice(index, 1);
-        localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-        updateSyncUI(); Swal.close(); showSyncLog();
-    };
-
-    window.addEventListener('online', OfflineManager.sync);
-
-    function dismissBroadcast(id) {
-        const container = document.getElementById("broadcast-container-" + id);
-        if (!container) return;
+        outbox.splice(index, 1);                                               localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));                                                                        updateSyncUI(); Swal.close(); showSyncLog();
+    };                                                                 
+    window.addEventListener('online', OfflineManager.sync);            
+    function dismissBroadcast(id) {                                            const container = document.getElementById("broadcast-container-" + id);                                                                       if (!container) return;
         container.style.opacity = '0'; container.style.transform = 'translateX(20px)';
         fetch(`/broadcast/dismiss/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
         .then(response => {
@@ -452,11 +414,9 @@
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('print_id')) {
             window.open(`/invoices/receipt/${urlParams.get('print_id')}`, '_blank');
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
+            window.history.replaceState({}, document.title, window.location.pathname);                                                                }
         updateSyncUI(); OfflineManager.sync();
-    });
-
+    });                                                                
     function updateCalculation() {
         const select = document.getElementById('productSearch'); const qtyInput = document.getElementById('saleQty');
         const priceInput = document.getElementById('hiddenPrice'); const feedback = document.getElementById('stockFeedback');
@@ -465,8 +425,7 @@
         const selectedOption = select.options[select.selectedIndex];
         const availableStock = parseInt(selectedOption.getAttribute('data-stock') || 0);
         const unitPrice = parseFloat(selectedOption.getAttribute('data-price') || 0);
-        const requestedQty = parseInt(qtyInput.value || 0);
-        priceInput.value = unitPrice; totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
+        const requestedQty = parseInt(qtyInput.value || 0);                    priceInput.value = unitPrice; totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
         if (requestedQty > availableStock) {
             feedback.innerText = `Insufficient Stock!`; feedback.className = "text-[9px] font-black uppercase text-rose-500";
             submitBtn.disabled = true; submitBtn.classList.add('opacity-50');
@@ -486,7 +445,7 @@
         const customerOption = customerSearch.options[customerSearch.selectedIndex];
         const customerPhoneRaw = customerOption ? (customerOption.getAttribute('data-phone') || '') : '';
         const customerName = customerOption ? (customerOption.getAttribute('data-name') || 'Walk-in Customer') : 'Walk-in Customer';
-        
+
         const urlParams = new URLSearchParams(window.location.search);
         const branchId = urlParams.get('branch_id');
 
@@ -499,8 +458,7 @@
             Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync log.' }).then(() => location.reload()); return;
         }
         Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-        try {
-            const response = await fetch("{{ url_for('invoices_bp.create_api') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        try {                                                                      const response = await fetch("{{ url_for('invoices_bp.create_api') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             const result = await response.json();
             if (response.ok) {
                 const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
@@ -508,7 +466,7 @@
                 let swalConfig = { icon: 'success', title: 'SALE COMPLETE', html: `Invoice <b>${result.invoice_number}</b> recorded.`, showCancelButton: true, confirmButtonText: '🖨️ Print Receipt', cancelButtonText: 'Done', confirmButtonColor: '#4f46e5' };
                 if (hasValidPhone) { swalConfig.showDenyButton = true; swalConfig.denyButtonText = '🟢 WhatsApp'; swalConfig.denyButtonColor = '#10b981'; }
                 Swal.fire(swalConfig).then((choice) => {
-                    if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); } 
+                    if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
                     else if (choice.isDenied) {
                         const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
                         const waMsg = encodeURIComponent(`Hello ${customerName}, here is your receipt from {{ current_user.organization.name }}: ${receiptUrl}`);
@@ -530,27 +488,22 @@
             const gradient = lineCtx.createLinearGradient(0, 0, 0, 400);
             gradient.addColorStop(0, 'rgba(79, 70, 229, 0.2)'); gradient.addColorStop(1, 'rgba(79, 70, 229, 0)');
             new Chart(lineCtx, {
-                type: 'line',
-                data: {
+                type: 'line',                                                          data: {
                     labels: {{ chart_labels | tojson }},
                     datasets: [{ data: {{ chart_data | tojson }}, borderColor: '#4f46e5', backgroundColor: gradient, fill: true, tension: 0.4, borderWidth: 4, pointRadius: 0 }]
                 },
-                options: { 
-                    responsive: true, maintainAspectRatio: false, 
-                    plugins: { legend: { display: false } }, 
-                    scales: { 
-                        y: { beginAtZero: true, grid: { display: false }, ticks: { color: chartLabelColor } }, 
-                        x: { grid: { display: false }, ticks: { color: chartLabelColor } } 
-                    } 
+                options: {
+                    responsive: true, maintainAspectRatio: false,                          plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { display: false }, ticks: { color: chartLabelColor } },
+                        x: { grid: { display: false }, ticks: { color: chartLabelColor } }                                                                        }
                 }
             });
         }
         const statusChartEl = document.getElementById('statusChart');
         if (statusChartEl) {
-            const statusCtx = statusChartEl.getContext('2d');
-            new Chart(statusCtx, {
-                type: 'doughnut',
-                data: {
+            const statusCtx = statusChartEl.getContext('2d');                      new Chart(statusCtx, {
+                type: 'doughnut',                                                      data: {
                     labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
                     datasets: [{ data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}], backgroundColor: ['#4f46e5', '#0f172a', '#6366f1', '#94a3b8'], borderWidth: 8, borderColor: isDarkMode ? '#0f172a' : '#ffffff' }]
                 },

@@ -30,12 +30,16 @@ def founder_required(f):
     return decorated_function
 
 def get_sys_config():
-    config = SystemConfig.query.first()
-    if not config:
-        config = SystemConfig(maintenance_mode=False)
-        db.session.add(config)
-        db.session.commit()
-    return config
+    try:
+        config = SystemConfig.query.first()
+        if not config:
+            config = SystemConfig(maintenance_mode=False)
+            db.session.add(config)
+            db.session.commit()
+        return config
+    except Exception:
+        # Fallback for offline/DB connection issues
+        return SystemConfig(maintenance_mode=False)
 
 # --- DASHBOARD & ANALYTICS ---
 @admin_bp.route('/founder/dashboard')
@@ -45,91 +49,115 @@ def founder_dashboard():
     now = datetime.now(timezone.utc)
     search_query = request.args.get('q', '')
 
-    # --- 1. PLAN AUTO-REPAIR & PRICING SYNC ---
-    required_plans = {
-        'Starter': {'price': 2500, 'inv': 100, 'staff': 2, 'prod': 100},
-        'Business': {'price': 6500, 'inv': 1000, 'staff': 10, 'prod': 1000},
-        'Premium': {'price': 12000, 'inv': 99999, 'staff': 50, 'prod': 99999}
-    }
+    try:
+        # --- 1. PLAN AUTO-REPAIR & PRICING SYNC ---
+        required_plans = {
+            'Starter': {'price': 2500, 'inv': 100, 'staff': 2, 'prod': 100},
+            'Business': {'price': 6500, 'inv': 1000, 'staff': 10, 'prod': 1000},
+            'Premium': {'price': 12000, 'inv': 99999, 'staff': 50, 'prod': 99999}
+        }
+        for name, data in required_plans.items():
+            p = Plan.query.filter_by(name=name).first()
+            if not p:
+                new_p = Plan(
+                    name=name,
+                    price=data['price'],
+                    invoice_limit=data['inv'],
+                    staff_limit=data['staff'],
+                    inventory_products=data['prod']
+                )
+                db.session.add(new_p)
 
-    for name, data in required_plans.items():
-        p = Plan.query.filter_by(name=name).first()
-        if not p:
-            new_p = Plan(
-                name=name,
-                price=data['price'],
-                invoice_limit=data['inv'],
-                staff_limit=data['staff'],
-                inventory_products=data['prod']
+        legacy_mapping = {'Trial': 'Starter', 'Professional': 'Premium'}
+        for old, new in legacy_mapping.items():
+            old_p = Plan.query.filter_by(name=old).first()
+            if old_p:
+                User.query.filter_by(plan_name=old).update({User.plan_name: new})
+                db.session.delete(old_p)
+        db.session.commit()
+
+        # --- 2. FINANCIAL & GROWTH ENGINE ---
+        total_mrr = db.session.query(func.sum(Plan.price))\
+            .select_from(User).join(Plan, User.plan_name == Plan.name)\
+            .filter(User.is_active == True, User.is_founder == False)\
+            .scalar() or 0
+        
+        active_count = User.query.filter_by(is_active=True, is_founder=False).count()
+        total_users = User.query.filter_by(is_founder=False).count()
+        new_users_24h = User.query.filter(User.is_founder == False, User.id > (total_users - 10)).count()
+        net_revenue = total_mrr - ((total_mrr * 0.015) + (active_count * 100))
+
+        # --- 3. BUSINESS SEARCH & LIST ---
+        query = User.query.filter(User.is_founder == False)
+        if search_query:
+            query = query.outerjoin(Organization).filter(
+                (User.name.ilike(f'%{search_query}%')) |
+                (User.email.ilike(f'%{search_query}%')) |
+                (Organization.name.ilike(f'%{search_query}%'))
             )
-            db.session.add(new_p)
+        businesses = query.order_by(User.id.desc()).all()
+        total_biz = len(businesses) or 1
 
-    legacy_mapping = {'Trial': 'Starter', 'Professional': 'Premium'}
-    for old, new in legacy_mapping.items():
-        old_p = Plan.query.filter_by(name=old).first()
-        if old_p:
-            User.query.filter_by(plan_name=old).update({User.plan_name: new})
-            db.session.delete(old_p)
-    db.session.commit()
+        # --- 4. STATS & GRAPHS ---
+        plan_stats = []
+        counts = db.session.query(User.plan_name, func.count(User.id))\
+            .filter(User.is_founder == False).group_by(User.plan_name).all()
 
-    # --- 2. FINANCIAL & GROWTH ENGINE ---
-    total_mrr = db.session.query(func.sum(Plan.price))\
-        .select_from(User).join(Plan, User.plan_name == Plan.name)\
-        .filter(User.is_active == True, User.is_founder == False)\
-        .scalar() or 0
+        for name, count in counts:
+            plan_stats.append({
+                'plan_name': name or "Starter",
+                'count': count,
+                'percentage': (count / total_biz) * 100
+            })
 
-    active_count = User.query.filter_by(is_active=True, is_founder=False).count()
-    total_users = User.query.filter_by(is_founder=False).count()
-    new_users_24h = User.query.filter(User.is_founder == False, User.id > (total_users - 10)).count()
-    net_revenue = total_mrr - ((total_mrr * 0.015) + (active_count * 100))
+        hourly_activity = []
+        for h in range(24):
+            # Optimized for SQLite and Postgres compatibility
+            hour_str = f"{h:02d}"
+            count = Invoice.query.filter(func.strftime('%H', Invoice.date) == hour_str).count()
+            color = "bg-indigo-600" if count > 50 else "bg-indigo-400" if count > 20 else "bg-indigo-200" if count > 0 else "bg-slate-50"
+            hourly_activity.append({"time": f"{h}:00", "count": count, "color_class": color})
 
-    # --- 3. BUSINESS SEARCH & LIST ---
-    query = User.query.filter(User.is_founder == False)
-    if search_query:
-        query = query.outerjoin(Organization).filter(
-            (User.name.ilike(f'%{search_query}%')) |
-            (User.email.ilike(f'%{search_query}%')) |
-            (Organization.name.ilike(f'%{search_query}%'))
-        )
+        # Fetch extra metrics
+        requests_pending = SubscriptionRequest.query.filter_by(status='Pending').all()
+        plans_list = Plan.query.order_by(Plan.price.asc()).all()
+        trial_warnings = User.query.filter(User.subscription_end <= now + timedelta(hours=72), User.subscription_end > now).count()
+        sync_issues = DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < now - timedelta(days=2)).all()
+        milestones = Milestone.query.order_by(Milestone.timestamp.desc()).limit(15).all()
+        recent_tx = Transaction.query.order_by(Transaction.created_at.desc()).limit(10).all()
+        maint_mode = get_sys_config().maintenance_mode
 
-    businesses = query.order_by(User.id.desc()).all()
-    total_biz = len(businesses) or 1
-
-    # --- 4. STATS & GRAPHS ---
-    plan_stats = []
-    counts = db.session.query(User.plan_name, func.count(User.id))\
-        .filter(User.is_founder == False).group_by(User.plan_name).all()
-
-    for name, count in counts:
-        plan_stats.append({
-            'plan_name': name or "Starter",
-            'count': count,
-            'percentage': (count / total_biz) * 100
-        })
-
-    hourly_activity = []
-    for h in range(24):
-        count = Invoice.query.filter(func.strftime('%H', Invoice.date) == f"{h:02d}").count()
-        color = "bg-indigo-600" if count > 50 else "bg-indigo-400" if count > 20 else "bg-indigo-200" if count > 0 else "bg-slate-50"
-        hourly_activity.append({"time": f"{h}:00", "count": count, "color_class": color})
+    except Exception as e:
+        # Fallback values if the database connection fails (Offline Mode)
+        print(f"Production Sync Warning: {e}")
+        total_mrr = net_revenue = total_users = new_users_24h = active_count = trial_warnings = 0
+        businesses = []
+        plan_stats = []
+        hourly_activity = []
+        requests_pending = []
+        plans_list = []
+        sync_issues = []
+        milestones = []
+        recent_tx = []
+        maint_mode = False
 
     return render_template(
         'admin/founder_dashboard.html',
         businesses=businesses,
         total_users=total_users,
         new_users_24h=new_users_24h,
-        requests=SubscriptionRequest.query.filter_by(status='Pending').all(),
-        plans=Plan.query.order_by(Plan.price.asc()).all(),
+        requests=requests_pending,
+        plans=plans_list,
         total_mrr=total_mrr,
         net_revenue=net_revenue,
         plan_stats=plan_stats,
         hourly_activity=hourly_activity,
         search_query=search_query,
-        trial_warnings_count=User.query.filter(User.subscription_end <= now + timedelta(hours=72), User.subscription_end > now).count(),
-        sync_issues=DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < now - timedelta(days=2)).all(),
-        milestones=Milestone.query.order_by(Milestone.timestamp.desc()).limit(15).all(),
-        recent_transactions=Transaction.query.order_by(Transaction.created_at.desc()).limit(10).all(),
-        maintenance_on=get_sys_config().maintenance_mode
+        trial_warnings_count=trial_warnings,
+        sync_issues=sync_issues,
+        milestones=milestones,
+        recent_transactions=recent_tx,
+        maintenance_on=maint_mode
     )
 
 # --- MANUAL SUBSCRIPTION APPROVAL ---
@@ -140,20 +168,20 @@ def approve_subscription(request_id):
     sub_request = SubscriptionRequest.query.get_or_404(request_id)
     org = Organization.query.get(sub_request.org_id)
     plan = Plan.query.get(sub_request.plan_id)
-
+    
     if org and plan:
         org.plan_id = plan.id
         org.plan_type = plan.name
         now = datetime.now(timezone.utc)
         expiry = now + timedelta(days=31)
-
+        
         User.query.filter_by(org_id=org.id).update({
             'plan_id': plan.id,
             'plan_name': plan.name,
             'subscription_end': expiry,
             'is_active': True
         })
-
+        
         sub_request.status = 'Approved'
         db.session.add(Milestone(
             event_title=f"MANUAL PAYMENT: {plan.name} for {org.name}",
@@ -173,8 +201,6 @@ def reject_subscription(request_id):
     sub_request = SubscriptionRequest.query.get_or_404(request_id)
     try:
         sub_request.status = 'Rejected'
-        # Cloudinary logic: We keep the record but mark rejected. 
-        # Assets remain in cloud for audit but are no longer active in workflow.
         db.session.commit()
         flash("Subscription request rejected.", "warning")
     except Exception as e:
@@ -299,20 +325,29 @@ def export_businesses():
 @founder_required
 def backup_db():
     try:
-        # Adjusted for standard Termux project path
-        db_file = os.path.join(os.path.dirname(current_app.root_path), 'quikflo.db')
-        return send_file(db_file, as_attachment=True)
+        # Detect if we are on Termux or Production (Render)
+        if os.path.exists('/data/data/com.termux'):
+            db_file = os.path.join(os.path.dirname(current_app.root_path), 'quikflo.db')
+            if os.path.exists(db_file):
+                return send_file(db_file, as_attachment=True)
+            flash("Local database file not found.", "warning")
+        else:
+            flash("Production backups are managed via Aiven Cloud Console.", "info")
     except Exception as e:
         flash(f"Backup failed: {str(e)}", "danger")
-        return redirect(url_for('admin_bp.founder_dashboard'))
+    return redirect(url_for('admin_bp.founder_dashboard'))
 
 @admin_bp.route('/founder/cleanup', methods=['POST'])
 @login_required
 @founder_required
 def system_cleanup():
-    DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < datetime.now(timezone.utc) - timedelta(days=30)).delete()
-    db.session.commit()
-    flash("System hygiene: Stale logs purged.", "success")
+    try:
+        DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < datetime.now(timezone.utc) - timedelta(days=30)).delete()
+        db.session.commit()
+        flash("System hygiene: Stale logs purged.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash("Cleanup failed due to connection issues.", "danger")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
 @admin_bp.route('/founder/refund', methods=['POST'])

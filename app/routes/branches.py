@@ -1,4 +1,4 @@
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, Response, jsonify
+from flask import session, Blueprint, render_template, request, redirect, url_for, flash, Response, jsonify, current_app
 from flask_login import login_required, current_user
 from app.models import db, Branch, Invoice, User, Product, StockLog
 from sqlalchemy import func
@@ -11,6 +11,14 @@ from app.utils.usage_guard import guard_access, check_permission
 from app.decorators import subscription_required
 
 branches_bp = Blueprint('branches_bp', __name__, url_prefix='/branches')
+
+# --- CSRF Production Fix ---
+@branches_bp.record_once
+def on_load(state):
+    """Safely exempts API routes from CSRF after the app has initialized."""
+    csrf = state.app.extensions.get('csrf')
+    if csrf:
+        csrf.exempt(transfer_stock_api)
 
 @branches_bp.route("/")
 @login_required
@@ -86,10 +94,11 @@ def branch_detail(branch_id):
     )
 
 @branches_bp.route("/transfer_stock_api", methods=['POST'])
-@login_required
-@subscription_required
 def transfer_stock_api():
     """Atomic Stock Transfer between branches (supports Offline Sync)."""
+    if not current_user.is_authenticated:
+        return jsonify({"error": "Authentication required"}), 401
+
     data = request.get_json()
     product_id = data.get('product_id')
     to_branch_id = data.get('to_branch_id')
@@ -100,14 +109,14 @@ def transfer_stock_api():
 
     # Source Product
     source_product = Product.query.filter_by(id=product_id, org_id=current_user.org_id).first_or_404()
-    
+
     if source_product.stock_quantity < amount:
         return jsonify({"error": "Insufficient stock"}), 400
 
     # Target Product (or Create it if it doesn't exist in target branch)
     target_product = Product.query.filter_by(
-        sku=source_product.sku, 
-        branch_id=to_branch_id, 
+        sku=source_product.sku,
+        branch_id=to_branch_id,
         org_id=current_user.org_id
     ).first()
 
@@ -123,28 +132,30 @@ def transfer_stock_api():
                 category=source_product.category
             )
             db.session.add(target_product)
-            db.session.flush() # Get ID
+            db.session.flush()
 
         # Atomic adjustment
         source_product.stock_quantity -= amount
         target_product.stock_quantity += amount
 
-        # Log the movement for both sides
+        # Log the movement for both sides (Marked as Synced if JSON)
+        sync_tag = " (Synced)" if request.is_json else ""
+
         log_out = StockLog(
             product_id=source_product.id,
             change_amount=-amount,
-            reason=f"Transfer to {target_product.branch.name}",
+            reason=f"Transfer to {target_product.branch.name}{sync_tag}",
             user_id=current_user.id,
             timestamp=datetime.now(timezone.utc)
         )
         log_in = StockLog(
             product_id=target_product.id,
             change_amount=amount,
-            reason=f"Transfer from {source_product.branch.name}",
+            reason=f"Transfer from {source_product.branch.name}{sync_tag}",
             user_id=current_user.id,
             timestamp=datetime.now(timezone.utc)
         )
-        
+
         db.session.add_all([log_out, log_in])
         db.session.commit()
         return jsonify({"success": True, "message": "Stock transferred successfully"})
@@ -288,6 +299,7 @@ def export_revenue_report():
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['Branch', 'Date', 'Invoices', 'Revenue (₦)'])
+    
     revenue_logs = db.session.query(
         Branch.name,
         func.date(Invoice.date).label('sale_date'),
@@ -325,6 +337,7 @@ def add_branch():
         except Exception:
             db.session.rollback()
             flash("Error creating branch. Ensure the name is unique.", "danger")
+
     return redirect(url_for('branches_bp.list_branches'))
 
 @branches_bp.route("/delete/<int:branch_id>", methods=['POST'])

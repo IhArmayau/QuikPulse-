@@ -4,7 +4,7 @@ import string
 import base64
 from io import BytesIO
 from datetime import datetime, timezone
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response, abort
+from flask import session, Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response, abort, current_app
 from flask_login import login_required, current_user
 from app.models import Delivery, Customer, User, Branch, db
 
@@ -13,6 +13,15 @@ from app.utils.usage_guard import guard_access, get_usage_stats
 from app.decorators import subscription_required
 
 deliveries_bp = Blueprint("deliveries_bp", __name__, url_prefix="/deliveries")
+
+# --- CSRF Production Fix ---
+@deliveries_bp.record_once
+def on_load(state):
+    """Safely exempts telemetry routes from CSRF once the app is initialized."""
+    csrf = state.app.extensions.get('csrf')
+    if csrf:
+        csrf.exempt(driver_update_api)
+        csrf.exempt(driver_complete_api)
 
 # ===================== UTILITIES =====================
 
@@ -46,7 +55,6 @@ def get_live_metrics(delivery):
 def deliveries():
     if current_user.role == "driver":
         abort(403)
-
     records = Delivery.query.filter_by(org_id=current_user.org_id)\
         .filter(Delivery.status != "Completed").order_by(Delivery.id.desc()).all()
 
@@ -101,7 +109,6 @@ def add_delivery():
     return render_template("pages/add_delivery.html", customers=customers, drivers=drivers, usage_data=usage)
 
 # ===================== PILOT & CLIENT VIEWS =====================
-# NO @subscription_required here: Drivers and Customers must still see live maps
 
 @deliveries_bp.route("/drive/<token>")
 def driver_page(token):
@@ -119,16 +126,16 @@ def track_page(token):
 
     if delivery.status == "Completed":
         return render_template("pages/public_delivery_summary.html",
-                               delivery=delivery,
-                               org=delivery.organization)
+                                  delivery=delivery,
+                                  org=delivery.organization)
 
     rem_km, eta, prog = get_live_metrics(delivery)
     return render_template("pages/public_truck.html",
-                           delivery=delivery,
-                           remaining_km=rem_km,
-                           eta_mins=eta,
-                           progress=prog,
-                           org=delivery.organization)
+                                             delivery=delivery,
+                                             remaining_km=rem_km,
+                                             eta_mins=eta,
+                                             progress=prog,
+                                             org=delivery.organization)
 
 # ===================== TELEMETRY & API ENDPOINTS =====================
 
@@ -177,7 +184,7 @@ def driver_complete_api(token):
 
     return jsonify({
         "status": "success",
-        "redirect_url": "https://www.google.com"
+        "redirect_url": url_for('deliveries_bp.track_page', token=token, _external=True)
     }), 200
 
 # ===================== ADMIN & MANAGEMENT CONTROLS =====================

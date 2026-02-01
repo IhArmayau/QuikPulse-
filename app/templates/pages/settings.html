@@ -17,6 +17,8 @@
                 </div>
 
                 <form method="POST" enctype="multipart/form-data" class="space-y-6">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Organization Name</label>
@@ -75,14 +77,13 @@
                     <div class="pt-6">
                         <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Brand Logo</label>
                         <div class="flex flex-col sm:flex-row items-center gap-8 p-8 bg-slate-50 rounded-[2.5rem] border-2 border-dashed border-slate-200 group hover:border-indigo-300 transition-all">
-                            
+
                             <div class="shrink-0">
                                 <div id="previewContainer" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-center overflow-hidden"
                                      style="width: 140px; height: 100px;">
                                     {% if org.logo_path %}
-                                        {# Check if logo_path is a full Cloudinary URL or a local filename #}
-                                        <img id="logoPreview" 
-                                             src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}" 
+                                        <img id="logoPreview"
+                                             src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}"
                                              class="max-w-full max-h-full object-contain">
                                     {% else %}
                                         <div id="placeholderPreview" class="text-3xl font-black text-slate-200 uppercase">{{ org.name[:1] }}</div>
@@ -94,9 +95,9 @@
                             <div class="flex-1 w-full space-y-4">
                                 <input type="file" id="logoInput" name="logo" accept="image/*"
                                        class="block w-full text-xs font-bold text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-slate-900 file:text-white hover:file:bg-indigo-600 transition-all cursor-pointer">
-                                
+
                                 <input type="hidden" name="remove_logo" id="removeLogoInput" value="false">
-                                
+
                                 <button type="button" id="removeBtn" onclick="handleRemoveLogo()"
                                         class="text-[9px] font-black text-red-500 uppercase tracking-widest flex items-center gap-1 hover:text-red-700 transition-all"
                                         style="display: {% if org.logo_path %}flex{% else %}none{% endif %};">
@@ -132,6 +133,27 @@
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+    // Handle status notifications for Deploy Configuration
+    document.addEventListener('DOMContentLoaded', function() {
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    Swal.fire({
+                        icon: '{{ "success" if category == "success" else "error" if category == "danger" else "warning" }}',
+                        title: '{{ "DEPLOYED" if category == "success" else "ERROR" }}',
+                        text: '{{ message }}',
+                        confirmButtonColor: '#4f46e5',
+                        background: '#ffffff',
+                        customClass: {
+                            popup: 'rounded-[2rem]',
+                            title: 'font-black uppercase tracking-tighter'
+                        }
+                    });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    });
+
     // Automatic Slug Formatting
     document.getElementById('org-slug').addEventListener('input', function(e) {
         this.value = this.value
@@ -150,12 +172,8 @@
             reader.onload = function (e) {
                 const container = document.getElementById('previewContainer');
                 container.innerHTML = `<img id="logoPreview" src="${e.target.result}" style="max-width:100%; max-height:100%; object-fit:contain;">`;
-                
-                // Ensure remove button is visible
                 const removeBtn = document.getElementById('removeBtn');
-                if(removeBtn) {
-                    removeBtn.style.display = 'flex';
-                }
+                if(removeBtn) removeBtn.style.display = 'flex';
             }
             reader.readAsDataURL(file);
         }

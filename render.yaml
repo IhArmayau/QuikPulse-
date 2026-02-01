@@ -1,34 +1,49 @@
-services:
-  # 1. The Web Service (Flask + Gunicorn)
-  - type: web
-    name: quikflo-pulse
-    runtime: python
-    plan: free
-    # Added 'python seed.py' to run after requirements are installed
-    buildCommand: pip install -r requirements.txt && python seed.py
-    startCommand: gunicorn run:app
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: quikflo-db
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: quikflo-redis
-          property: connectionString
-      - key: FLASK_ENV
-        value: production
-      - key: PYTHON_VERSION
-        value: 3.12.1
+import os
+import ssl
+import redis
+from dotenv import load_dotenv
 
-  # 2. Redis for Sessions
-  - type: redis
-    name: quikflo-redis
-    plan: free
-    ipAllowList: []
+load_dotenv()
 
-# 3. Managed PostgreSQL Database
-databases:
-  - name: quikflo-db
-    plan: free
+class Config:
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'quikflo-industrial-secret-2026')
+
+    # --- Database Logic ---
+    _db_url = os.environ.get('DATABASE_URL')
+    
+    if _db_url:
+        # Fix Render's legacy 'postgres://' prefix
+        if _db_url.startswith("postgres://"):
+            _db_url = _db_url.replace("postgres://", "postgresql://", 1)
+    else:
+        # Local fallback
+        _db_url = 'sqlite:///quikflo.db'
+
+    SQLALCHEMY_DATABASE_URI = _db_url
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # --- Render Optimized Engine Options ---
+    if "postgresql" in _db_url:
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            "pool_size": 5,          # Render Free Tier allows limited connections
+            "max_overflow": 10,
+            "pool_recycle": 1800,
+            "pool_pre_ping": True,
+            "connect_args": {
+                # Render internal DB connections don't always need SSL, 
+                # but external ones do. This handles both.
+                "ssl_context": ssl.create_default_context() if "localhost" not in _db_url else None
+            }
+        }
+    else:
+        SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    # --- Redis (Render Redis) ---
+    REDIS_URL = os.environ.get('REDIS_URL')
+    SESSION_TYPE = 'redis' if REDIS_URL else 'filesystem'
+    if REDIS_URL:
+        try:
+            # Render Redis uses 'rediss://' (SSL) sometimes; from_url handles it.
+            SESSION_REDIS = redis.from_url(REDIS_URL)
+        except Exception:
+            SESSION_REDIS = None
