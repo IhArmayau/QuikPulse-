@@ -2,15 +2,8 @@ import os
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 from flask import (
-    Flask,
-    redirect,
-    url_for,
-    session,
-    render_template,
-    request,
-    make_response,
-    flash,
-    jsonify
+    Flask, redirect, url_for, session, render_template,
+    request, make_response, flash, jsonify
 )
 from flask_login import current_user
 from flask_session import Session
@@ -28,7 +21,6 @@ load_dotenv()
 # OFFLINE USER STUB
 # ==========================
 class OfflineUser:
-    """Crash-proof offline user stub for Flask-Login."""
     def __init__(self, user_id):
         self.id = int(user_id)
         self.username = session.get("username", f"offline_user_{user_id}")
@@ -36,20 +28,8 @@ class OfflineUser:
         self.email = session.get("user_email", "offline@quikflo.app")
         self.is_founder = session.get("is_founder", False)
         self.role = session.get("role", "staff")
-        self.plan_name = session.get("plan_name", "Starter")
-        self.plan_type = session.get("plan_type", "Starter")
-        self._sub_active = session.get("subscription_active", False)
-
-        sub_end = session.get("subscription_end")
-        if sub_end and isinstance(sub_end, str):
-            try:
-                self.subscription_end = datetime.fromisoformat(sub_end)
-            except (ValueError, TypeError):
-                self.subscription_end = None
-        else:
-            self.subscription_end = None
-
         self.org_id = session.get("org_id")
+        
         org_name = session.get("org_name")
         if org_name:
             class StubOrg: pass
@@ -57,10 +37,6 @@ class OfflineUser:
             self.organization.name = org_name
         else:
             self.organization = None
-
-        self.branch = None
-        self.branch_id = session.get("branch_id")
-        self.phone_number = session.get("phone_number", "")
 
     @property
     def is_authenticated(self): return True
@@ -74,51 +50,37 @@ class OfflineUser:
     @property
     def has_active_subscription(self): return True
 
-    def as_dict(self):
-        return {
-            "id": self.id,
-            "username": self.username,
-            "name": self.name,
-            "is_founder": self.is_founder,
-            "role": self.role,
-            "plan_type": self.plan_type,
-            "subscription_active": True,
-            "org_id": self.org_id,
-            "org_name": getattr(self.organization, "name", None) if self.organization else None,
-        }
-
 def create_app():
-    app = Flask(__name__)                                              
-    
-    # 1. LOAD CONFIGURATION
+    app = Flask(__name__)
     app.config.from_object(Config)
 
-    # 2. DATABASE PROTOCOL REPAIR (Standardizes for Render + Psycopg2)
+    # 2. DATABASE PROTOCOL REPAIR
     db_url = os.getenv("DATABASE_URL")
     if db_url:
         if db_url.startswith("postgres://"):
             db_url = db_url.replace("postgres://", "postgresql://", 1)
         if "+pg8000" in db_url:
             db_url = db_url.replace("+pg8000", "")
-        app.config['SQLALCHEMY_DATABASE_URI'] = db_url                 
+        app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
         "pool_pre_ping": True,
         "pool_recycle": 280,
         "pool_timeout": 30,
-    }                                                                  
+    }
 
     # 3. SESSION MANAGEMENT
     session_dir = app.config.get("SESSION_FILE_DIR") or os.path.join(app.root_path, "flask_session")
     os.makedirs(session_dir, exist_ok=True)
     app.config["SESSION_TYPE"] = "filesystem"
     app.config["SESSION_FILE_DIR"] = session_dir
-    Session(app)                                                       
+    Session(app)
 
     # 4. ASSET PATHS
-    app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "static/uploads/signatures")
-    app.config["LOGO_FOLDER"] = os.path.join(app.root_path, "static/uploads/logos")
-    app.config["INVOICE_FOLDER"] = os.path.join(app.root_path, "static/uploads/invoices")
+    for folder in ["UPLOAD_FOLDER", "LOGO_FOLDER", "INVOICE_FOLDER"]:
+        path = os.path.join(app.root_path, f"static/uploads/{folder.split('_')[0].lower()}s")
+        app.config[folder] = path
+        os.makedirs(path, exist_ok=True)
 
     # 5. INITIALIZE EXTENSIONS
     db.init_app(app)
@@ -126,27 +88,21 @@ def create_app():
     login_manager.init_app(app)
     login_manager.login_view = "auth_bp.login"
     login_manager.login_message_category = "info"
-    login_manager.session_protection = None
     mail.init_app(app)
-    csrf.init_app(app)                                                 
+    csrf.init_app(app)
 
-    # 6. USER LOADER
+    # 6. USER LOADER (FIXED INDENTATION)
     @login_manager.user_loader
     def load_user(user_id):
         from .models import User
         try:
-            # Standard SQLAlchemy 3.x get method
             return db.session.get(User, int(user_id))
         except (InterfaceError, OperationalError, Exception):
             if session.get("_user_id") == str(user_id):
                 return OfflineUser(user_id)
             return None
 
-    # 7. UTILITY ROUTES
-    @app.route("/ping")
-    def ping():
-        return jsonify({"status": "online"}), 200
-
+    # 7. ERROR HANDLERS
     @app.errorhandler(CSRFError)
     def handle_csrf_error(e):
         if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
@@ -154,25 +110,7 @@ def create_app():
         flash("Security token refreshed. Please try again.", "warning")
         return redirect(request.referrer or url_for("auth_bp.login"))
 
-    # 8. GLOBAL MIDDLEWARE
-    @app.before_request
-    def handle_global_access():
-        if current_user.is_authenticated:
-            session.permanent = True
-            if request.endpoint and "static" in request.endpoint:
-                return
-            try:
-                from .models import SystemConfig
-                config = SystemConfig.query.first()
-                if config and config.maintenance_mode:
-                    if request.endpoint and "auth_bp" not in request.endpoint:
-                        is_founder = getattr(current_user, "is_founder", False) or session.get("impersonator_id")
-                        if not is_founder:
-                            return render_template("errors/maintenance.html"), 503
-            except Exception:
-                db.session.rollback()
-
-    # 9. BLUEPRINTS
+    # 8. BLUEPRINTS
     from .routes.auth import auth_bp
     from .routes.main import main_bp
     from .routes.admin import admin_bp
@@ -204,48 +142,15 @@ def create_app():
     def index():
         if current_user.is_authenticated:
             return redirect(url_for("main_bp.dashboard"))
-        return redirect(url_for("auth_bp.login"))                      
+        return redirect(url_for("auth_bp.login"))
 
-    # 10. GLOBAL CONTEXT PROCESSOR
+    # 9. CONTEXT PROCESSOR
     @app.context_processor
     def inject_global_vars():
-        from .models import SystemConfig
-        display_name = "QuikFlo"
-        org = None
-        sys_config = None
-        db_online = True
-        try:
-            sys_config = SystemConfig.query.first()
-            if current_user.is_authenticated:
-                if getattr(current_user, "is_founder", False):
-                    display_name = "Founder Ops"
-                else:
-                    org = getattr(current_user, "organization", None)
-                    if org:
-                        display_name = getattr(org, "name", "QuikFlo")
-        except Exception:
-            db_online = False
-            display_name = f"{session.get('org_name', 'QuikFlo')} (Offline)"
+        return {"now": datetime.now(timezone.utc), "app_name": "QuikFlo"}
 
-        return {
-            "now": datetime.now(timezone.utc),
-            "app_name": display_name,
-            "current_org": org,
-            "sys_config": sys_config,
-            "is_impersonating": "impersonator_id" in session,
-            "maintenance_mode": sys_config.maintenance_mode if sys_config else False,
-            "db_online": db_online,
-        }                                                              
-
-    # 11. REPAIR & SYNC (Crucial for new Databases)
+    # 10. AUTO-SYNC DATABASE
     with app.app_context():
-        try:
-            db.create_all() # This builds your tables in Aiven automatically
-            print("Database tables synchronized.")
-        except Exception as e:
-            app.logger.error(f"Sync failed: {e}")
+        db.create_all()
 
-    for folder_key in ["UPLOAD_FOLDER", "LOGO_FOLDER", "INVOICE_FOLDER"]:
-        os.makedirs(app.config[folder_key], exist_ok=True)             
-    
     return app
