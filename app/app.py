@@ -88,47 +88,39 @@ class OfflineUser:
         }
 
 def create_app():
-    app = Flask(__name__)
-
-    # ======================================================
-    # 1. LOAD CONFIGURATION & DATABASE STABILITY
-    # ======================================================
+    app = Flask(__name__)                                              
+    
+    # 1. LOAD CONFIGURATION
     app.config.from_object(Config)
 
-    # REPAIR DATABASE URL: Ensure standard postgresql:// for psycopg2
+    # 2. DATABASE PROTOCOL REPAIR (Standardizes for Render + Psycopg2)
     db_url = os.getenv("DATABASE_URL")
     if db_url:
         if db_url.startswith("postgres://"):
             db_url = db_url.replace("postgres://", "postgresql://", 1)
-        # Remove pg8000 dialect if it's accidentally passed
         if "+pg8000" in db_url:
             db_url = db_url.replace("+pg8000", "")
-        app.config['SQLALCHEMY_DATABASE_URI'] = db_url
+        app.config['SQLALCHEMY_DATABASE_URI'] = db_url                 
 
-    # Optimized Engine Options for Render + Aiven
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-        "pool_pre_ping": True,  
-        "pool_recycle": 280,    
+        "pool_pre_ping": True,
+        "pool_recycle": 280,
         "pool_timeout": 30,
-    }
+    }                                                                  
 
-    # ======================================================
-    # 2. SESSION MANAGEMENT
-    # ======================================================
+    # 3. SESSION MANAGEMENT
     session_dir = app.config.get("SESSION_FILE_DIR") or os.path.join(app.root_path, "flask_session")
     os.makedirs(session_dir, exist_ok=True)
     app.config["SESSION_TYPE"] = "filesystem"
     app.config["SESSION_FILE_DIR"] = session_dir
-    Session(app)
+    Session(app)                                                       
 
-    # Asset Paths
+    # 4. ASSET PATHS
     app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "static/uploads/signatures")
     app.config["LOGO_FOLDER"] = os.path.join(app.root_path, "static/uploads/logos")
     app.config["INVOICE_FOLDER"] = os.path.join(app.root_path, "static/uploads/invoices")
 
-    # ======================================================
-    # 3. INITIALIZE EXTENSIONS
-    # ======================================================
+    # 5. INITIALIZE EXTENSIONS
     db.init_app(app)
     Migrate(app, db)
     login_manager.init_app(app)
@@ -136,24 +128,21 @@ def create_app():
     login_manager.login_message_category = "info"
     login_manager.session_protection = None
     mail.init_app(app)
-    csrf.init_app(app)
+    csrf.init_app(app)                                                 
 
-    # ======================================================
-    # 4. USER LOADER (Offline-Safe)
-    # ======================================================
+    # 6. USER LOADER
     @login_manager.user_loader
     def load_user(user_id):
         from .models import User
         try:
+            # Standard SQLAlchemy 3.x get method
             return db.session.get(User, int(user_id))
         except (InterfaceError, OperationalError, Exception):
             if session.get("_user_id") == str(user_id):
                 return OfflineUser(user_id)
             return None
 
-    # ======================================================
-    # 5. ERROR HANDLERS & PING
-    # ======================================================
+    # 7. UTILITY ROUTES
     @app.route("/ping")
     def ping():
         return jsonify({"status": "online"}), 200
@@ -165,9 +154,7 @@ def create_app():
         flash("Security token refreshed. Please try again.", "warning")
         return redirect(request.referrer or url_for("auth_bp.login"))
 
-    # ======================================================
-    # 6. GLOBAL MIDDLEWARE
-    # ======================================================
+    # 8. GLOBAL MIDDLEWARE
     @app.before_request
     def handle_global_access():
         if current_user.is_authenticated:
@@ -185,9 +172,7 @@ def create_app():
             except Exception:
                 db.session.rollback()
 
-    # ======================================================
-    # 7. BLUEPRINTS
-    # ======================================================
+    # 9. BLUEPRINTS
     from .routes.auth import auth_bp
     from .routes.main import main_bp
     from .routes.admin import admin_bp
@@ -219,11 +204,9 @@ def create_app():
     def index():
         if current_user.is_authenticated:
             return redirect(url_for("main_bp.dashboard"))
-        return redirect(url_for("auth_bp.login"))
+        return redirect(url_for("auth_bp.login"))                      
 
-    # ======================================================
-    # 8. GLOBAL CONTEXT PROCESSOR
-    # ======================================================
+    # 10. GLOBAL CONTEXT PROCESSOR
     @app.context_processor
     def inject_global_vars():
         from .models import SystemConfig
@@ -252,9 +235,17 @@ def create_app():
             "is_impersonating": "impersonator_id" in session,
             "maintenance_mode": sys_config.maintenance_mode if sys_config else False,
             "db_online": db_online,
-        }
+        }                                                              
+
+    # 11. REPAIR & SYNC (Crucial for new Databases)
+    with app.app_context():
+        try:
+            db.create_all() # This builds your tables in Aiven automatically
+            print("Database tables synchronized.")
+        except Exception as e:
+            app.logger.error(f"Sync failed: {e}")
 
     for folder_key in ["UPLOAD_FOLDER", "LOGO_FOLDER", "INVOICE_FOLDER"]:
-        os.makedirs(app.config[folder_key], exist_ok=True)
-
+        os.makedirs(app.config[folder_key], exist_ok=True)             
+    
     return app
