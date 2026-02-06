@@ -11,9 +11,12 @@ from app.config import Config
 
 load_dotenv()
 
+# Initialize Migrate object at the top level so 'flask db' command is recognized
+migrate = Migrate()
+
 def create_app():
     app = Flask(__name__)
-    
+
     # 1. LOAD CONFIGURATION
     app.config.from_object(Config)
 
@@ -27,6 +30,7 @@ def create_app():
         print(f"📡 Redis not available, using local filesystem for sessions.")
         app.task_queue = None
         app.config['SESSION_TYPE'] = 'filesystem'
+    
     Session(app)
 
     # SaaS Asset Paths
@@ -37,7 +41,9 @@ def create_app():
 
     # 3. Initialize Extensions
     db.init_app(app)
-    Migrate(app, db)
+    # This links the global migrate object to your specific app
+    migrate.init_app(app, db) 
+    
     login_manager.init_app(app)
     mail.init_app(app)
     login_manager.login_view = 'auth_bp.login'
@@ -64,7 +70,7 @@ def create_app():
             current_user.is_verified = True
             if current_user.organization:
                 current_user.organization.is_active = True
-
+        
         from app.models import SystemConfig
         config = SystemConfig.query.first()
         if config and config.maintenance_mode:
@@ -100,8 +106,6 @@ def create_app():
     app.register_blueprint(analytics_bp, url_prefix='/analytics')
     app.register_blueprint(branches_bp, url_prefix='/branches')
     app.register_blueprint(users_bp, url_prefix='/users')
-    
-    # REMOVED url_prefix='/store' to allow /s/<slug> to work correctly
     app.register_blueprint(storefront_bp)
 
     @app.route('/')
@@ -144,7 +148,8 @@ def create_app():
 
     # 7. Infrastructure Auto-Check
     with app.app_context():
-        from app import models
+        # NOTE: db.create_all() is used here for initial setup, 
+        # but 'flask db upgrade' handles your actual migrations.
         db.create_all()
         for folder_key in ['UPLOAD_FOLDER', 'LOGO_FOLDER', 'INVOICE_FOLDER', 'PRODUCT_FOLDER']:
             os.makedirs(app.config[folder_key], exist_ok=True)
