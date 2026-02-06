@@ -57,3 +57,4 @@ WTForms==3.1.2
 rq
 psycopg2-binary
 gunicorn
+gunicorn
