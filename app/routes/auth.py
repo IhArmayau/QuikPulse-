@@ -19,10 +19,9 @@ def generate_slug(text):
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('main_bp.dashboard'))
-    
+
     if request.method == 'POST':
         username = request.form.get('username').strip()
-        # PRO MOVE: Always lowercase email on registration to prevent future login issues
         email = request.form.get('email').lower().strip()
         password = request.form.get('password')
         business_name = request.form.get('business_name') or f"{username} Logistics"
@@ -36,7 +35,6 @@ def register():
             return redirect(url_for('auth_bp.register'))
 
         try:
-            # 1. Initialize Organization
             starter_plan = Plan.query.filter_by(name="Starter").first()
             new_org = Organization(
                 name=business_name,
@@ -48,31 +46,28 @@ def register():
             db.session.add(new_org)
             db.session.flush()
 
-            # 2. Define Trial Expiry (15 Days)
             trial_expiry = datetime.now(timezone.utc) + timedelta(days=15)
 
-            # 3. Create Admin User
             new_user = User(
                 username=username,
                 email=email,
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=True, 
+                is_founder=True,
                 subscription_end=trial_expiry,
                 is_verified=False
             )
             db.session.add(new_user)
             db.session.commit()
 
-            # 4. Email Dispatch
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(new_user.email, salt='email-confirm-salt')
             verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
-            
+
             msg = Message('QuikFlo: Account Activation Required', recipients=[new_user.email])
             msg.html = render_template('emails/verify_email.html', verify_url=verify_url, username=username)
-            
+
             try:
                 mail.send(msg)
                 flash(f'Protocol initiated. Activation link sent to {email}.', 'info')
@@ -127,10 +122,10 @@ def resend_activation():
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(user.email, salt='email-confirm-salt')
             verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
-            
+
             msg = Message('QuikFlo: New Activation Protocol', recipients=[user.email])
             msg.html = render_template('emails/verify_email.html', verify_url=verify_url, username=user.username)
-            
+
             try:
                 mail.send(msg)
                 log_activity("Activation Resent", target=f"User: {user.username}")
@@ -153,10 +148,9 @@ def login():
     if request.method == 'POST':
         identity = request.form.get('username').strip()
         password = request.form.get('password')
-        
-        # PRO MOVE: Case-insensitive search for both Username and Email
+
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) | 
+            (db.func.lower(User.username) == db.func.lower(identity)) |
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
@@ -169,7 +163,12 @@ def login():
                 flash('Account activation required. Please check your email.', 'warning')
                 return redirect(url_for('auth_bp.login'))
 
-            login_user(user)
+            # --- OFFLINE/PWA OPTIMIZATION ---
+            # 1. Make the session permanent (lasts 30 days based on your config)
+            session.permanent = True
+            # 2. Use 'remember=True' so Flask-Login sets a persistent cookie
+            login_user(user, remember=True)
+            
             log_activity("Authentication Success", target="Terminal Login")
 
             next_page = request.args.get('next')
@@ -178,7 +177,7 @@ def login():
 
         if user:
             log_activity("Authentication Failed", target=f"Attempt: {identity}")
-        
+
         flash('Invalid Identity or Access Key.', 'danger')
     return render_template('pages/login.html')
 
@@ -187,6 +186,7 @@ def login():
 def logout():
     log_activity("Session Terminated", target="Logout")
     logout_user()
+    session.clear() # Ensure the local session is wiped on manual logout
     flash('Session terminated.', 'info')
     return redirect(url_for('auth_bp.login'))
 
@@ -199,10 +199,10 @@ def reset_request():
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(user.email, salt='password-reset-salt')
             reset_url = url_for('auth_bp.reset_token', token=token, _external=True)
-            
+
             msg = Message('QuikFlo: Security Override Protocol', recipients=[user.email])
             msg.body = f'To reset your QuikFlo access key, visit: {reset_url}'
-            
+
             try:
                 mail.send(msg)
                 flash('Recovery instructions dispatched to your email.', 'success')
@@ -232,5 +232,5 @@ def reset_token(token):
             log_activity("Security Key Reset", target=f"User: {user.username}")
             flash('Access Key updated successfully.', 'success')
             return redirect(url_for('auth_bp.login'))
-            
+
     return render_template('pages/reset_token.html')
