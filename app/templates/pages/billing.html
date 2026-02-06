@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    {# --- HEADER SECTION --- #}
+    <div class="text-center mb-10 sm:mb-16">
+        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tighter uppercase mb-4 leading-none">
+            Run Your Business <span class="text-indigo-600">Smarter</span>
+        </h1>
+        <p class="text-slate-500 font-medium max-w-2xl mx-auto text-sm sm:text-base px-4">
+            Choose the perfect tier for your growth. Scale from a single shop to a multi-branch enterprise.
+        </p>
+
+        <div class="mt-6">
+            {% if current_user.subscription_end and not is_expired %}
+            <div class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-full">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span class="text-emerald-700 dark:text-emerald-400 font-black uppercase text-[10px] tracking-widest">
+                    Active: {{ current_user.plan_name }} (Expires {{ current_user.subscription_end.strftime('%d %b, %Y') }})
+                </span>
+            </div>
+            {% else %}
+            <div class="inline-flex items-center gap-2 px-4 py-2 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-full animate-pulse">
+                <span class="text-rose-600 dark:text-rose-400 font-black uppercase text-[10px] tracking-widest">
+                    Subscription Inactive / Expired
+                </span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# --- USAGE METRICS --- #}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-w-5xl mx-auto mb-12 sm:mb-20">
+        <div class="bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-700 rounded-[2rem] p-6 sm:p-8 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
+            <div class="flex justify-between items-end mb-4">
+                <div>
+                    <span class="text-[10px] font-black uppercase text-indigo-600 tracking-widest">Volume</span>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white uppercase">Monthly Invoices</h2>
+                </div>
+                <span class="text-xl font-black text-slate-900 dark:text-white">
+                    {{ invoice_count }} <span class="text-xs text-slate-400">/ {{ current_user.invoice_limit if current_user.invoice_limit < 999999 else '∞' }}</span>
+                </span>
+            </div>
+            <div class="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
+                {% set inv_perc = (invoice_count / current_user.invoice_limit * 100) if current_user.invoice_limit > 0 and current_user.invoice_limit < 999999 else 0 %}
+                <div class="h-full transition-all duration-700 ease-out {% if inv_perc > 90 %}bg-rose-500{% elif inv_perc > 70 %}bg-amber-500{% else %}bg-indigo-600{% endif %}" style="width: {{ inv_perc if inv_perc <= 100 else 100 }}%"></div>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-700 rounded-[2rem] p-6 sm:p-8 shadow-[4px_4px_0px_0px_rgba(15,23,42,1)]">
+            <div class="flex justify-between items-end mb-4">
+                <div>
+                    <span class="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Logistics</span>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white uppercase">Monthly Deliveries</h2>
+                </div>
+                <span class="text-xl font-black text-slate-900 dark:text-white">
+                    {{ delivery_count }} <span class="text-xs text-slate-400">/ {{ current_user.deliveries_per_month if current_user.deliveries_per_month < 999999 else '∞' }}</span>
+                </span>
+            </div>
+            <div class="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
+                {% set del_perc = (delivery_count / current_user.deliveries_per_month * 100) if current_user.deliveries_per_month > 0 and current_user.deliveries_per_month < 999999 else 0 %}
+                <div class="h-full transition-all duration-700 ease-out {% if del_perc > 90 %}bg-rose-500{% elif del_perc > 70 %}bg-amber-500{% else %}bg-emerald-500{% endif %}" style="width: {{ del_perc if del_perc <= 100 else 100 }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    {# --- PRICING CARDS --- #}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto">
+        {% for plan in all_plans|sort(attribute='price') %}
+            {% set is_business = plan.name == 'Business' %}
+            {% set is_premium = plan.name == 'Premium' %}
+            {% set is_current = current_user.plan_id == plan.id %}
+            
+            <div class="relative flex flex-col h-full transition-all duration-300 transform 
+                {% if is_business %}
+                    bg-slate-900 rounded-[2.5rem] p-8 sm:p-10 border-4 border-indigo-500 shadow-2xl lg:scale-105 z-10
+                {% elif is_premium %}
+                    bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 sm:p-10 border-4 border-amber-500 shadow-xl
+                {% else %}
+                    bg-white dark:bg-slate-800 rounded-[2.5rem] p-8 sm:p-10 border border-slate-200 dark:border-slate-700 shadow-lg
+                {% endif %}">
+
+                {# --- BANNERS --- #}
+                {% if is_current and not is_expired %}
+                    <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg">Current Plan</div>
+                {% elif is_business %}
+                    <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-indigo-500 text-white px-5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg">Most Popular</div>
+                {% elif is_premium %}
+                    <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-amber-500 text-white px-5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg">Enterprise Elite</div>
+                {% endif %}
+
+                <div class="mb-8">
+                    <h3 class="text-2xl font-black {% if is_business %}text-white{% else %}text-slate-900 dark:text-white{% endif %} uppercase tracking-tight">{{ plan.name }}</h3>
+                    <div class="mt-4 flex items-baseline gap-1">
+                        <span class="text-4xl sm:text-5xl font-black {% if is_business %}text-indigo-400{% elif is_premium %}text-amber-500{% else %}text-indigo-600{% endif %}">₦{{ "{:,.0f}".format(plan.price) }}</span>
+                        <span class="text-slate-400 font-bold text-sm">/month</span>
+                    </div>
+                </div>
+
+                {# --- FEATURES LIST --- #}
+                <ul class="space-y-4 mb-10 flex-1">
+                    {% set text_color = "text-slate-300" if is_business else "text-slate-600 dark:text-slate-300" %}
+                    
+                    <li class="flex items-start gap-3 text-sm font-bold {{ text_color }}">
+                        <span class="text-emerald-500 flex-shrink-0">✔</span>
+                        <span>{{ plan.deliveries_per_month if plan.deliveries_per_month < 999999 else 'Unlimited' }} Deliveries / Month</span>
+                    </li>
+                    <li class="flex items-start gap-3 text-sm font-bold {{ text_color }}">
+                        <span class="text-emerald-500 flex-shrink-0">✔</span>
+                        <span>{{ plan.invoice_limit if plan.invoice_limit < 999999 else 'Unlimited' }} Invoices / Month</span>
+                    </li>
+                    <li class="flex items-start gap-3 text-sm font-bold {{ text_color }}">
+                        <span class="text-emerald-500 flex-shrink-0">✔</span>
+                        <span>{{ plan.max_branches }} Business Location{{ 's' if plan.max_branches > 1 else '' }}</span>
+                    </li>
+                    <li class="flex items-start gap-3 text-sm font-bold {{ text_color }}">
+                        <span class="text-emerald-500 flex-shrink-0">✔</span>
+                        <span>{{ 'Unlimited' if plan.inventory_products >= 999999 else plan.inventory_products }} Products</span>
+                    </li>
+                    <li class="flex items-start gap-3 text-sm font-bold {% if plan.branding %}{{ text_color }}{% else %}text-slate-400/50 line-through decoration-rose-500/50{% endif %}">
+                        <span class="{% if plan.branding %}text-emerald-500{% else %}text-slate-400/30{% endif %} flex-shrink-0">✔</span>
+                        <span>Custom PDF Branding</span>
+                    </li>
+                </ul>
+
+                {# --- ACTION BUTTON --- #}
+                <div class="mt-auto">
+                    {% if is_current and not is_expired %}
+                        <button disabled class="w-full py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-emerald-500/10 text-emerald-500 border-2 border-emerald-500/20 cursor-default">
+                            Active
+                        </button>
+                    {% else %}
+                        {% if pending_request and pending_request.plan_id == plan.id %}
+                            <button disabled class="w-full py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-amber-500/10 text-amber-600 border-2 border-amber-500/20 cursor-default">
+                                Awaiting Approval...
+                            </button>
+                        {% else %}
+                            <button onclick="openManualPay({{ plan.id }})" 
+                                class="w-full text-center py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all transform active:scale-95
+                                {% if is_business %}
+                                    bg-indigo-600 text-white hover:bg-indigo-500 hover:shadow-lg
+                                {% elif is_premium %}
+                                    bg-amber-500 text-white hover:bg-amber-600
+                                {% else %}
+                                    bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white hover:bg-indigo-600 hover:text-white
+                                {% endif %}">
+                                {% if is_current and is_expired %}
+                                    Renew Subscription
+                                {% else %}
+                                    Select {{ plan.name }}
+                                {% endif %}
+                            </button>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% include "includes/_manual_pay_modal.html" %}
+{% endblock %}

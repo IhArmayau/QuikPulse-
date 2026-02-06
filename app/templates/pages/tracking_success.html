@@ -1,0 +1,123 @@
+{% extends "base_external.html" %}
+{% block content %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+<style>
+    :root {
+        --brand-color: {{ org.primary_color if (org.primary_color and org.primary_color.startswith('#')) else ('#' + org.primary_color if org.primary_color else '#4f46e5') }};
+        --brand-color-soft: var(--brand-color)15;
+        --font-main: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    body {
+        font-family: var(--font-main);
+        background-color: #FDFDFE;
+    }
+
+    h1, h2, h3, p, span, a {
+        font-family: var(--font-main) !important;
+    }
+
+    .manifest-card {
+        background: white;
+        border-radius: 4rem;
+        box-shadow: 0 40px 100px -20px rgba(0,0,0,0.06);
+        border: 1px solid rgba(0,0,0,0.03);
+    }
+
+    .vault-icon {
+        background: linear-gradient(135deg, var(--brand-color), #000);
+        box-shadow: 0 20px 40px var(--brand-color-soft);
+    }
+
+    .bank-instruction-card {
+        background: var(--brand-color-soft);
+        border: 2px dashed var(--brand-color);
+    }
+</style>
+
+<div class="max-w-xl mx-auto py-20 px-6 text-center">
+    <div class="manifest-card p-10 md:p-16 animate__animated animate__fadeInUp">
+        
+        {# Success Header #}
+        <div class="w-24 h-24 vault-icon rounded-[2.5rem] flex items-center justify-center mx-auto mb-10 text-white animate__animated animate__bounceIn animate__delay-1s">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+            </svg>
+        </div>
+
+        <h1 class="text-5xl font-black text-slate-900 tracking-tighter uppercase mb-2">Fulfilled</h1>
+        <p class="text-slate-400 font-bold uppercase tracking-[0.3em] text-[10px] mb-10">Manifest #{{ order.invoice_number }}</p>
+
+        {# Shipment / Order Details #}
+        <div class="bg-slate-50 rounded-[2.5rem] p-8 mb-8 text-left border border-slate-100">
+            <div class="flex justify-between mb-4">
+                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Destination</span>
+                <span class="text-[10px] font-black text-slate-900 uppercase tracking-widest">Verified Grid</span>
+            </div>
+            <p class="text-base font-extrabold text-slate-800">{{ order.customer.name if order.customer else 'Client' }}</p>
+            
+            <hr class="my-6 border-slate-200/50">
+            
+            <div class="flex justify-between items-center">
+                <div class="flex flex-col">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Status</span>
+                    <span class="bg-emerald-500 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest inline-block text-center">Vaulted</span>
+                </div>
+                <div class="flex flex-col text-right">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Value</span>
+                    <span class="text-lg font-black tracking-tighter">₦{{ "{:,}".format(order.total) }}</span>
+                </div>
+            </div>
+        </div>
+
+        {# Manual Transfer Instructions - Displays if payment_method matches #}
+        {% if payment_method == 'manual_transfer' %}
+        <div class="bank-instruction-card p-8 rounded-[2.5rem] mb-10 text-left">
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-6 flex items-center gap-2">
+                <i class="fas fa-university text-indigo-600"></i> Finalize Settlement
+            </p>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center border-b border-indigo-100/50 pb-3">
+                    <span class="text-xs font-bold text-slate-500">Bank</span>
+                    <span class="text-sm font-black text-slate-900">{{ org.bank_name or 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-indigo-100/50 pb-3">
+                    <span class="text-xs font-bold text-slate-500">Account</span>
+                    <span class="text-sm font-black tracking-widest text-slate-900">{{ org.account_number or 'N/A' }}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-500">Entity</span>
+                    <span class="text-sm font-black text-slate-900">{{ org.name }}</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {# Dynamic WhatsApp and Return Buttons #}
+        <div class="space-y-4">
+            <a href="https://wa.me/{{ org.phone or '234' }}?text=Hello%20{{ org.name }},%20I%20have%20just%20placed%20order%20{{ order.invoice_number }}.%20Total:%20₦{{ "{:,}".format(order.total) }}.%20Find%20my%20proof%20of%20payment%20attached." 
+               target="_blank"
+               class="flex items-center justify-center gap-3 w-full bg-[#25D366] text-white py-6 rounded-[2rem] font-black text-[11px] uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] transition-all">
+                <i class="fab fa-whatsapp text-lg"></i>
+                Submit Proof of Payment
+            </a>
+
+            <a href="{{ url_for('storefront.public_shop', slug=org.slug) }}" 
+               class="block w-full bg-slate-900 text-white py-6 rounded-[2rem] font-black text-[11px] uppercase tracking-[0.2em] hover:bg-indigo-600 transition-all shadow-xl">
+                Return to Terminal
+            </a>
+        </div>
+
+        <p class="mt-12 text-slate-400 text-[11px] font-medium leading-relaxed italic">
+            This shipment has been successfully moved and verified on the <br>
+            <span class="text-slate-900 font-bold not-italic">QuikFlo Network</span>.
+        </p>
+    </div>
+
+    <p class="mt-10 text-[9px] text-slate-300 font-black uppercase tracking-[0.4em]">Digital Manifest Secured by {{ org.name }} SaaS</p>
+</div>
+{% endblock %}

@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="{{ url_for('static', filename='js/qrcode.js') }}"></script>
+<script src="{{ url_for('static', filename='js/signature_pad.js') }}"></script>
+<style>
+    :root {
+        --brand-primary: #000000;
+    }
+    /* CRITICAL: Hide all UI elements from base.html */
+    nav, .navbar, header, .sidebar, #sidebar-wrapper, .hamburger, .menu-toggle {
+        display: none !important;
+    }
+    /* TARGET ALPINE OFFLINE BAR: Specifically hide the rose-600 bar from base.html */
+    div.bg-rose-600.animate-pulse,
+    [x-show="!isOnline"] {
+        display: none !important;
+        visibility: hidden !important;
+        height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        position: absolute !important;
+    }
+    /* Prevent any injected text from showing at the top */
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .receipt-container {
+        background-color: #f1f5f9;
+        min-height: 100vh;
+        padding: 2rem 1rem 180px 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        z-index: 1;
+    }
+    .receipt-card {
+        background: white;
+        padding: 2.5rem 2rem;
+        max-width: 450px;
+        width: 100%;
+        position: relative;
+        box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        border: 1px solid #e2e8f0;
+    }
+    .brand-header {
+        text-align: center;
+        margin-bottom: 2rem;
+        position: relative;
+        background: white;
+    }
+    .brand-logo-img {
+        max-width: 100px;
+        height: auto;
+        margin: 0 auto 1rem;
+        display: block;
+        mix-blend-mode: multiply;
+    }
+    .section-label {
+        font-size: 8px;
+        font-weight: 900;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 2px;
+    }
+    .value-text {
+        font-size: 11px;
+        font-weight: 900;
+        color: #000000;
+        text-transform: uppercase;
+    }
+    .signature-wrapper {
+        margin-top: 2rem;
+        text-align: center;
+    }
+    #signature-image {
+        max-width: 140px;
+        height: auto;
+        margin: 0 auto;
+        display: {% if invoice.signature %} block {% else %} none {% endif %};
+    }
+    .sig-pad-container {
+        display: none;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        margin: 10px auto;
+        max-width: 300px;
+        touch-action: none;
+    }
+    #signature-canvas { width: 100%; height: 100px; }
+    .receipt-footer-text {
+        font-size: 8px;
+        font-weight: 900;
+        color: #94a3b8;
+        text-transform: uppercase;
+        margin-top: 1.5rem;
+        text-align: center;
+        letter-spacing: 0.1em;
+    }
+    .sticky-actions-bar {
+        position: fixed;
+        bottom: 20px;
+        width: 90%;
+        max-width: 400px;
+        background: white;
+        padding: 1rem;
+        border-radius: 1.5rem;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        z-index: 1000;
+    }
+    .btn-action {
+        width: 100%;
+        height: 52px;
+        border-radius: 1.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        text-decoration: none !important;
+    }
+    @media print {
+        .no-print, .sticky-actions-bar, .sig-pad-container, nav, .navbar, header, .sidebar, .hamburger, .menu-toggle, div.bg-rose-600, [x-show*="isOnline"] {
+            display: none !important;
+        }
+        body { background: white !important; }
+        .receipt-container { padding: 0 !important; background: white !important; min-height: auto !important; }
+        .receipt-card { box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; padding: 1rem !important; }
+    }
+</style>
+
+<div class="receipt-view receipt-container">
+    <div class="receipt-card" id="receiptArea">
+        <div class="brand-header">
+            {% set org = organization if is_public else current_user.organization %}
+            {# Logic to determine branding rights based on the plan #}
+            {% set can_brand = org.plan.branding if org and org.plan else False %}
+
+            {% if can_brand %}
+                {# BUSINESS/PREMIUM PLAN: Full Branding Allowed #}
+                {% if org.logo_path %}
+                    <img src="{{ url_for('static', filename='uploads/logos/' + org.logo_path) }}" class="brand-logo-img" alt="Logo">
+                {% endif %}
+                <h1 class="text-xl font-black uppercase tracking-tighter">{{ org.name if org else 'QUIKFLO' }}</h1>
+                <p class="text-[9px] font-bold text-slate-500 uppercase">{{ org.address or 'Address not set' }}</p>
+                {% if org.phone %}
+                    <p class="text-[9px] font-bold text-slate-500 uppercase">{{ org.phone }}</p>
+                {% endif %}
+            {% else %}
+                {# STARTER PLAN: Locked Branding - Generic Header #}
+                <h1 class="text-xl font-black uppercase tracking-tighter">{{ org.name if org else 'QUIKFLO' }}</h1>
+                <div class="mt-1">
+                    <span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase tracking-widest">
+                        Standard Digital Receipt
+                    </span>
+                </div>
+                <p class="text-[8px] font-bold text-slate-400 uppercase mt-2">Verified Business Transaction</p>
+            {% endif %}
+        </div>
+
+        <div class="flex justify-between items-end mb-8 pb-4 border-b border-dashed border-slate-100">
+            <div>
+                <p class="section-label">Bill To:</p>
+                <h2 class="value-text">{{ invoice.customer.name if invoice.customer else 'Walk-in Customer' }}</h2>
+            </div>
+            <div class="text-right">
+                <p class="section-label">Invoice #</p>
+                <h2 class="value-text font-mono">{{ invoice.invoice_number }}</h2>
+            </div>
+        </div>
+
+        <div class="space-y-4 mb-8">
+            {% for item in invoice.items %}
+            <div class="flex justify-between items-start text-[11px] font-black uppercase">
+                <span class="flex-1">{{ item.product.name if item.product else 'Deleted Product' }} (X{{ item.quantity }})</span>
+                <span class="ml-4">₦{{ "{:,.2f}".format(item.subtotal or 0) }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="space-y-2 mb-8 border-t border-slate-50 pt-4">
+            <div class="flex justify-between items-center text-[10px] font-black uppercase text-slate-400">
+                <span>Tax ({{ "{:.2f}".format(invoice.tax_rate or 0) }}%)</span>
+                <span>₦{{ "{:,.2f}".format(invoice.tax_amount or 0) }}</span>
+            </div>
+            <div class="flex justify-between items-center pt-2 mt-2 border-t border-slate-100">
+                <span class="section-label !text-slate-900 !mb-0">Total Amount</span>
+                <span class="text-xl font-black text-black">₦{{ "{:,.2f}".format(invoice.total or 0) }}</span>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <h3 class="section-label !text-slate-900 !mb-1">Terms & Conditions</h3>
+            <p class="text-[8px] font-bold text-slate-400 uppercase leading-tight">
+                Goods sold in good condition are not returnable.
+            </p>
+        </div>
+
+        <div class="mb-10">
+            <p class="text-[9px] font-black uppercase text-slate-900">Thank you for your patronage!</p>
+        </div>
+
+        <div class="signature-wrapper border-t border-slate-50 pt-4">
+            <p class="section-label mb-2">Authorized Signature</p>
+            <img id="signature-image" src="{{ invoice.signature if invoice.signature else '' }}" alt="Signature">
+            <div id="sig-pad-wrapper" class="sig-pad-container no-print">
+                <canvas id="signature-canvas"></canvas>
+                <div class="flex border-t border-slate-100">
+                    <button onclick="clearSig()" class="flex-1 text-[8px] font-black p-3 text-slate-500 uppercase">Clear</button>
+                    <button onclick="saveSig()" class="flex-1 bg-black text-white text-[8px] font-black p-3 uppercase">Confirm Signature</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center pt-6 mt-8 border-t border-slate-50">
+            <div id="qrcode" class="flex justify-center mb-2"></div>
+            <p class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Verified Digital Invoice</p>
+        </div>
+
+        <div class="receipt-footer-text">
+            Generated by QuikFlo
+        </div>
+    </div>
+</div>
+
+<div class="sticky-actions-bar no-print">
+    {% set public_url = url_for('invoices_bp.public_receipt', id=invoice.id, _external=True) %}
+    {% if not invoice.signature and not is_public %}
+    <button id="btn-sign" onclick="showSignPad()" class="btn-action bg-indigo-600 text-white">Sign Invoice</button>
+    {% endif %}
+    <button onclick="shareUniversal('{{ public_url }}', '{{ invoice.invoice_number }}')" class="btn-action bg-slate-100 text-black">Share Receipt Link</button>
+    <button onclick="window.print()" class="btn-action bg-black text-white">Save as PDF / Print</button>
+</div>
+
+<script>
+    let signaturePad;
+    document.addEventListener("DOMContentLoaded", function() {
+        new QRCode(document.getElementById("qrcode"), {
+            text: "{{ url_for('invoices_bp.public_receipt', id=invoice.id, _external=True) }}",
+            width: 80, height: 80,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+        });
+
+        const canvas = document.getElementById('signature-canvas');
+        signaturePad = new SignaturePad(canvas, { penColor: 'rgb(0, 0, 0)' });
+    });
+
+    function showSignPad() {
+        document.getElementById('sig-pad-wrapper').style.display = 'block';
+        const canvas = document.getElementById('signature-canvas');
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = canvas.offsetWidth * ratio;
+        canvas.height = canvas.offsetHeight * ratio;
+        canvas.getContext("2d").scale(ratio, ratio);
+        signaturePad.clear();
+    }
+
+    function clearSig() { signaturePad.clear(); }
+    function saveSig() {
+        if (signaturePad.isEmpty()) return;
+        const dataURL = signaturePad.toDataURL();
+        const sigImg = document.getElementById('signature-image');
+        sigImg.src = dataURL;
+        sigImg.style.display = 'block';
+        document.getElementById('sig-pad-wrapper').style.display = 'none';
+
+        if(document.getElementById('btn-sign')) document.getElementById('btn-sign').style.display = 'none';
+
+        fetch("{{ url_for('invoices_bp.save_signature', id=invoice.id) }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ signature: dataURL })
+        });
+    }
+
+    async function shareUniversal(url, inv) {
+        if (navigator.share) {
+            await navigator.share({ title: 'Invoice '+inv, url: url });
+        } else {
+            await navigator.clipboard.writeText(url);
+            alert('Receipt link copied!');
+        }
+    }
+</script>
+{% endblock %}

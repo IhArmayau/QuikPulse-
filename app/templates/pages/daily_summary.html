@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-12">
+    <div class="text-center mb-12">
+        <p class="text-[10px] font-black text-indigo-500 uppercase tracking-[0.3em] mb-2">Daily Performance Report</p>
+        <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">{{ summary.date }}</h1>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm text-center">
+            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Total Sales</p>
+            <p class="text-3xl font-black text-slate-900">₦{{ "{:,.2f}".format(summary.revenue) }}</p>
+        </div>
+
+        <div class="bg-emerald-600 p-8 rounded-[2.5rem] shadow-xl shadow-emerald-100 text-center relative overflow-hidden">
+            <div class="relative z-10">
+                <p class="text-[9px] font-black text-emerald-100 uppercase tracking-widest mb-2">Net Profit</p>
+                <p class="text-3xl font-black text-white">₦{{ "{:,.2f}".format(summary.profit) }}</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm text-center">
+            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Profit Margin</p>
+            <p class="text-3xl font-black text-indigo-600">{{ summary.margin }}%</p>
+        </div>
+    </div>
+
+    <div class="bg-slate-900 rounded-[3rem] p-10 text-white shadow-2xl">
+        <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-8 border-b border-slate-800 pb-4">Activity Breakdown</h3>
+        
+        <div class="space-y-6">
+            <div class="flex justify-between items-center">
+                <span class="text-sm font-bold text-slate-400">Transactions Processed</span>
+                <span class="text-xl font-black">{{ summary.sales_count }}</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-sm font-bold text-slate-400">Total Units Moved</span>
+                <span class="text-xl font-black">{{ summary.items_sold }}</span>
+            </div>
+            <div class="flex justify-between items-center border-t border-slate-800 pt-6">
+                <span class="text-sm font-bold text-slate-400">Estimated Stock Value Sold (Cost)</span>
+                <span class="text-xl font-black text-rose-400">₦{{ "{:,.2f}".format(summary.cost) }}</span>
+            </div>
+        </div>
+
+        <div class="mt-12 bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
+            <p class="text-[10px] italic text-slate-400 leading-relaxed text-center uppercase font-bold tracking-widest">
+                "Profit is calculated as (Retail Price - Purchase Cost) for every item sold today."
+            </p>
+        </div>
+    </div>
+    
+    <div class="mt-8 text-center no-print">
+        <button onclick="window.print()" class="text-[10px] font-black uppercase text-slate-400 hover:text-indigo-600 transition-colors">
+            🖨️ Export Daily Financials
+        </button>
+    </div>
+</div>
+{% endblock %}

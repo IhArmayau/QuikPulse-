@@ -1,0 +1,91 @@
+<div id="manualPayModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" onclick="closeManualPay()"></div>
+
+        <div class="relative bg-white dark:bg-slate-900 rounded-[2.5rem] max-w-lg w-full p-8 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-12 h-12 bg-emerald-100 dark:bg-emerald-900/30 rounded-full mb-4">
+                    <i class="fab fa-whatsapp text-emerald-600 text-xl"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Secure Payment</h2>
+                <p class="text-slate-500 text-sm font-bold">Transfer to the OPay account below</p>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-800/50 border-2 border-slate-100 dark:border-slate-800 rounded-3xl p-6 mb-6">
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-black uppercase text-slate-400">Bank</span>
+                        <span class="text-sm font-black text-slate-900 dark:text-white uppercase">OPAY</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-black uppercase text-slate-400">Account Number</span>
+                        <div class="flex items-center gap-2">
+                            <span id="accNum" class="text-xl font-black text-indigo-600 tracking-widest">8065395103</span>
+                            <button onclick="copyAcc()" class="text-slate-400 hover:text-indigo-600 transition-colors">
+                                <i class="far fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-black uppercase text-slate-400">Account Name</span>
+                        <span class="text-sm font-black text-slate-900 dark:text-white uppercase text-right">Habibu Armayau Isah</span>
+                    </div>
+                </div>
+            </div>
+
+            <form action="{{ url_for('customers_bp.upload_receipt') }}" method="POST" enctype="multipart/form-data" class="space-y-4" id="uploadForm">
+                <input type="hidden" name="plan_id" id="modalPlanId">
+                
+                <div class="bg-indigo-50/50 dark:bg-indigo-900/10 p-4 rounded-2xl border border-indigo-100 dark:border-indigo-900/30 text-center">
+                    <label class="block text-[10px] font-black uppercase text-indigo-600 mb-2">Step 1: Upload Receipt</label>
+                    <input type="file" name="proof_img" accept="image/*" required
+                           class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:bg-indigo-600 file:text-white cursor-pointer">
+                </div>
+
+                <button type="submit" class="w-full py-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:shadow-lg transition-all active:scale-95">
+                    Submit to QuikFlo
+                </button>
+            </form>
+
+            <div class="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 text-center">
+                <p class="text-[10px] font-black uppercase text-slate-400 mb-3">Or Chat with us for instant activation</p>
+                <a href="https://wa.me/2348065395103?text=Hello%20Habibu%2C%20I%20just%20made%20a%20payment%20for%20a%20QuikFlo%20subscription.%20Please%20help%20verify%20and%20activate%20my%20account." 
+                   target="_blank"
+                   class="inline-flex items-center gap-2 text-emerald-600 font-black text-[10px] uppercase tracking-widest hover:text-emerald-500 transition-colors">
+                    <i class="fab fa-whatsapp text-lg"></i>
+                    Message Founder on WhatsApp
+                </a>
+            </div>
+            
+            <button onclick="closeManualPay()" class="w-full mt-6 text-[10px] font-black uppercase text-slate-400 hover:text-rose-500 transition-colors">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function openManualPay(planId) {
+    document.getElementById('modalPlanId').value = planId;
+    document.getElementById('manualPayModal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeManualPay() {
+    document.getElementById('manualPayModal').classList.add('hidden');
+    document.body.style.overflow = 'auto';
+}
+
+function copyAcc() {
+    const num = document.getElementById('accNum').innerText;
+    navigator.clipboard.writeText(num).then(() => {
+        // Subtle feedback instead of a harsh alert
+        const btn = event.currentTarget;
+        const originalIcon = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check text-emerald-500"></i>';
+        setTimeout(() => { btn.innerHTML = originalIcon; }, 2000);
+    }).catch(err => {
+        alert("Could not copy. Please type manually: " + num);
+    });
+}
+</script>

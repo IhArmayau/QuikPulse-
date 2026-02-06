@@ -1,0 +1,73 @@
+<div x-show="openCart" 
+     class="fixed inset-0 z-[100] overflow-hidden" 
+     x-transition:enter="transition ease-in-out duration-500"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     @keydown.window.escape="openCart = false"
+     style="display: none;">
+    
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" @click="openCart = false"></div>
+    
+    <div class="absolute inset-y-0 right-0 max-w-full flex">
+        <div class="w-screen max-w-md bg-white shadow-2xl flex flex-col p-8 rounded-l-[3rem]">
+            
+            <div class="flex items-center justify-between mb-10">
+                <div>
+                    <h2 class="text-2xl font-black uppercase tracking-tighter text-slate-900">Your Bag</h2>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400" x-text="cart.length + ' Items'"></p>
+                </div>
+                <button @click="openCart = false" class="h-12 w-12 flex items-center justify-center hover:bg-slate-100 rounded-full transition-colors">
+                    <i class="fa-solid fa-xmark text-slate-900"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar">
+                <template x-for="item in cart" :key="item.id">
+                    <div class="flex items-center gap-4 mb-6 bg-slate-50 p-5 rounded-[2rem] border border-slate-100">
+                        <div class="flex-1">
+                            <h4 class="font-black text-[11px] uppercase text-slate-900 leading-tight" x-text="item.name"></h4>
+                            <p class="text-sm font-bold text-indigo-600 mt-1" x-text="'₦' + (item.price * item.qty).toLocaleString()"></p>
+                        </div>
+                        
+                        <div class="flex items-center gap-4 bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-100">
+                            <button @click="item.qty > 1 ? item.qty-- : cart = cart.filter(i => i.id !== item.id)" 
+                                    class="text-slate-400 hover:text-red-500 transition-colors">
+                                <i class="fa-solid fa-minus text-[10px]"></i>
+                            </button>
+                            <span class="text-xs font-black text-slate-900" x-text="item.qty"></span>
+                            <button @click="item.qty++" class="text-slate-400 hover:text-indigo-600 transition-colors">
+                                <i class="fa-solid fa-plus text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+                
+                <div x-show="cart.length === 0" class="h-full flex flex-col items-center justify-center text-center opacity-40">
+                    <i class="fa-solid fa-bag-shopping text-6xl mb-4"></i>
+                    <p class="text-[10px] font-black uppercase tracking-widest">Bag is empty</p>
+                </div>
+            </div>
+
+            <div class="pt-8 border-t border-slate-100" x-show="cart.length > 0">
+                <div class="flex justify-between items-end mb-8">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Estimated Total</span>
+                    <span class="text-3xl font-black text-slate-900" x-text="'₦' + cart.reduce((i, t) => i + (t.price * t.qty), 0).toLocaleString()"></span>
+                </div>
+
+                <form action="{{ url_for('storefront.checkout', slug=org.slug) }}" method="POST">
+                    <input type="hidden" name="product_id" :value="cart[0] ? cart[0].id : ''">
+                    <input type="hidden" name="quantity" :value="cart[0] ? cart[0].qty : 1">
+                    
+                    <button type="submit" 
+                            class="w-full py-6 rounded-[1.8rem] bg-slate-900 text-white text-[11px] font-black uppercase tracking-[0.2em] hover:bg-indigo-600 transition-all shadow-xl shadow-indigo-100 active:scale-95">
+                        Confirm Order
+                    </button>
+                </form>
+                
+                <p class="text-center mt-4 text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
+                    Pay on delivery or collection
+                </p>
+            </div>
+        </div>
+    </div>
+</div>

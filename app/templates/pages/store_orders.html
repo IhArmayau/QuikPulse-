@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-6xl mx-auto py-10 px-6" id="web-orders-root" x-data="{ searchQuery: '' }">
+    {# HEADER & SEARCH #}
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
+        <div>
+            <h1 class="text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-none">
+                Web <span class="text-indigo-600 dark:text-indigo-400">Orders</span>
+            </h1>
+            <div class="mt-4 relative group">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" x-model="searchQuery" placeholder="SEARCH CUSTOMER OR INVOICE..." 
+                       class="bg-slate-50 dark:bg-slate-800 border-none rounded-2xl py-3 pl-12 pr-6 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 transition-all w-full md:w-80 shadow-inner">
+            </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 px-6 py-4 rounded-3xl shadow-sm">
+            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Queue Status</span>
+            <span class="text-xl font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">{{ orders|length }} Active Requests</span>
+        </div>
+    </div>
+
+    {# ORDERS GRID #}
+    <div class="grid grid-cols-1 gap-6" x-data="{ openOrder: null }">
+        {% for order in orders %}
+        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[3rem] shadow-sm hover:shadow-xl transition-all group relative overflow-hidden"
+             x-show="searchQuery === '' || '{{ order.customer.name|lower if order.customer else 'guest' }}'.includes(searchQuery.toLowerCase()) || '{{ order.invoice_number|lower }}'.includes(searchQuery.toLowerCase())">
+            
+            {# STATUS BAR #}
+            <div class="absolute top-0 left-0 w-full h-1 {% if order.status == 'pending' %}bg-amber-400{% elif order.status == 'processed' %}bg-indigo-400{% elif order.status == 'paid' %}bg-emerald-400{% else %}bg-slate-400{% endif %}"></div>
+
+            <div class="flex flex-wrap justify-between items-center gap-6">
+                <div class="flex items-center gap-5">
+                    <div class="w-16 h-16 bg-slate-50 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-2xl border border-slate-100 dark:border-slate-700 group-hover:scale-110 transition-transform">
+                        {% if order.status == 'paid' %}✅{% elif order.status == 'processed' %}⚙️{% else %}📦{% endif %}
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <h3 class="font-black text-slate-900 dark:text-white uppercase tracking-tight text-lg">
+                                {{ order.customer.name if order.customer else 'Guest Buyer' }}
+                            </h3>
+                            {% if order.customer and order.customer.phone %}
+                            <a href="https://wa.me/{{ order.customer.phone|replace('+', '')|replace(' ', '') }}" target="_blank" class="text-emerald-500 hover:text-emerald-600 transition-colors">
+                                <i class="fab fa-whatsapp"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                            {{ order.invoice_number }} • {{ order.date.strftime('%d %b, %H:%M %p') if order.date else 'DATE N/A' }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-end">
+                    <div id="status-badge-{{ order.id }}" class="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest mb-3
+                        {% if order.status == 'pending' %}bg-amber-50 text-amber-600 border border-amber-100
+                        {% elif order.status == 'processed' %}bg-indigo-50 text-indigo-600 border border-indigo-100
+                        {% elif order.status == 'paid' %}bg-emerald-50 text-emerald-600 border border-emerald-100
+                        {% else %}bg-slate-50 text-slate-600 border border-slate-100{% endif %}">
+                        {{ order.status }}
+                    </div>
+                    <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">
+                        ₦{{ "{:,.2f}".format(order.total) }}
+                    </p>
+                    <button @click="openOrder = (openOrder === {{ order.id }} ? null : {{ order.id }})" 
+                            class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] mt-2 group-hover:underline">
+                        Details ({{ order.items|length }} items) <i class="fas" :class="openOrder === {{ order.id }} ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                    </button>
+                </div>
+            </div>
+
+            {# EXPANDABLE ITEMS #}
+            <div x-show="openOrder === {{ order.id }}" x-collapse x-cloak class="mt-8 pt-8 border-t border-dashed border-slate-100 dark:border-slate-800">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {% for item in order.items %}
+                    <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-transparent">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-tight">{{ item.product.name }}</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Qty: {{ item.quantity }}</span>
+                        </div>
+                        <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.subtotal) }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {# ACTIONS #}
+            <div class="mt-8 flex flex-wrap gap-3">
+                {% if order.status == 'pending' %}
+                <button onclick="updateOrderStatus('{{ order.id }}', 'processed')" 
+                        class="bg-indigo-600 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg shadow-indigo-100 dark:shadow-none hover:bg-slate-900 transition-all">
+                    <i class="fas fa-check-double mr-2"></i> Mark Processed
+                </button>
+                {% endif %}
+
+                <a href="{{ url_for('deliveries_bp.deliveries', order_no=order.invoice_number) }}" 
+                   class="flex-1 bg-slate-900 dark:bg-slate-800 text-white py-4 rounded-2xl text-center text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-600 transition-all transform hover:-translate-y-1">
+                   <i class="fas fa-truck-fast mr-2"></i> Dispatch Delivery
+                </a>
+                
+                <button onclick="confirmDelete('{{ order.id }}')" 
+                        class="px-6 py-4 bg-rose-50 dark:bg-rose-950/20 text-rose-600 rounded-2xl hover:bg-rose-600 hover:text-white transition-all">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+        </div>
+        {% else %}
+        <div class="text-center py-32 bg-slate-50 dark:bg-slate-900/50 rounded-[4rem] border-4 border-dashed border-slate-100 dark:border-slate-800">
+            <p class="text-slate-400 font-black uppercase text-xs tracking-[0.3em]">No orders received from your storefront yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+async function updateOrderStatus(orderId, status) {
+    const result = await Swal.fire({
+        title: 'UPDATE STATUS?',
+        text: `Mark this order as ${status}?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'PROCEED',
+        confirmButtonColor: '#4f46e5',
+        customClass: { popup: 'rounded-[2rem]' }
+    });
+
+    if (result.isConfirmed) {
+        Swal.fire({ title: 'Updating...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        
+        try {
+            // Note: Update this URL to your actual endpoint for updating order status
+            const response = await fetch(`/store/orders/${orderId}/update-status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: status })
+            });
+
+            if (response.ok) {
+                Swal.fire({ icon: 'success', title: 'UPDATED', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                throw new Error('Failed to update');
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'ERROR', text: 'Could not update status.' });
+        }
+    }
+}
+
+function confirmDelete(orderId) {
+    Swal.fire({
+        title: 'CANCEL ORDER?',
+        text: "This will remove the web order from your queue.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'YES, DELETE',
+        customClass: { popup: 'rounded-[2rem]' }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // Add your delete fetch logic here similar to updateOrderStatus
+            console.log('Deleting:', orderId);
+        }
+    });
+}
+</script>
+
+<style>
+    [x-cloak] { display: none !important; }
+</style>
+{% endblock %}

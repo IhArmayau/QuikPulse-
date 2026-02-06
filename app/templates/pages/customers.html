@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<div class="max-w-7xl mx-auto px-4 py-10" 
+     x-data="{ 
+        localCustomers: [],
+        confirmPurge(customerId, customerName) {
+            Swal.fire({
+                title: 'PURGE CLIENT NODE?',
+                text: 'Account ' + customerName + ' and all associated history will be permanently erased from the enterprise ledger.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#f43f5e',
+                confirmButtonText: 'CONFIRM DELETION',
+                cancelButtonText: 'ABORT',
+                background: '#ffffff',
+                borderRadius: '2rem',
+                customClass: {
+                    title: 'text-2xl font-black uppercase tracking-tighter text-slate-900',
+                    htmlContainer: 'font-bold text-slate-500 text-[12px] uppercase tracking-tight',
+                    confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest',
+                    cancelButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('purge-form-' + customerId).submit();
+                }
+            })
+        }
+     }"
+     x-init="localCustomers = await db.outbox.where('type').equals('customer').toArray()">
+
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
+        <div class="flex items-center gap-5">
+            <div class="h-16 w-16 bg-indigo-600 rounded-[1.5rem] flex items-center justify-center shadow-2xl shadow-indigo-100 overflow-hidden">
+                <span class="text-2xl font-black text-white uppercase">{{ current_user.organization.name[0] }}</span>
+            </div>
+            <div>
+                <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+                    {{ current_user.organization.name.split(' ')[0] }} <span class="text-indigo-600">Ledger</span>
+                </h1>
+                <p class="text-slate-500 font-bold italic text-sm uppercase tracking-widest text-[10px] mt-2">
+                    Enterprise Client Directory for {{ current_user.organization.name }}
+                </p>
+            </div>
+        </div>
+        <a href="{{ url_for('customers_bp.add_customer') }}" 
+           class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 transition-all flex items-center gap-2 text-[10px] tracking-widest uppercase">
+            <span class="text-lg">+</span> Provision Account
+        </a>
+    </div>
+
+    {% if request.args.get('offline_notice') %}
+    <div class="mb-6 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex items-center gap-4 animate-bounce">
+        <div class="h-8 w-8 bg-amber-500 rounded-full flex items-center justify-center text-white text-xs">📍</div>
+        <p class="text-[10px] font-black text-amber-700 uppercase tracking-widest">Client cached locally. Syncing once network stabilizes.</p>
+    </div>
+    {% endif %}
+
+    <div class="mb-8 max-w-2xl">
+        <form method="GET" action="{{ url_for('customers_bp.customers') }}" class="flex gap-3">
+            <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </span>
+                <input type="text" name="search" placeholder="Search by company name or billing email..." value="{{ search_query or '' }}" 
+                       class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-50 focus:border-indigo-500 outline-none transition-all font-bold text-slate-600 text-xs shadow-sm">
+            </div>
+            <button type="submit" class="bg-slate-900 text-white px-8 py-3 rounded-2xl font-black hover:bg-slate-800 transition-all text-[10px] uppercase tracking-widest">
+                Execute
+            </button>
+        </form>
+    </div>
+
+    <div class="bg-white rounded-[3rem] shadow-sm border border-slate-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50/50 border-b border-slate-100">
+                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Client Account</th>
+                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Classification</th>
+                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Financial Status</th>
+                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    <template x-for="item in localCustomers" :key="item.id">
+                        <tr class="bg-amber-50/20 animate-pulse border-l-4 border-amber-400">
+                            <td class="px-8 py-6">
+                                <div class="flex items-center">
+                                    <div class="h-12 w-12 bg-amber-500 rounded-2xl flex items-center justify-center text-white font-black text-lg">
+                                        <span x-text="item.data.name[0].toUpperCase()"></span>
+                                    </div>
+                                    <div class="ml-4">
+                                        <div class="text-sm font-black text-slate-900 uppercase tracking-tighter" x-text="item.data.name"></div>
+                                        <div class="text-[9px] font-bold text-amber-600 uppercase tracking-widest">Pending Synchronization</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-8 py-6">
+                                <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border bg-white text-slate-400 border-slate-200" x-text="item.data.mode"></span>
+                            </td>
+                            <td class="px-8 py-6">
+                                <span class="text-[10px] font-black text-amber-600 uppercase tracking-tight">Syncing...</span>
+                            </td>
+                            <td class="px-8 py-6 text-right">
+                                <div class="h-2 w-24 bg-slate-100 rounded-full overflow-hidden ml-auto">
+                                    <div class="bg-amber-400 h-full animate-progress" style="width: 50%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+
+                    {% for customer in customers %}
+                    <tr class="hover:bg-indigo-50/20 transition-all group">
+                        <td class="px-8 py-6">
+                            <div class="flex items-center">
+                                <div class="h-12 w-12 flex-shrink-0 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg group-hover:bg-indigo-600 transition-colors">
+                                    {{ customer.name[0] | upper }}
+                                </div>
+                                <div class="ml-4">
+                                    <div class="text-sm font-black text-slate-900 uppercase tracking-tighter">{{ customer.name }}</div>
+                                    <div class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{{ customer.email }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-8 py-6">
+                            {% set mode = customer.mode | lower if customer.mode else 'retail' %}
+                            <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border 
+                                {% if mode == 'corporate' %} bg-rose-50 text-rose-600 border-rose-100 
+                                {% elif mode == 'guest' %} bg-slate-100 text-slate-500 border-slate-200 
+                                {% else %} bg-emerald-50 text-emerald-600 border-emerald-100 {% endif %}">
+                                {{ mode }}
+                            </span>
+                        </td>
+                        <td class="px-8 py-6">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-black text-slate-900">₦{{ "{:,.2f}".format(customer.total_spent) }}</span>
+                                <span class="text-[8px] font-black uppercase tracking-tight text-slate-400">Lifetime Spent</span>
+                            </div>
+                        </td>
+                        <td class="px-8 py-6 text-right">
+                            <div class="flex justify-end items-center gap-4">
+                                <a href="{{ url_for('customers_bp.customer_profile', id=customer.id) }}" 
+                                   class="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
+                                    Ledger
+                                </a>
+                                <a href="{{ url_for('customers_bp.edit_customer', id=customer.id) }}" 
+                                   class="text-[9px] font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest">
+                                    Settings
+                                </a>
+                                <form id="purge-form-{{ customer.id }}" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST" class="inline">
+                                    <button type="button" @click="confirmPurge('{{ customer.id }}', '{{ customer.name }}')"
+                                            class="text-[9px] font-black text-slate-300 hover:text-rose-600 uppercase tracking-widest transition-colors">
+                                        Purge
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr x-show="localCustomers.length === 0">
+                        <td colspan="4" class="px-8 py-24 text-center">
+                            <h3 class="text-lg font-black text-slate-900 uppercase">No Client Nodes Found</h3>
+                            <p class="text-slate-500 font-medium mt-2">Begin provisioning enterprise accounts for {{ current_user.organization.name }}.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes progress {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(100%); }
+    }
+    .animate-progress {
+        animation: progress 2s infinite linear;
+    }
+    .swal2-popup {
+        border-radius: 2.5rem !important;
+        padding: 2.5rem !important;
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: '{{ "success" if category == "success" else "error" }}',
+                    title: '{{ message }}',
+                    showConfirmButton: false,
+                    timer: 3500,
+                    timerProgressBar: true,
+                    background: '#ffffff',
+                    customClass: {
+                        title: 'text-[11px] font-black uppercase tracking-widest text-slate-800'
+                    }
+                });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    });
+</script>
+{% endblock %}

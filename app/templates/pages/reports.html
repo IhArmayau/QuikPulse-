@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+    .custom-scrollbar::-webkit-scrollbar { height: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+
+    /* NUCLEAR PRINT FIX: Strips all UI clutter from PDF */
+    @media print {
+        /* Hide Navbar, Hamburger, and Footer globally from base.html */
+        nav, header, footer, .navbar, .hamburger-menu, [role="navigation"], aside {
+            display: none !important;
+            visibility: hidden !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* Hide specific web action elements */
+        .print\:hidden, .no-print, button, .back-btn-container {
+            display: none !important;
+        }
+
+        /* Visible elements for report */
+        .print\:flex { display: flex !important; }
+        .print\:grid { display: grid !important; }
+        .print\:block { display: block !important; }
+
+        /* Document Layout Reset */
+        body { background: white !important; padding: 0 !important; margin: 0 !important; }
+        .max-w-7xl { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+        
+        /* Table and Card Adjustments */
+        tr { page-break-inside: avoid; }
+        .bg-slate-900 { background-color: #f8fafc !important; border: 1px solid #e2e8f0 !important; }
+        .text-white { color: #0f172a !important; }
+        .shadow-2xl, .shadow-sm, .shadow-xl { box-shadow: none !important; }
+        .rounded-\[2\.5rem\], .rounded-\[2rem\] { border-radius: 1rem !important; border: 1px solid #f1f5f9 !important; }
+        
+        /* Force color adjustment for charts/bars */
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        
+        @page { margin: 1cm; size: auto; }
+    }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-10">
+    
+    <div class="mb-8 print:hidden flex items-center justify-between">
+        <a href="{{ url_for('branches_bp.list_branches') }}" 
+           class="inline-flex items-center gap-2 text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] hover:text-slate-900 transition-all group">
+            <span class="group-hover:-translate-x-1 transition-transform">⬅</span> Back to Store Outlets
+        </a>
+    </div>
+
+    <div class="hidden print:flex items-center justify-between border-b-4 border-slate-900 pb-8 mb-10">
+        <div class="flex items-center gap-6">
+            {% if current_user.organization.logo_path %}
+                <img src="{{ url_for('static', filename='uploads/' + current_user.organization.logo_path) }}" 
+                     class="h-20 w-20 object-contain"
+                     onerror="this.style.display='none'; document.getElementById('logo-fallback-print').style.display='flex'">
+            {% endif %}
+            <div id="logo-fallback-print" class="h-16 w-16 bg-slate-900 rounded-2xl flex items-center justify-center text-white text-3xl font-black {% if current_user.organization.logo_path %}hidden{% endif %}">
+                {{ current_user.organization.name[0] }}
+            </div>
+            <div>
+                <h1 class="text-3xl font-black uppercase tracking-tighter text-slate-900">{{ current_user.organization.name }}</h1>
+                <p class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">Business Intelligence & Stock Audit</p>
+                <p class="text-[9px] font-bold text-slate-400 mt-1 uppercase">
+                    {{ current_user.organization.address or 'Official System Report' }}
+                </p>
+            </div>
+        </div>
+        <div class="text-right">
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Audit Window</p>
+            <p class="text-sm font-bold text-slate-900">{{ start_date }} — {{ end_date }}</p>
+            <p class="text-[9px] text-slate-500 mt-2 italic uppercase">Generated: {{ datetime.now().strftime('%Y-%m-%d %H:%M') }}</p>
+        </div>
+    </div>
+
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10 print:hidden">
+        <div>
+            <h1 class="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">Intelligence</h1>
+            <p class="text-slate-500 font-bold italic mt-2 text-sm uppercase tracking-widest">{{ current_user.organization.name }} Telemetry</p>
+        </div>
+        <div class="flex flex-wrap gap-3 w-full md:w-auto">
+            <button onclick="window.print()" class="flex-1 md:flex-none bg-emerald-600 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-emerald-100 hover:bg-emerald-700 transition-all flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                Print PDF Audit
+            </button>
+            <a href="{{ url_for('branches_bp.export_revenue_report') }}" class="flex-1 md:flex-none bg-indigo-600 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                Revenue CSV
+            </a>
+            <a href="{{ url_for('branches_bp.export_transfer_history') }}" class="flex-1 md:flex-none bg-white border border-slate-200 text-slate-900 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                Transfer CSV
+            </a>
+        </div>
+    </div>
+
+    <div class="mb-12">
+        <div class="bg-rose-50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 rounded-[2.5rem] p-8">
+            <div class="flex items-center gap-3 mb-6">
+                <span class="flex h-3 w-3 relative">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                </span>
+                <h3 class="text-xs font-black text-rose-900 dark:text-rose-400 uppercase tracking-widest">Stock Runway Analytics (14-Day Predictor)</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {% for item in predictions %}
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-rose-100 dark:border-rose-900/50 flex justify-between items-center group">
+                    <div>
+                        <p class="text-sm font-black text-slate-900 dark:text-white uppercase leading-none">{{ item.name }}</p>
+                        <div class="flex items-center gap-1 mt-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">{{ item.branch }}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-lg font-black text-rose-600 leading-none">{{ item.runway }} Days</p>
+                        <p class="text-[9px] font-black text-rose-300 uppercase mt-1 tracking-wider">Depletion Risk</p>
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-span-full py-6 flex flex-col items-center justify-center opacity-60">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-emerald-500 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                    <p class="text-[10px] font-black text-emerald-600 uppercase tracking-[0.2em]">Inventory Security: All levels healthy</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+        <div class="lg:col-span-1 bg-white dark:bg-slate-800 rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-8 border border-slate-100 dark:border-slate-700 shadow-sm">
+            <h3 class="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest mb-8">Revenue per Outlet</h3>
+            <div class="space-y-8">
+                {% for b in performance %}
+                <div>
+                    <div class="flex justify-between items-end mb-3">
+                        <div>
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">{{ b.total_sales }} Units Sold</p>
+                            <p class="text-sm font-black text-slate-900 dark:text-white uppercase">{{ b.name }}</p>
+                        </div>
+                        <span class="text-sm font-black text-indigo-600">₦{{ "{:,.0f}".format(b.revenue) }}</span>
+                    </div>
+                    <div class="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-indigo-500 h-full" style="width: 100%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-[2rem] md:rounded-[2.5rem] border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div class="p-6 md:p-8 border-b border-slate-50 dark:border-slate-700 flex justify-between items-center">
+                <h3 class="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest">Growth Assets</h3>
+                <span class="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest">Top Performance</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left min-w-[450px]">
+                    <thead>
+                        <tr class="text-[9px] font-black uppercase tracking-widest text-slate-400">
+                            <th class="px-6 md:px-8 py-4">Product Asset</th>
+                            <th class="px-6 md:px-8 py-4 text-center">Volume</th>
+                            <th class="px-6 md:px-8 py-4 text-right">Revenue Contribution</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50 dark:divide-slate-700">
+                        {% for item in top_products %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/50">
+                            <td class="px-6 md:px-8 py-5">
+                                <span class="text-sm font-black text-slate-900 dark:text-white uppercase">{{ item.name }}</span>
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{{ item.sku }}</span>
+                            </td>
+                            <td class="px-6 md:px-8 py-5 text-center font-bold text-slate-600 dark:text-slate-400">{{ item.units_sold }}</td>
+                            <td class="px-6 md:px-8 py-5 text-right font-black text-emerald-600">₦{{ "{:,.0f}".format(item.generated_revenue) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-slate-900 rounded-[2rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden print:bg-white print:text-slate-900 print:shadow-none print:border print:border-slate-200">
+        <div class="p-6 md:p-8 border-b border-slate-800 print:border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+            <h3 class="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest">Movement Audit Trail</h3>
+            <span class="text-slate-500 text-[8px] md:text-[10px] font-bold uppercase tracking-[0.2em]">Transaction Registry</span>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left min-w-[500px]">
+                <thead>
+                    <tr class="text-[8px] md:text-[9px] font-black uppercase tracking-widest text-slate-500">
+                        <th class="px-6 md:px-8 py-4">Timestamp</th>
+                        <th class="px-6 md:px-8 py-4">Entity</th>
+                        <th class="px-6 md:px-8 py-4 text-center">Delta</th>
+                        <th class="px-6 md:px-8 py-4">Authorization</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 print:divide-slate-100">
+                    {% for log in transfers %}
+                    <tr class="text-xs border-b border-slate-800/50 print:border-slate-100">
+                        <td class="px-6 md:px-8 py-4 text-slate-500 font-medium text-[10px] md:text-xs">
+                            {{ log.timestamp.strftime('%d %b') }}
+                            <span class="block text-[8px] opacity-40 uppercase">{{ log.timestamp.strftime('%H:%M') }}</span>
+                        </td>
+                        <td class="px-6 md:px-8 py-4 text-white print:text-slate-900 font-bold uppercase tracking-tight text-xs md:text-sm">
+                            {{ log.product.name }}
+                        </td>
+                        <td class="px-6 md:px-8 py-4 text-center font-black {{ 'text-emerald-400' if log.change_amount > 0 else 'text-rose-400' }}">
+                            {{ "+" if log.change_amount > 0 }}{{ log.change_amount }}
+                        </td>
+                        <td class="px-6 md:px-8 py-4">
+                            <span class="text-[10px] md:text-[11px] font-bold text-slate-400 italic block">{{ log.reason }}</span>
+                            <span class="text-[8px] font-black text-slate-600 uppercase mt-0.5 tracking-tighter">Auth ID: {{ log.user.username }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="hidden print:grid grid-cols-2 gap-20 mt-20 px-8">
+        <div class="border-t-2 border-slate-900 pt-4">
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Prepared By</p>
+            <p class="text-sm font-bold mt-8 text-slate-900">{{ current_user.name or current_user.username }}</p>
+        </div>
+        <div class="border-t-2 border-slate-900 pt-4">
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Approval Signature</p>
+            <p class="text-sm font-bold mt-8 text-slate-300 italic uppercase">Internal Seal / Date</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

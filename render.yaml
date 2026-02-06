@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: quikflo-app
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn run:app
+    disk:
+      name: quikflo-data
+      mountPath: /var/lib/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/lib/data/app.db
+      - key: S3_BUCKET_NAME
+        sync: false # You will type this in the dashboard
+      - key: AWS_ACCESS_KEY
+        sync: false
+      - key: AWS_SECRET_KEY
+        sync: false
+
+  - type: cron
+    name: quikflo-daily-backup
+    env: python
+    schedule: "0 2 * * *"
+    buildCommand: pip install boto3
+    startCommand: python backup_manager.py
+    envVars:
+      - fromService:
+          type: web
+          name: quikflo-app
+          envVar: DATABASE_URL
+      - fromService:
+          type: web
+          name: quikflo-app
+          envVar: S3_BUCKET_NAME
+      - fromService:
+          type: web
+          name: quikflo-app
+          envVar: AWS_ACCESS_KEY
+      - fromService:
+          type: web
+          name: quikflo-app
+          envVar: AWS_SECRET_KEY

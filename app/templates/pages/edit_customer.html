@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-10">
+    <div class="flex items-center gap-4 mb-8 bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm">
+        <div class="h-14 w-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-100 overflow-hidden">
+            <span class="text-xl font-black text-white uppercase">{{ current_user.organization.name[0] }}</span>
+        </div>
+        <div>
+            <p class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.2em] leading-none mb-1">Administrative Terminal</p>
+            <h2 class="text-lg font-black text-slate-900 uppercase tracking-tight leading-none">{{ current_user.organization.name }}</h2>
+        </div>
+    </div>
+
+    <nav class="flex mb-6 text-[10px] font-black uppercase tracking-widest text-slate-400" aria-label="Breadcrumb">
+        <a href="{{ url_for('customers_bp.customers') }}" class="hover:text-indigo-600">Directory</a>
+        <span class="mx-3 text-slate-300">/</span>
+        <span class="text-slate-900">Manage Account</span>
+    </nav>
+
+    <div class="bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-8 border-b border-slate-50 bg-slate-50/50">
+            <h1 class="text-2xl font-black text-slate-900 uppercase tracking-tight">Edit Client Profile</h1>
+            <p class="text-sm text-slate-500 font-medium">Update operational permissions for <span class="text-indigo-600">@{{ customer.name }}</span>.</p>
+        </div>
+
+        <form action="{{ url_for('customers_bp.edit_customer', id=customer.id) }}" method="POST" class="p-8 space-y-6">
+            
+            <div class="mb-6">
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Account Classification</label>
+                <div class="flex bg-slate-100 p-1 rounded-2xl w-full border border-slate-200">
+                    <label class="flex-1 cursor-pointer">
+                        <input type="radio" name="mode" value="retail" class="hidden peer" {% if customer.mode == 'retail' or not customer.mode %}checked{% endif %} onchange="toggleCreditField(false)">
+                        <div class="text-center py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm text-slate-500">Retail</div>
+                    </label>
+                    <label class="flex-1 cursor-pointer">
+                        <input type="radio" name="mode" value="corporate" class="hidden peer" {% if customer.mode == 'corporate' %}checked{% endif %} onchange="toggleCreditField(true)">
+                        <div class="text-center py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm text-slate-500">Corporate</div>
+                    </label>
+                    <label class="flex-1 cursor-pointer">
+                        <input type="radio" name="mode" value="guest" class="hidden peer" {% if customer.mode == 'guest' %}checked{% endif %} onchange="toggleCreditField(false)">
+                        <div class="text-center py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm text-slate-500">Guest</div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2">
+                    <label for="name" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Account Name</label>
+                    <input type="text" name="name" id="name" required value="{{ customer.name }}"
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                </div>
+
+                <div id="credit_limit_container" class="md:col-span-2 {% if customer.mode != 'corporate' %}hidden{% endif %}">
+                    <label for="credit_limit" class="block text-[10px] font-black text-rose-500 uppercase tracking-widest mb-2">Revised Credit Limit (₦)</label>
+                    <input type="number" name="credit_limit" id="credit_limit" value="{{ customer.credit_limit or 0 }}"
+                           class="w-full px-5 py-4 bg-rose-50/50 border-2 border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-100 outline-none transition-all font-black text-rose-700">
+                </div>
+
+                <div>
+                    <label for="email" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Billing Email</label>
+                    <input type="email" name="email" id="email" required value="{{ customer.email }}"
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                </div>
+
+                <div>
+                    <label for="phone" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Contact Phone</label>
+                    <input type="text" name="phone" id="phone" value="{{ customer.phone or '' }}"
+                           class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-indigo-50 outline-none transition-all font-bold text-slate-700">
+                </div>
+            </div>
+
+            <div class="pt-6 border-t border-slate-50 flex items-center justify-between">
+                {% if customer.balance > 0 %}
+                <div class="flex items-center gap-2 text-rose-500 bg-rose-50 px-4 py-2 rounded-xl border border-rose-100">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span class="text-[9px] font-black uppercase tracking-widest">Active Arrears: Terminate Disabled</span>
+                </div>
+                {% else %}
+                <button type="button" onclick="openDeleteModal()" class="text-xs font-black text-red-400 hover:text-red-600 transition uppercase tracking-widest">
+                    Terminate Account
+                </button>
+                {% endif %}
+
+                <div class="flex items-center gap-6">
+                    <a href="{{ url_for('customers_bp.customers') }}" class="text-xs font-black text-slate-400 hover:text-slate-600 uppercase tracking-widest">Cancel</a>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 transition-all uppercase text-xs tracking-[0.1em]">
+                        Save Changes
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center">
+            <div class="h-12 w-12 bg-indigo-50 rounded-2xl flex items-center justify-center mr-4">
+                <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </div>
+            <div>
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Ledger Volume</span>
+                <div class="text-lg font-black text-slate-900 uppercase tracking-tighter">{{ customer.invoices|length if customer.invoices else 0 }} Invoices</div>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm flex items-center">
+            <div class="h-12 w-12 {% if customer.balance > 0 %}bg-rose-50{% else %}bg-emerald-50{% endif %} rounded-2xl flex items-center justify-center mr-4">
+                <svg class="w-6 h-6 {% if customer.balance > 0 %}text-rose-600{% else %}text-emerald-600{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div>
+                <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Account Standing</span>
+                <div class="text-lg font-black uppercase tracking-tighter {% if customer.balance > 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">
+                    {% if customer.balance > 0 %}In Arrears{% else %}Settled{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form id="delete-customer-form" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST" class="hidden"></form>
+
+<script>
+    function toggleCreditField(show) {
+        const container = document.getElementById('credit_limit_container');
+        if (show) {
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+        }
+    }
+
+    function openDeleteModal() {
+        if (confirm("DANGER: This will permanently delete {{ customer.name }} from the {{ current_user.organization.name }} directory. This action cannot be undone. Are you sure?")) {
+            document.getElementById('delete-customer-form').submit();
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        @page { size: A4; margin: 0; }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            color: #1e293b;
+            margin: 0;
+            padding: 40px;
+        }
+        .header {
+            border-bottom: 4px solid #4f46e5;
+            padding-bottom: 20px;
+            margin-bottom: 40px;
+        }
+        .org-name {
+            font-size: 28px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: -1px;
+        }
+        .receipt-label {
+            float: right;
+            font-size: 10px;
+            font-weight: 900;
+            color: #6366f1;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 15px;
+        }
+        .grid { display: table; width: 100%; table-layout: fixed; }
+        .col { display: table-cell; vertical-align: top; }
+
+        .section-title {
+            font-size: 9px;
+            font-weight: 900;
+            color: #94a3b8;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+        .data-point { font-size: 14px; font-weight: bold; margin-bottom: 20px; }
+
+        .status-badge {
+            background: #f1f5f9;
+            padding: 10px 20px;
+            border-radius: 10px;
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .signature-box {
+            margin-top: 50px;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            background: #f8fafc;
+        }
+        .signature-img {
+            max-width: 300px;
+            height: auto;
+            filter: grayscale(100%) contrast(150%);
+        }
+        .footer {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            right: 40px;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 20px;
+            font-size: 10px;
+            color: #cbd5e1;
+            text-align: center;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        .branding-restricted {
+            font-size: 8px;
+            color: #94a3b8;
+            font-style: italic;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    {% set org = delivery.organization %}
+    {% set can_brand = org.plan.branding if org.plan else False %}
+
+    <div class="header">
+        {% if can_brand %}
+            <span class="org-name">{{ org.name }} <span style="color:#4f46e5">Logistics</span></span>
+        {% else %}
+            <span class="org-name">{{ org.name }}</span>
+        {% endif %}
+        <span class="receipt-label">Proof of Delivery Manifest</span>
+    </div>
+
+    <div class="grid">
+        <div class="col">
+            <div class="section-title">Order Identifier</div>
+            <div class="data-point">#{{ delivery.order_number }}</div>
+
+            <div class="section-title">Recipient Name</div>
+            <div class="data-point">{{ delivery.customer.name }}</div> 
+
+            <div class="section-title">Delivery Address</div>
+            {% if can_brand %}
+                <div class="data-point">{{ delivery.customer.address or 'Kano Metropolitan Grid' }}</div>
+            {% else %}
+                <div class="data-point">Secure Delivery Point</div>
+                <div class="branding-restricted">Full address display requires Business Plan upgrade.</div>
+            {% endif %}
+        </div>
+
+        <div class="col" style="text-align: right;">
+            <div class="section-title">Completion Date</div>
+            <div class="data-point">{{ delivery.last_updated.strftime('%B %d, %Y') }}</div>
+
+            <div class="section-title">Time Stamp</div>
+            <div class="data-point">{{ delivery.last_updated.strftime('%H:%M:%S WAT') }}</div>
+
+            <div class="status-badge" style="color: #059669;">
+                Status: Successfully Vaulted
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top: 40px; padding: 20px; border-left: 4px solid #e2e8f0;">
+        <div class="section-title">Telemetry Metadata</div>
+        <p style="font-size: 11px; color: #64748b;">
+            Device Battery at Handover: {{ delivery.battery_level }}% <br>
+            Deployment Token: {{ delivery.tracking_token }} <br>
+            Global Grid Coordinates: {{ delivery.latitude }}, {{ delivery.longitude }}
+        </p>
+    </div>
+
+    <div class="signature-box">
+        <div class="section-title" style="margin-bottom: 20px;">Receiver Digital Signature</div>
+        {% if delivery.signature %}
+            <img src="{{ delivery.signature }}" class="signature-img">
+        {% else %}
+            <div style="height: 100px; color: #cbd5e1; padding-top: 40px;">No Signature on File</div>
+        {% endif %}
+        <div style="margin-top: 20px; font-size: 10px; color: #94a3b8;">
+            Legally Binding Electronic Confirmation
+        </div>
+    </div>
+
+    <div class="footer">
+        {% if can_brand %}
+            Generated by {{ org.name }} via QuikFlo Core • Secure Logistics Infrastructure • {{ org.slug }}.quikflo.io
+        {% else %}
+            Generated by QuikFlo Standard • Verified Delivery Document • secure.quikflo.io
+        {% endif %}
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<body style="background-color: #0f172a; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #ffffff;">
+    <div style="max-width: 600px; margin: 0 auto; background: #1e293b; border-radius: 12px; padding: 40px; border: 1px solid #334155;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h1 style="color: #38bdf8; letter-spacing: 2px;">QUIKFLO PULSE</h1>
+        </div>
+        
+        <h2 style="text-align: center; font-weight: 300;">Identity Verification Required</h2>
+        
+        <div style="margin: 30px 0; padding: 20px; border-left: 4px solid #38bdf8; background: #0f172a;">
+            <p style="font-size: 16px; line-height: 1.6;">
+                Operator <strong>{{ username }}</strong>,<br><br>
+                To initialize your node and access the QuikFlo logistics grid, you must verify your communication uplink.
+            </p>
+        </div>
+
+        <a href="{{ verify_url }}" style="display: block; width: 200px; margin: 40px auto; background: #38bdf8; color: #0f172a; text-align: center; padding: 15px; border-radius: 5px; text-decoration: none; font-weight: bold; text-transform: uppercase;">
+            Activate Account
+        </a>
+
+        <p style="font-size: 12px; color: #94a3b8; text-align: center; margin-top: 40px;">
+            Protocol: SEC-AUTH-VERIFY<br>
+            If you did not initiate this registration, please ignore this transmission.
+        </p>
+    </div>
+</body>
+</html>

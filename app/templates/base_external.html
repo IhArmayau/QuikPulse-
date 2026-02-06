@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" x-data="{ darkMode: localStorage.getItem('dark') === 'true' }" :class="{ 'dark': darkMode }">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QuikFlo | Secure Telemetry</title>
+    <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #fafbfc; font-family: 'Plus Jakarta Sans', sans-serif; transition: background-color 0.3s ease; }
+        .dark body { background-color: #0f172a; color: #f1f5f9; }
+        /* Smooth Map Transition */
+        #map, #driver-map { transition: opacity 0.3s ease; }
+    </style>
+</head>
+<body class="antialiased">
+    <main class="min-h-screen w-full">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

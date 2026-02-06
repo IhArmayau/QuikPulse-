@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-16 px-4">
+    <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 bg-rose-50 rounded-[2rem] shadow-xl mb-4 border-4 border-white">
+            <span class="text-2xl">🔑</span>
+        </div>
+        <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase">Reset <span class="text-rose-600">Access</span></h2>
+        <p class="text-slate-400 font-bold text-xs uppercase tracking-[0.2em] mt-2">Protocol Recovery Initiation</p>
+    </div>
+
+    <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative">
+        <form method="POST" class="space-y-5">
+            <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Recovery Email</label>
+                <input type="email" name="email" placeholder="Enter your registered email" required
+                       class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 font-bold text-slate-700 transition-all shadow-inner outline-none">
+            </div>
+
+            <div class="pt-4">
+                <button type="submit" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] shadow-2xl hover:bg-rose-600 active:scale-95 transition-all">
+                    Send Recovery Link
+                </button>
+            </div>
+        </form>
+
+        <div class="mt-8 pt-8 border-t border-slate-50 text-center">
+            <a href="{{ url_for('auth_bp.login') }}" class="text-xs font-bold text-slate-400 uppercase tracking-tight hover:text-indigo-600">
+                ← Back to Authentication
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

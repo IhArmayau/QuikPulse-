@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-6 py-12 lg:py-20">
+    
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-16 gap-8">
+        <div>
+            <h1 class="text-4xl lg:text-5xl font-black text-slate-900 tracking-tighter uppercase">
+                Debt <span class="text-rose-600">Ledger</span>
+            </h1>
+            <div class="flex items-center gap-2 mt-2">
+                <span class="h-1 w-12 bg-rose-600 rounded-full"></span>
+                <p class="text-slate-500 font-bold text-[11px] uppercase tracking-[0.3em]">Total Outstanding Receivables</p>
+            </div>
+        </div>
+
+        <div class="w-full lg:w-auto bg-slate-900 px-10 py-8 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden group">
+            <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-rose-600 rounded-full blur-3xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Portfolio Balance</p>
+            <p class="text-4xl font-black tabular-nums">₦{{ "{:,.2f}".format(total_debt) }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
+        {% if invoices %}
+            {% for inv in invoices %}
+            <div class="bg-white border border-slate-100 rounded-[3rem] p-8 flex flex-col justify-between hover:shadow-2xl hover:shadow-slate-200/50 transition-all duration-500 group border-b-4 border-b-transparent hover:border-b-rose-500">
+                
+                <div class="flex flex-col sm:flex-row justify-between items-start gap-6 mb-8">
+                    <div class="flex items-center gap-5">
+                        <div class="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-rose-50 transition-colors">
+                            👤
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-black text-slate-900 uppercase tracking-tight">
+                                {{ inv.customer.name if inv.customer else "Unnamed Debtor" }}
+                            </h3>
+                            <p class="text-indigo-600 font-mono text-xs font-bold mt-1">
+                                #{{ inv.invoice_number }} <span class="text-slate-300 mx-2">|</span> {{ inv.date.strftime('%d %b, %Y') }}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="text-left sm:text-right">
+                        <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Amount Due</span>
+                        <p class="text-3xl font-black text-slate-900 tabular-nums">₦{{ "{:,.2f}".format(inv.total) }}</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 mt-auto">
+                    <form action="{{ url_for('invoices_bp.mark_paid', id=inv.id) }}" method="POST" class="flex-[3]">
+                        <button type="submit" class="w-full bg-emerald-500 text-white px-8 py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-100/50 active:scale-[0.98]">
+                            Mark as Settled
+                        </button>
+                    </form>
+                    
+                    {% if inv.customer and inv.customer.phone %}
+                    <a href="https://wa.me/{{ inv.customer.phone }}?text=Hello%20{{ inv.customer.name }},%20this%20is%20a%20friendly%20reminder..."
+                       target="_blank"
+                       class="flex-1 bg-slate-100 text-slate-900 p-4 rounded-2xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center group/wa">
+                        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.246 2.248 3.484 5.232 3.484 8.412-.003 6.557-5.338 11.892-11.893 11.892-1.997-.001-3.951-.5-5.688-1.448l-6.309 1.656zm6.224-3.82c1.516.903 3.136 1.378 4.793 1.379h.005c5.332 0 9.673-4.34 9.675-9.672 0-2.585-1.006-5.015-2.835-6.843s-4.258-2.835-6.845-2.835c-5.334 0-9.675 4.341-9.677 9.672-.001 1.763.48 3.482 1.391 4.969l-1.015 3.703 3.792-.993z"/></svg>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="xl:col-span-2 text-center py-32 bg-slate-50 rounded-[4rem] border-4 border-dashed border-slate-200">
+                <div class="inline-flex items-center justify-center w-24 h-24 bg-white rounded-full shadow-xl mb-6 text-4xl">
+                    ✅
+                </div>
+                <h3 class="text-2xl font-black text-slate-900 uppercase">Clear Ledger</h3>
+                <p class="text-slate-500 font-bold text-xs uppercase tracking-[0.2em] mt-3">All accounts are currently balanced.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
