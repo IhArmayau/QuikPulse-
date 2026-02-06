@@ -8,3 +8,5 @@ rq
 psycopg2-binary
 python-dotenv
 email-validator
+Pillow
+flask-cors
