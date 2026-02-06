@@ -14,3 +14,8 @@ flask-mail
 requests
 flask-wtf
 wtforms
+fpdf
+gunicorn
+bcrypt
+flask-bcrypt
+pytz
