@@ -8,7 +8,7 @@ from sqlalchemy.sql.functions import coalesce
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash
 from app.models import (
-    db, Delivery, Invoice, Customer, Product, User, Expense, StockLog, 
+    db, Delivery, Invoice, Customer, Product, User, Expense, StockLog,
     Branch, InvoiceItem, Organization, SalesGoal, Plan, SubscriptionRequest,
     Broadcast, BroadcastRead, DeviceSyncLog, Order  # Added Order model
 )
@@ -107,7 +107,7 @@ def dashboard():
     sales_velocity = db.session.query(InvoiceItem.product_id, func.sum(InvoiceItem.quantity).label('total_sold'))\
         .join(Invoice).filter(*get_filters(Invoice), Invoice.date >= thirty_days_ago)\
         .group_by(InvoiceItem.product_id).all()
-
+    
     velocity_map = {item.product_id: (item.total_sold / 30) for item in sales_velocity}
     all_products = Product.query.filter(*get_filters(Product)).all()
     forecast_data = []
@@ -157,7 +157,7 @@ def dashboard():
 def sync_data():
     if not check_subscription():
         return jsonify({"status": "error", "message": "Subscription required"}), 403
-    
+
     payload = request.get_json()
     if not payload:
         return jsonify({"status": "error", "message": "No data received"}), 400
@@ -166,7 +166,6 @@ def sync_data():
     org = Organization.query.get(current_user.org_id)
     tax_rate = float(org.tax_rate or 0)
     count = 0
-
     try:
         for inv in invoices_to_process:
             if not inv or not isinstance(inv, dict): continue
@@ -176,7 +175,7 @@ def sync_data():
 
             raw_c_id = inv.get('customer_id')
             customer_id = int(raw_c_id) if (raw_c_id and str(raw_c_id).isdigit()) else None
-
+            
             target_branch_id = inv.get('branch_id') or request.args.get('branch_id', type=int) or current_user.branch_id
 
             new_inv = Invoice(
@@ -208,7 +207,7 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
-
+            
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             count += 1
@@ -225,7 +224,7 @@ def sync_data():
 def settings():
     if not has_admin_privileges(): return redirect(url_for('main_bp.dashboard'))
     org = Organization.query.get(current_user.org_id)
-    
+
     if request.method == 'POST':
         # Business Basic Data
         org.name = request.form.get('business_name')
@@ -234,17 +233,17 @@ def settings():
         org.sender_id = request.form.get('sender_id')
         org.termii_key = request.form.get('termii_key')
         org.tax_rate = float(request.form.get('tax_rate') or 0.0)
-        
+
         # Settlement Settings (Bank Details)
         org.bank_name = request.form.get('bank_name')
         org.account_number = request.form.get('account_number')
         org.account_name = request.form.get('account_name')
-        
+
         # Storefront Customization Logic
         org.store_enabled = 'store_enabled' in request.form
         org.primary_color = request.form.get('primary_color', '#4f46e5')
         org.store_description = request.form.get('store_description')
-        
+
         # Slug Management with Uniqueness Check
         new_slug = request.form.get('slug', '').lower().strip().replace(' ', '-')
         if new_slug and new_slug != org.slug:
@@ -253,11 +252,11 @@ def settings():
                 org.slug = new_slug
             else:
                 flash("The network slug you entered is already in use.", "error")
-        
+
         # Handle Logo Removal
         if request.form.get('remove_logo') == 'true':
             org.logo_path = None
-            
+
         # Handle Logo Upload
         if 'logo' in request.files:
             file = request.files['logo']
@@ -265,10 +264,10 @@ def settings():
                 fname = secure_filename(f"logo_{org.id}_{int(datetime.now().timestamp())}{os.path.splitext(file.filename)[1]}")
                 file.save(os.path.join(current_app.root_path, 'static/uploads/logos', fname))
                 org.logo_path = fname
-                
+
         db.session.commit()
         flash("Settings saved.", "success")
-        
+
         if request.headers.get('HX-Request'):
             return render_template("pages/settings.html", org=org)
 
@@ -294,9 +293,21 @@ def billing():
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
     
+    # COUNT RELEVANT METRICS FOR PROGRESS BARS
+    invoice_count = Invoice.query.filter_by(org_id=current_user.org_id).count()
+    delivery_count = Delivery.query.filter_by(org_id=current_user.org_id).count()
+
+    billing_params = dict(
+        all_plans=all_plans, 
+        is_expired=is_expired, 
+        pending_request=pending_request, 
+        invoice_count=invoice_count,
+        delivery_count=delivery_count
+    )
+
     if request.headers.get('HX-Request'):
-        return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired, pending_request=pending_request)
-    return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired, pending_request=pending_request)
+        return render_template("pages/billing.html", **billing_params)
+    return render_template("pages/billing.html", **billing_params)
 
 @main_bp.route("/submit-transfer", methods=['POST'])
 @login_required
