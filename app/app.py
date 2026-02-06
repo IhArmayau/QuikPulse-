@@ -11,7 +11,7 @@ from app.config import Config
 
 load_dotenv()
 
-# Initialize Migrate object at the top level so 'flask db' command is recognized
+# Initialize Migrate object at the top level
 migrate = Migrate()
 
 def create_app():
@@ -20,17 +20,32 @@ def create_app():
     # 1. LOAD CONFIGURATION
     app.config.from_object(Config)
 
-    # 2. REDIS & SESSION MANAGEMENT
+    # 2. REDIS & SESSION MANAGEMENT (Improved for Render & Offline)
+    # We check if Redis is actually reachable before trying to use it.
     try:
-        redis_conn = redis.from_url(app.config['REDIS_URL'])
+        # Try connecting to Redis
+        redis_conn = redis.from_url(
+            app.config.get('REDIS_URL', 'redis://localhost:6379'),
+            socket_connect_timeout=2 # Don't wait forever
+        )
+        redis_conn.ping() # Test the connection
+        
         app.task_queue = Queue('quikflo-tasks', connection=redis_conn)
+        # If ping succeeds, use Redis
         app.config['SESSION_TYPE'] = 'redis'
         app.config['SESSION_REDIS'] = redis_conn
-    except Exception:
-        print(f"📡 Redis not available, using local filesystem for sessions.")
+        print("✅ Redis connected successfully.")
+    except (redis.exceptions.ConnectionError, Exception) as e:
+        # If Redis fails, we fall back to filesystem (Necessary for Render Free Tier)
+        print(f"📡 Redis not available ({e}), using local filesystem for sessions.")
         app.task_queue = None
         app.config['SESSION_TYPE'] = 'filesystem'
-    
+        # Ensure the session directory exists
+        session_dir = os.path.join(app.root_path, 'flask_session')
+        os.makedirs(session_dir, exist_ok=True)
+        app.config['SESSION_FILE_DIR'] = session_dir
+
+    # Initialize Session with the chosen configuration
     Session(app)
 
     # SaaS Asset Paths
@@ -41,9 +56,7 @@ def create_app():
 
     # 3. Initialize Extensions
     db.init_app(app)
-    # This links the global migrate object to your specific app
-    migrate.init_app(app, db) 
-    
+    migrate.init_app(app, db)
     login_manager.init_app(app)
     mail.init_app(app)
     login_manager.login_view = 'auth_bp.login'
@@ -62,7 +75,7 @@ def create_app():
     def gone_error(error):
         return make_response("Access Expired: This session has ended.", 410)
 
-    # 4. Global Middleware (Maintenance & Impersonation)
+    # 4. Global Middleware
     @app.before_request
     def handle_global_access():
         if session.get('impersonator_id') and current_user.is_authenticated:
@@ -70,7 +83,7 @@ def create_app():
             current_user.is_verified = True
             if current_user.organization:
                 current_user.organization.is_active = True
-        
+
         from app.models import SystemConfig
         config = SystemConfig.query.first()
         if config and config.maintenance_mode:
@@ -148,8 +161,6 @@ def create_app():
 
     # 7. Infrastructure Auto-Check
     with app.app_context():
-        # NOTE: db.create_all() is used here for initial setup, 
-        # but 'flask db upgrade' handles your actual migrations.
         db.create_all()
         for folder_key in ['UPLOAD_FOLDER', 'LOGO_FOLDER', 'INVOICE_FOLDER', 'PRODUCT_FOLDER']:
             os.makedirs(app.config[folder_key], exist_ok=True)
