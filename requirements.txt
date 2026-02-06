@@ -11,3 +11,6 @@ email-validator
 Pillow
 flask-cors
 flask-mail
+requests
+flask-wtf
+wtforms
