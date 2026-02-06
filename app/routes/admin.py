@@ -1,3 +1,5 @@
+from sqlalchemy import extract
+from sqlalchemy import extract
 import csv
 import os
 import requests
@@ -110,7 +112,7 @@ def founder_dashboard():
 
     hourly_activity = []
     for h in range(24):
-        count = Invoice.query.filter(func.strftime('%H', Invoice.date) == f"{h:02d}").count()
+        count = Invoice.query.filter(extract('hour', Invoice.date) == h).count()
         color = "bg-indigo-600" if count > 50 else "bg-indigo-400" if count > 20 else "bg-indigo-200" if count > 0 else "bg-slate-50"
         hourly_activity.append({"time": f"{h}:00", "count": count, "color_class": color})
 
