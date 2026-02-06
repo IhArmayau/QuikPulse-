@@ -56,3 +56,4 @@ wheel==0.45.1
 WTForms==3.1.2
 rq
 psycopg2-binary
+gunicorn
