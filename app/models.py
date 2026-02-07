@@ -40,7 +40,7 @@ class Broadcast(db.Model):
     link = db.Column(db.String(255), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    reads = db.relationship('BroadcastRead', backref='broadcast', lazy=True, cascade="all, delete-orphan")
+    reads = db.relationship('BroadcastRead', backref='broadcast', lazy='selectin', cascade="all, delete-orphan")
 
 class BroadcastRead(db.Model):
     __tablename__ = 'broadcast_read'
@@ -58,7 +58,7 @@ class Organization(db.Model):
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     logo_path = db.Column(db.String(255), nullable=True)
-    primary_color = db.Column(db.String(10), default="#4f46e5") 
+    primary_color = db.Column(db.String(10), default="#4f46e5")
     address = db.Column(db.Text, nullable=True)
     phone = db.Column(db.String(50), nullable=True)
     tax_rate = db.Column(db.Float, default=7.5)
@@ -67,7 +67,6 @@ class Organization(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     sender_id = db.Column(db.String(20), nullable=True, default="QuikFlo")
 
-    # --- SETTLEMENT FIELDS (ADDED FOR PRODUCTION) ---
     bank_name = db.Column(db.String(100), nullable=True)
     account_number = db.Column(db.String(50), nullable=True)
     account_name = db.Column(db.String(150), nullable=True)
@@ -75,16 +74,17 @@ class Organization(db.Model):
     store_description = db.Column(db.Text, nullable=True)
 
     plan = db.relationship('Plan', backref='organizations')
-    branches = db.relationship('Branch', backref='organization', lazy=True, cascade="all, delete-orphan")
-    users = db.relationship('User', backref='organization', lazy=True)
-    customers = db.relationship('Customer', backref='organization', lazy=True)
-    deliveries = db.relationship('Delivery', backref='organization', lazy=True)
-    invoices = db.relationship('Invoice', backref='organization', lazy=True)
-    products = db.relationship('Product', backref='organization', lazy=True)
-    expenses = db.relationship('Expense', backref='organization', lazy=True)
-    goals = db.relationship('SalesGoal', backref='organization', lazy=True)
-    transactions = db.relationship('Transaction', backref='organization', lazy=True)
-    activity_logs = db.relationship('ActivityLog', backref='organization', lazy=True)
+    # Changed to selectin to prevent lazyload errors during dashboard/settings renders
+    branches = db.relationship('Branch', backref='organization', lazy='selectin', cascade="all, delete-orphan")
+    users = db.relationship('User', backref='organization', lazy='selectin')
+    customers = db.relationship('Customer', backref='organization', lazy='selectin')
+    deliveries = db.relationship('Delivery', backref='organization', lazy='selectin')
+    invoices = db.relationship('Invoice', backref='organization', lazy='selectin')
+    products = db.relationship('Product', backref='organization', lazy='selectin')
+    expenses = db.relationship('Expense', backref='organization', lazy='selectin')
+    goals = db.relationship('SalesGoal', backref='organization', lazy='selectin')
+    transactions = db.relationship('Transaction', backref='organization', lazy='selectin')
+    activity_logs = db.relationship('ActivityLog', backref='organization', lazy='selectin')
 
 class Branch(db.Model):
     __tablename__ = 'branch'
@@ -93,7 +93,7 @@ class Branch(db.Model):
     location = db.Column(db.String(200), nullable=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    products = db.relationship('Product', backref='branch', lazy=True)
+    products = db.relationship('Product', backref='branch', lazy='selectin')
 
 class User(db.Model, UserMixin):
     __tablename__ = 'user'
@@ -115,11 +115,11 @@ class User(db.Model, UserMixin):
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
 
-    branch = db.relationship('Branch', backref='staff', lazy=True, foreign_keys=[branch_id])
-    stock_logs = db.relationship('StockLog', backref='user', lazy=True)
-    sync_logs = db.relationship('DeviceSyncLog', backref='user', lazy=True)
-    broadcast_reads = db.relationship('BroadcastRead', backref='user', lazy=True)
-    user_activity_logs = db.relationship('ActivityLog', backref='user', lazy=True)
+    branch = db.relationship('Branch', backref='staff', lazy='selectin', foreign_keys=[branch_id])
+    stock_logs = db.relationship('StockLog', backref='user', lazy='selectin')
+    sync_logs = db.relationship('DeviceSyncLog', backref='user', lazy='selectin')
+    broadcast_reads = db.relationship('BroadcastRead', backref='user', lazy='selectin')
+    user_activity_logs = db.relationship('ActivityLog', backref='user', lazy='selectin')
 
     def get_token(self, salt='security-token'):
         s = Serializer(current_app.config['SECRET_KEY'])
@@ -211,13 +211,14 @@ class Product(db.Model):
     cost_price = db.Column(db.Float, default=0.0)
     stock_quantity = db.Column(db.Integer, default=0)
     min_stock_level = db.Column(db.Integer, default=5)
-    is_visible_on_store = db.Column(db.Boolean, default=True) 
+    is_visible_on_store = db.Column(db.Boolean, default=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     synced = db.Column(db.Boolean, default=True)
 
-    gallery = db.relationship('ProductImage', backref='product', lazy=True, cascade="all, delete-orphan")
-    stock_history = db.relationship('StockLog', backref='product', lazy=True, cascade="all, delete-orphan")
+    # selectinload prevents crashes on storefront/inventory images
+    gallery = db.relationship('ProductImage', backref='product', lazy='selectin', cascade="all, delete-orphan")
+    stock_history = db.relationship('StockLog', backref='product', lazy='selectin', cascade="all, delete-orphan")
 
 class ProductImage(db.Model):
     __tablename__ = 'product_image'
@@ -261,7 +262,8 @@ class Invoice(db.Model):
 
     customer = db.relationship('Customer', backref='invoices_list')
     branch = db.relationship('Branch', backref='invoices_list')
-    items = db.relationship('InvoiceItem', backref='invoice', lazy=True, cascade="all, delete-orphan")
+    # Items MUST be selectin loaded for invoice printing/rendering
+    items = db.relationship('InvoiceItem', backref='invoice', lazy='selectin', cascade="all, delete-orphan")
 
 class InvoiceItem(db.Model):
     __tablename__ = 'invoice_item'
@@ -271,7 +273,7 @@ class InvoiceItem(db.Model):
     quantity = db.Column(db.Integer)
     unit_price = db.Column(db.Float)
     subtotal = db.Column(db.Float)
-    product = db.relationship('Product')
+    product = db.relationship('Product', lazy='selectin')
 
 class StockLog(db.Model):
     __tablename__ = 'stock_log'
@@ -334,5 +336,3 @@ class Milestone(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     event_title = db.Column(db.String(100), nullable=False)
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-
-# --- ALIASES FOR BACKWARD COMPATIBILITY ---
