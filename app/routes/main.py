@@ -10,7 +10,7 @@ from werkzeug.security import generate_password_hash
 from app.models import (
     db, Delivery, Invoice, Customer, Product, User, Expense, StockLog,
     Branch, InvoiceItem, Organization, SalesGoal, Plan, SubscriptionRequest,
-    Broadcast, BroadcastRead, DeviceSyncLog, Order  # Added Order model
+    Broadcast, BroadcastRead, DeviceSyncLog  # Added Order model
 )
 from app.decorators import subscription_required
 
