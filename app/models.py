@@ -336,4 +336,3 @@ class Milestone(db.Model):
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
 # --- ALIASES FOR BACKWARD COMPATIBILITY ---
-Order = Invoice

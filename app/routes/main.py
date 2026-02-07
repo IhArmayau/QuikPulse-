@@ -133,7 +133,7 @@ def dashboard():
     )).order_by(Broadcast.created_at.desc()).first()
 
     # Storefront Order Count
-    pending_store_orders = Order.query.filter_by(org_id=org_id, status='pending').count()
+    pending_store_orders = Invoice.query.filter_by(org_id=org_id, status='pending').count()
 
     render_params = dict(
         total_revenue=float(total_sales or 0), collected_cash=float(collected_cash or 0),

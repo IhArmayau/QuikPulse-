@@ -77,7 +77,7 @@ def place_order(slug):
             db.session.add(customer)
             db.session.flush()
 
-        # 2. Create Invoice (The "Order")
+        # 2. Create Invoice (The "Invoice")
         order_no = f"WEB-{uuid.uuid4().hex[:8].upper()}"
         new_invoice = Invoice(
             invoice_number=order_no,
@@ -212,7 +212,7 @@ def confirm_payment(invoice_id):
             delivery.status = 'Ready for Dispatch'
 
         db.session.commit()
-        flash(f"Order {invoice.invoice_number} confirmed as paid.", "success")
+        flash(f"Invoice {invoice.invoice_number} confirmed as paid.", "success")
     except Exception as e:
         db.session.rollback()
         flash("Could not update order status.", "error")
