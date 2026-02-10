@@ -2,8 +2,8 @@
 
 from alembic import op
 import sqlalchemy as sa
-import sqlite3
 from sqlalchemy import inspect
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision = 'add_product_columns'
@@ -13,12 +13,17 @@ depends_on = None
 
 
 def upgrade():
-    # Get the current database connection
     conn = op.get_bind()
     inspector = inspect(conn)
 
     # Get existing columns in the 'product' table
     existing_columns = [col['name'] for col in inspector.get_columns('product')]
+
+    # Determine server_default based on dialect
+    if conn.dialect.name == 'postgresql':
+        bool_default = sa.text('TRUE')  # Postgres
+    else:
+        bool_default = sa.text('1')     # SQLite
 
     # Add 'is_visible_on_store' if it does not exist
     if 'is_visible_on_store' not in existing_columns:
@@ -28,7 +33,7 @@ def upgrade():
                 'is_visible_on_store',
                 sa.Boolean(),
                 nullable=True,
-                server_default=sa.text('1')
+                server_default=bool_default
             )
         )
 
@@ -45,7 +50,6 @@ def upgrade():
 
 
 def downgrade():
-    # Drop columns if they exist
     conn = op.get_bind()
     inspector = inspect(conn)
     existing_columns = [col['name'] for col in inspector.get_columns('product')]
