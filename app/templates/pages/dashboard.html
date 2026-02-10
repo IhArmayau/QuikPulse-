@@ -10,7 +10,7 @@
     .stat-card:hover { transform: translateY(-6px); box-shadow: 0 25px 30px -10px rgb(79 70 229 / 0.08); border-color: #e0e7ff; }
     .dark .stat-card { background: #0f172a; border-color: #1e293b; }
     .dark .stat-card:hover { border-color: #312e81; box-shadow: 0 25px 30px -10px rgb(0 0 0 / 0.5); }
-    
+
     .select2-container--default .select2-selection--single { background-color: #f8fafc !important; border: 1px solid #f1f5f9 !important; border-radius: 1rem !important; height: 56px !important; padding: 12px !important; font-weight: 900 !important; font-size: 0.75rem !important; display: flex; align-items: center; }
     .dark .select2-container--default .select2-selection--single { background-color: #1e293b !important; border: 1px solid #334155 !important; color: white !important; }
     .select2-container--default .select2-selection--single .select2-selection__arrow { height: 56px !important; }
@@ -95,9 +95,17 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-3">
-            <button id="syncLogBtn" onclick="showSyncLog()" class="hidden bg-amber-500 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg hover:bg-amber-600 transition-all relative">
-                📦 Sync Log <span id="syncCount" class="absolute -top-2 -right-2 bg-white text-amber-600 w-5 h-5 rounded-full flex items-center justify-center text-[9px] border-2 border-amber-500">0</span>
+            {# UNIFIED SYNC LOG BUTTON (Uses Alpine State) #}
+            <button 
+                id="syncLogBtn" 
+                x-show="pendingSyncCount > 0"
+                @click="showSyncLog()" 
+                class="bg-amber-500 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg hover:bg-amber-600 transition-all relative"
+                x-cloak>
+                📦 Sync Log 
+                <span x-text="pendingSyncCount" class="absolute -top-2 -right-2 bg-white text-amber-600 w-5 h-5 rounded-full flex items-center justify-center text-[9px] border-2 border-amber-500">0</span>
             </button>
+            
             {% if current_user.role == 'admin' %}
             <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex items-center">
                 <select name="branch_id" onchange="this.form.submit()" class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm text-slate-700 dark:text-slate-200 px-5 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest focus:ring-4 focus:ring-indigo-50 dark:focus:ring-indigo-900 cursor-pointer outline-none">
@@ -344,69 +352,52 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    // --- GLOBAL CHART INSTANCES (To avoid 'canvas already in use' errors) ---
+    // --- GLOBAL CHART INSTANCES ---
     window.salesChartInstance = null;
     window.statusChartInstance = null;
 
+    // --- MIGRATED OFFLINE LOGIC (Using Dexie from base.html) ---
     const OfflineManager = {
-        save: (payload, customerName) => {
-            let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-            outbox.push({ ...payload, customerName, timestamp: new Date().getTime() });
-            localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-            updateSyncUI();
-        },
-        sync: async () => {
-            if (!navigator.onLine) return;
-            let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-            if (outbox.length === 0) return;
-            for (let i = outbox.length - 1; i >= 0; i--) {
-                try {
-                    const r = await fetch("{{ url_for('invoices_bp.create_api') }}", {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(outbox[i])
-                    });
-                    if (r.ok) outbox.splice(i, 1);
-                } catch (e) { console.error("Sync failed", e); }
-            }
-            localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-            updateSyncUI();
+        save: async (payload, customerName) => {
+            await db.outbox.add({
+                type: 'invoice',
+                url: "{{ url_for('invoices_bp.create_api') }}",
+                data: payload,
+                customerName: customerName, // Meta for UI
+                timestamp: new Date().getTime()
+            });
+            updatePendingCount(); // Function defined in base.html
         }
     };
 
-    function updateSyncUI() {
-        const outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-        const btn = document.getElementById('syncLogBtn');
-        const count = document.getElementById('syncCount');
-        if (btn && count) {
-            if (outbox.length > 0) { btn.classList.remove('hidden'); count.innerText = outbox.length; }
-            else { btn.classList.add('hidden'); }
-        }
-    }
-
-    function showSyncLog() {
-        const outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-        let listHtml = outbox.map((s, idx) => `
+    // UNIFIED SYNC LOG UI (Pulls from Dexie)
+    window.showSyncLog = async () => {
+        const outbox = await db.outbox.toArray();
+        let listHtml = outbox.map((s) => `
             <div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-800 rounded-xl mb-2 text-left">
                 <div>
-                    <p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName}</p>
+                    <p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName || s.type}</p>
                     <p class="text-[9px] text-slate-400 uppercase">${new Date(s.timestamp).toLocaleTimeString()}</p>
                 </div>
-                <button onclick="deleteOfflineSale(${idx})" class="text-rose-500"><i class="fas fa-trash"></i></button>
+                <button onclick="deleteOfflineSale(${s.id})" class="text-rose-500"><i class="fas fa-trash"></i></button>
             </div>`).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
 
         Swal.fire({
             title: 'OFFLINE OUTBOX',
             html: `<div class="max-h-60 overflow-y-auto custom-scroll px-2">${listHtml}</div>`,
-            showConfirmButton: true, confirmButtonText: 'Retry Sync Now', confirmButtonColor: '#4f46e5'
-        }).then((res) => { if(res.isConfirmed) OfflineManager.sync(); });
-    }
+            showConfirmButton: true, 
+            confirmButtonText: 'Retry Sync Now', 
+            confirmButtonColor: '#4f46e5'
+        }).then((res) => { 
+            if(res.isConfirmed) triggerManualSync(); // Function from base.html
+        });
+    };
 
-    window.deleteOfflineSale = (index) => {
-        let outbox = JSON.parse(localStorage.getItem('quikflo_offline_sales') || '[]');
-        outbox.splice(index, 1);
-        localStorage.setItem('quikflo_offline_sales', JSON.stringify(outbox));
-        updateSyncUI(); Swal.close(); showSyncLog();
+    window.deleteOfflineSale = async (id) => {
+        await db.outbox.delete(id);
+        updatePendingCount(); 
+        Swal.close(); 
+        showSyncLog();
     };
 
     function dismissBroadcast(id) {
@@ -458,9 +449,11 @@
 
         const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
 
+        // Handle Offline Mode (Dexie)
         if (!navigator.onLine) {
-            OfflineManager.save(payload, customerName);
-            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync log.' }).then(() => location.reload()); return;
+            await OfflineManager.save(payload, customerName);
+            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync log.' }).then(() => location.reload()); 
+            return;
         }
 
         Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
@@ -481,7 +474,7 @@
                 });
             } else { throw new Error(result.error || "Failed"); }
         } catch (err) {
-            OfflineManager.save(payload, customerName);
+            await OfflineManager.save(payload, customerName);
             Swal.fire({ icon: 'error', title: 'Error', text: 'Network failed. Saved to sync log.' }).then(() => location.reload());
         }
     }
@@ -490,10 +483,7 @@
         const salesEl = document.getElementById('salesChart');
         const statusEl = document.getElementById('statusChart');
 
-        // Stop if elements don't exist in the current swap
         if (!salesEl && !statusEl) return;
-
-        console.log("Initializing Dashboard UI...");
         
         // --- Select2 Clean Init ---
         $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Search Inventory..." }).on('change', updateCalculation);
@@ -510,7 +500,7 @@
             const ctx = salesEl.getContext('2d');
             const grad = ctx.createLinearGradient(0, 0, 0, 400);
             grad.addColorStop(0, 'rgba(79, 70, 229, 0.2)'); grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
-            
+
             window.salesChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
@@ -527,7 +517,6 @@
                 }
             });
         }
-
         if (statusEl) {
             window.statusChartInstance = new Chart(statusEl, {
                 type: 'doughnut',
@@ -538,25 +527,16 @@
                 options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
             });
         }
-
-        updateSyncUI();
-        OfflineManager.sync();
+        
+        // CLEANUP GHOST DATA: Clear the old localStorage logs
+        localStorage.removeItem('quikflo_offline_sales');
     }
 
-    // --- Lifecycle Management for Production ---
-    
-    // 1. Initial Load
     document.addEventListener('DOMContentLoaded', initDashboard);
-
-    // 2. HTMX Swap (After content is settled and visible)
     document.addEventListener('htmx:afterSettle', (e) => {
-        // Only run if the dashboard root is part of the swapped content
         if (document.getElementById('dashboard-root')) {
             initDashboard();
         }
     });
-
-    // 3. Online/Offline events
-    window.addEventListener('online', OfflineManager.sync);
 </script>
 {% endblock %}

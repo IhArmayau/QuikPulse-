@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from flask import session, Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response, abort
 from flask_login import login_required, current_user
 from app.models import Delivery, Customer, User, Branch, db
-
 # Import SaaS guards and subscription decorator
 from app.utils.usage_guard import guard_access, get_usage_stats
 from app.decorators import subscription_required
@@ -15,7 +14,6 @@ from app.decorators import subscription_required
 deliveries_bp = Blueprint("deliveries_bp", __name__, url_prefix="/deliveries")
 
 # ===================== UTILITIES =====================
-
 def generate_secure_token(length=12):
     """Generates a secure random token for public tracking URLs."""
     alphabet = string.ascii_lowercase + string.digits
@@ -34,6 +32,7 @@ def haversine(lat1, lng1, lat2, lng2):
 def get_live_metrics(delivery):
     """Calculate remaining distance, ETA, and progress percentage."""
     rem_km = haversine(delivery.latitude, delivery.longitude, delivery.dest_lat, delivery.dest_lng)
+    # Speed assumption: 22km/h for city delivery
     eta_mins = round((rem_km / 22) * 60) if rem_km > 0.1 else 0
     progress = max(0, min(100, round(100 - (rem_km * 5))))
     return round(rem_km, 2), eta_mins, progress
@@ -46,13 +45,14 @@ def get_live_metrics(delivery):
 def deliveries():
     if current_user.role == "driver":
         abort(403)
-
+    
+    # Show active deliveries
     records = Delivery.query.filter_by(org_id=current_user.org_id)\
         .filter(Delivery.status != "Completed").order_by(Delivery.id.desc()).all()
 
     for d in records:
         d.remaining_km, d.eta_mins, d.progress = get_live_metrics(d)
-
+    
     drivers = User.query.filter_by(org_id=current_user.org_id, role="driver").all()
     usage = get_usage_stats(current_user.org_id, "deliveries_per_month")
 
@@ -73,16 +73,22 @@ def add_delivery():
             flash("Action Blocked: Monthly dispatch limit reached.", "warning")
             return redirect(url_for("deliveries_bp.add_delivery"))
         try:
-            p_lat, p_lng = float(request.form.get("pickup_lat", 12.0022)), float(request.form.get("pickup_lng", 8.5920))
+            # Pickup and Destination Logic
+            p_lat = float(request.form.get("pickup_lat") or 12.0022)
+            p_lng = float(request.form.get("pickup_lng") or 8.5920)
+            
+            d_lat = float(request.form.get("latitude"))
+            d_lng = float(request.form.get("longitude"))
+
             delivery = Delivery(
                 order_number=request.form.get("order_number"),
                 customer_id=request.form.get("customer_id") or None,
                 driver_id=request.form.get("driver_id") or None,
                 pickup_location=request.form.get("pickup_location", "Warehouse"),
                 pickup_lat=p_lat, pickup_lng=p_lng,
-                dest_lat=float(request.form.get("latitude")),
-                dest_lng=float(request.form.get("longitude")),
-                latitude=p_lat, longitude=p_lng,
+                dest_lat=d_lat,
+                dest_lng=d_lng,
+                latitude=p_lat, longitude=p_lng, # Start pilot at pickup point
                 status="Assigned" if request.form.get("driver_id") else "Pending",
                 tracking_token=generate_secure_token(),
                 org_id=current_user.org_id,
@@ -101,33 +107,30 @@ def add_delivery():
     return render_template("pages/add_delivery.html", customers=customers, drivers=drivers, usage_data=usage)
 
 # ===================== PILOT & CLIENT VIEWS =====================
-# NO @subscription_required here: Drivers and Customers must still see live maps
 
 @deliveries_bp.route("/drive/<token>")
 def driver_page(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
-
     if delivery.status == "Completed":
         return make_response("Access Expired: This delivery session has ended.", 410)
-
     return render_template("pages/driver_push.html", delivery=delivery)
 
 @deliveries_bp.route("/track/<token>")
 def track_page(token):
     """Public Client Route - Industry Standard Professional View."""
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
-
+    
     if delivery.status == "Completed":
-        return render_template("pages/public_delivery_summary.html",
-                               delivery=delivery,
+        return render_template("pages/public_delivery_summary.html", 
+                               delivery=delivery, 
                                org=delivery.organization)
-
+    
     rem_km, eta, prog = get_live_metrics(delivery)
-    return render_template("pages/public_truck.html",
-                           delivery=delivery,
-                           remaining_km=rem_km,
-                           eta_mins=eta,
-                           progress=prog,
+    return render_template("pages/public_truck.html", 
+                           delivery=delivery, 
+                           remaining_km=rem_km, 
+                           eta_mins=eta, 
+                           progress=prog, 
                            org=delivery.organization)
 
 # ===================== TELEMETRY & API ENDPOINTS =====================
@@ -135,18 +138,24 @@ def track_page(token):
 @deliveries_bp.route("/track/api/<token>")
 def public_track_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
-
     if delivery.status == "Completed":
         return jsonify({"status": "Completed", "lat": None, "lng": None}), 200
-
+    
     rem_km, eta, prog = get_live_metrics(delivery)
+    
+    # We send back the order info including the storefront name saved in pickup_location
     return jsonify({
-        "lat": delivery.latitude, "lng": delivery.longitude,
-        "dest_lat": delivery.dest_lat, "dest_lng": delivery.dest_lng,
-        "status": delivery.status, "remaining_km": rem_km,
-        "eta_mins": eta, "progress": prog,
+        "lat": delivery.latitude, 
+        "lng": delivery.longitude,
+        "dest_lat": delivery.dest_lat, 
+        "dest_lng": delivery.dest_lng,
+        "status": delivery.status, 
+        "remaining_km": rem_km,
+        "eta_mins": eta, 
+        "progress": prog,
         "order_number": delivery.order_number,
-        "driver_name": delivery.driver.username if delivery.driver else "Pilot"
+        "driver_name": delivery.driver.username if delivery.driver else "Pilot",
+        "recipient_info": delivery.pickup_location # This contains the name we saved in storefront.py
     }), 200
 
 @deliveries_bp.route("/api/driver/update/<token>", methods=['POST'])
@@ -154,9 +163,10 @@ def driver_update_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     if delivery.status == "Completed":
         return jsonify({"status": "error", "message": "Expired"}), 410
-
+        
     data = request.get_json()
-    delivery.latitude, delivery.longitude = data.get('lat'), data.get('lng')
+    delivery.latitude = data.get('lat')
+    delivery.longitude = data.get('lng')
     delivery.battery_level = data.get('battery')
     delivery.status = "In Transit"
     delivery.last_updated = datetime.now(timezone.utc)
@@ -167,20 +177,33 @@ def driver_update_api(token):
 def driver_complete_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     data = request.get_json()
-
     if data.get('signature'):
         delivery.signature = data.get('signature')
-
+    
     delivery.status = "Completed"
     delivery.last_updated = datetime.now(timezone.utc)
     db.session.commit()
-
     return jsonify({
         "status": "success",
-        "redirect_url": "https://www.google.com"
+        "redirect_url": "https://www.google.com" # You can change this to your store URL
     }), 200
 
 # ===================== ADMIN & MANAGEMENT CONTROLS =====================
+
+@deliveries_bp.route("/assign/<int:delivery_id>/<int:driver_id>", methods=["POST"])
+@login_required
+@subscription_required
+def assign_pilot(delivery_id, driver_id):
+    if current_user.role == "driver":
+        abort(403)
+    
+    delivery = Delivery.query.filter_by(id=delivery_id, org_id=current_user.org_id).first_or_404()
+    driver = User.query.filter_by(id=driver_id, org_id=current_user.org_id, role="driver").first_or_404()
+    
+    delivery.driver_id = driver.id
+    delivery.status = "Assigned"
+    db.session.commit()
+    return jsonify({"status": "success", "message": f"Pilot {driver.username} assigned"}), 200
 
 @deliveries_bp.route("/api/update-phone", methods=['POST'])
 @login_required

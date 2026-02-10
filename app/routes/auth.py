@@ -1,4 +1,4 @@
-from flask import session, Blueprint, render_template, redirect, url_for, request, flash, current_app
+from flask import session, Blueprint, render_template, redirect, url_for, request, flash, current_app, make_response
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_mail import Message
@@ -142,7 +142,8 @@ def resend_activation():
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
-    if current_user.is_authenticated:
+    # Strict check: ignore current_user if the session doesn't have our internal keys
+    if current_user.is_authenticated and session.get('_user_id'):
         return redirect(url_for('main_bp.dashboard'))
 
     if request.method == 'POST':
@@ -163,12 +164,11 @@ def login():
                 flash('Account activation required. Please check your email.', 'warning')
                 return redirect(url_for('auth_bp.login'))
 
-            # --- OFFLINE/PWA OPTIMIZATION ---
-            # 1. Make the session permanent (lasts 30 days based on your config)
+            # Clear any stale session data before logging in
+            session.clear()
             session.permanent = True
-            # 2. Use 'remember=True' so Flask-Login sets a persistent cookie
             login_user(user, remember=True)
-            
+
             log_activity("Authentication Success", target="Terminal Login")
 
             next_page = request.args.get('next')
@@ -185,10 +185,28 @@ def login():
 @login_required
 def logout():
     log_activity("Session Terminated", target="Logout")
+    
+    # 1. Fully sign out from Flask-Login
     logout_user()
-    session.clear() # Ensure the local session is wiped on manual logout
+    
+    # 2. Wipe the session store
+    session.clear()
+    
     flash('Session terminated.', 'info')
-    return redirect(url_for('auth_bp.login'))
+    
+    # 3. Use absolute redirect to prevent root context hijacking
+    response = make_response(redirect(url_for('auth_bp.login')))
+    
+    # 4. Explicitly kill cookies. 'session' name is default, 'remember_token' for Flask-Login
+    response.set_cookie('session', '', expires=0)
+    response.set_cookie('remember_token', '', expires=0)
+    
+    # 5. Prevent browser and intermediate proxies from caching the 'logged in' state
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '-1'
+    
+    return response
 
 @auth_bp.route('/reset-password', methods=['GET', 'POST'])
 def reset_request():
