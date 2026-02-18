@@ -47,7 +47,7 @@ def seed_database_logic():
         print(f"👤 Creating admin account for {admin_email}...")
         
         # Create default organization
-        org = Organization(name="QuikFlo HQ")
+        org = Organization(name="QuikFlo HQ", slug="quikflo-hq")
         db.session.add(org)
         db.session.commit()
         
