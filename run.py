@@ -55,10 +55,9 @@ def seed_database_logic():
         premium = Plan.query.filter_by(name='Premium').first()
         admin_user = User(
             email=admin_email,
+            username="admin_habibu",
             password=generate_password_hash("H4b!b0Ar9486"), 
             role='admin',
-            organization_id=org.id,
-            plan_id=premium.id if premium else None
         )
         db.session.add(admin_user)
         db.session.commit()
