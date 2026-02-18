@@ -1,249 +1,273 @@
-from flask import Blueprint, render_template, request, flash, redirect, url_for, abort, jsonify, current_app
+from flask import (
+    Blueprint, render_template, request, flash,
+    redirect, url_for, abort, jsonify, current_app, make_response
+)
 from app.models import (
-    Organization, Product, Invoice, InvoiceItem,
-    Delivery, Customer, db
+    Organization, Product, Invoice, InvoiceItem, Delivery, Customer, db, Review
 )
 from flask_login import login_required, current_user
 import uuid
-import json
 from datetime import datetime, timezone
-
-# Helper to mimic the db_safe behavior for robustness
-def db_safe(func, fallback=None):
-    try:
-        return func()
-    except Exception as e:
-        print(f"Database Error: {e}")
-        db.session.rollback()
-        return fallback
+from urllib.parse import quote
+from sqlalchemy import func
+from app.utils.sms_service import send_quikflo_sms
 
 storefront_bp = Blueprint('storefront', __name__)
 
 # ==========================
+# HELPERS
+# ==========================
+def db_safe(func_to_execute, fallback=None):
+    """Safely executes database queries to prevent 500 errors on non-critical paths."""
+    try:
+        return func_to_execute()
+    except Exception as e:
+        current_app.logger.error(f"DATABASE ERROR: {e}")
+        db.session.rollback()
+        return fallback
+
+# ==========================
 # PUBLIC ROUTES (CUSTOMER FACING)
 # ==========================
-
 @storefront_bp.route('/s/<slug>')
 def public_shop(slug):
-    """The public-facing storefront for a specific organization."""
     org = db_safe(lambda: Organization.query.filter_by(slug=slug, is_active=True).first())
     if not org:
         abort(404)
 
     products = db_safe(lambda: Product.query.filter_by(
-        org_id=org.id,
-        is_visible_on_store=True
+        org_id=org.id, is_visible_on_store=True
     ).filter(Product.stock_quantity > 0).all(), fallback=[])
 
-    return render_template('pages/public_store.html', org=org, products=products)
+    if products:
+        try:
+            for p in products:
+                p.clicks = (p.clicks or 0) + 1
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
 
+    new_arrivals = db_safe(lambda: Product.query.filter_by(org_id=org.id)
+                          .order_by(Product.id.desc()).limit(10).all(), fallback=[])
+    new_ids = [p.id for p in new_arrivals]
+
+    top_seller_query = db_safe(lambda: db.session.query(
+        InvoiceItem.product_id, func.sum(InvoiceItem.quantity).label('total')
+    ).join(Invoice).filter(Invoice.org_id == org.id)
+    .group_by(InvoiceItem.product_id).order_by(func.sum(InvoiceItem.quantity).desc())
+    .limit(10).all(), fallback=[])
+    top_ids = [item[0] for item in top_seller_query]
+
+    def get_network_ads():
+        """Shows ads from other shops if this shop has growth credits."""
+        main_cat = products[0].category if products and products[0].category else "General"
+        return Product.query.join(Organization).filter(
+            Product.org_id != org.id,
+            Product.category == main_cat,
+            Product.is_visible_on_store == True,
+            Product.network_visibility == True,
+            Organization.growth_credits > 0, # <--- Ads depend on credits
+            Organization.city == org.city,
+            Organization.is_active == True
+        ).order_by(func.random()).limit(4).all()
+
+    network_ads = db_safe(get_network_ads, fallback=[])
+
+    return render_template('pages/public_store.html',
+                           org=org, products=products,
+                           new_ids=new_ids, top_ids=top_ids,
+                           network_ads=network_ads)
+
+@storefront_bp.route('/s/<slug>/track/<order_no>')
+def track_order(slug, order_no):
+    org = Organization.query.filter_by(slug=slug).first_or_404()
+    order = Invoice.query.filter_by(invoice_number=order_no, org_id=org.id).first_or_404()
+
+    msg = f"Hello {org.name}, I am submitting proof of payment for Order #{order.invoice_number}."
+    wa_phone = org.whatsapp_number or org.phone or ""
+    clean_phone = wa_phone.replace('+', '').replace(' ', '')
+    whatsapp_url = f"https://wa.me/{clean_phone}?text={quote(msg)}"
+
+    return render_template('pages/tracking_success.html', order=order, org=org, whatsapp_url=whatsapp_url)
+
+# ==========================
+# PARTNER & REVIEWS API
+# ==========================
+@storefront_bp.route('/s/<slug>/partner-stats')
+def get_partner_stats(slug):
+    org = Organization.query.filter_by(slug=slug).first_or_404()
+    phone = request.args.get('phone', '').strip()
+    if not phone:
+        return jsonify({"success": False, "message": "Phone number required"}), 400
+
+    stats = db.session.query(
+        func.count(Invoice.id), func.sum(Invoice.total)
+    ).filter(
+        Invoice.org_id == org.id,
+        Invoice.referred_by == phone,
+        Invoice.status.in_(['paid', 'processed', 'delivered'])
+    ).first()
+
+    return jsonify({
+        "success": True,
+        "count": stats[0] or 0,
+        "revenue": float(stats[1] or 0)
+    })
+
+@storefront_bp.route('/s/<slug>/reviews/<int:product_id>')
+def get_reviews(slug, product_id):
+    org = Organization.query.filter_by(slug=slug).first_or_404()
+    reviews = Review.query.filter_by(product_id=product_id).order_by(Review.id.desc()).all()
+    return jsonify({
+        "success": True,
+        "reviews": [{"user": r.customer_name, "rating": r.rating, "comment": r.comment} for r in reviews]
+    })
+
+# ==========================
+# ORDERING LOGIC
+# ==========================
 @storefront_bp.route('/s/<slug>/order', methods=['POST'])
 def place_order(slug):
-    """Handles multi-item checkout and captures GPS/Address for Fleet Command."""
-    org = db_safe(lambda: Organization.query.filter_by(slug=slug).first_or_404())
-
-    customer_name = request.form.get('name')
-    customer_phone = request.form.get('phone')
-    customer_address = request.form.get('address')
-    dest_lat = request.form.get('lat')
-    dest_lng = request.form.get('lng')
-    payment_method = request.form.get('payment_method', 'manual_transfer')
-    customer_email = request.form.get('email', f"{customer_phone}@quikflo.com")
-    cart_json = request.form.get('cart_data')
-
-    if not cart_json:
-        flash("Your bag is empty.", "warning")
-        return redirect(url_for('storefront.public_shop', slug=slug))
-
-    try:
-        cart_items = json.loads(cart_json)
-    except:
-        flash("Invalid cart data.", "error")
-        return redirect(url_for('storefront.public_shop', slug=slug))
+    org = Organization.query.filter_by(slug=slug).first_or_404()
+    data = request.get_json()
+    if not data:
+        return jsonify({"success": False, "message": "No data"}), 400
 
     def commit_full_checkout():
+        customer_phone = str(data.get('phone', '')).strip()
+        referral_phone = str(data.get('referral_id', '')).strip()
+        lat, lng = data.get('lat'), data.get('lng')
+        customer_address = data.get('address', 'Online Store Order')
+        
+        final_referral = referral_phone if referral_phone and referral_phone != customer_phone else None
+        primary_user_id = org.users[0].id if org.users else 1
+
         customer = Customer.query.filter_by(phone=customer_phone, org_id=org.id).first()
         if not customer:
-            customer = Customer(
-                name=customer_name,
-                phone=customer_phone,
-                email=customer_email,
-                address=customer_address,
-                org_id=org.id,
-                user_id=org.users[0].id if org.users else 1
-            )
+            customer = Customer(name=data.get('name'), phone=customer_phone, org_id=org.id, user_id=primary_user_id)
             db.session.add(customer)
-        else:
-            if customer_address:
-                customer.address = customer_address
-
-        db.session.flush()
+            db.session.flush()
 
         order_no = f"WEB-{uuid.uuid4().hex[:8].upper()}"
         new_invoice = Invoice(
-            invoice_number=order_no,
-            total=0,
-            status='pending',
-            source='storefront',
-            org_id=org.id,
-            user_id=org.users[0].id if org.users else 1,
-            customer_id=customer.id,
-            date=datetime.now(timezone.utc)
+            invoice_number=order_no, total=0, status='pending', source='storefront',
+            org_id=org.id, user_id=primary_user_id, customer_id=customer.id,
+            date=datetime.now(timezone.utc), referred_by=final_referral
         )
         db.session.add(new_invoice)
         db.session.flush()
 
-        running_total = 0
-        items_added = False
+        running_total, items_added = 0, False
+        for item in data.get('cart', []):
+            product = Product.query.with_for_update().get(item['id'])
+            if not product or product.org_id != org.id: continue
 
-        for item in cart_items:
-            product = Product.query.get(item['id'])
-            if not product or product.org_id != org.id:
-                continue
-
-            qty = int(item['qty'])
-            if product.stock_quantity < qty:
-                qty = product.stock_quantity
-
+            qty = min(int(item['qty']), product.stock_quantity)
             if qty <= 0: continue
 
             subtotal = product.price * qty
             running_total += subtotal
-
-            inv_item = InvoiceItem(
-                invoice_id=new_invoice.id,
-                product_id=product.id,
-                quantity=qty,
-                unit_price=product.price,
-                subtotal=subtotal
-            )
-            db.session.add(inv_item)
+            db.session.add(InvoiceItem(
+                invoice_id=new_invoice.id, product_id=product.id,
+                quantity=qty, unit_price=product.price, subtotal=subtotal
+            ))
             product.stock_quantity -= qty
             items_added = True
 
-        if not items_added: return None
+        if not items_added:
+            db.session.rollback()
+            return None
+
         new_invoice.total = running_total
+        
+        # NOTE: Reward logic (org.growth_credits += 2) removed per user request.
 
-        final_lat = float(dest_lat) if (dest_lat and dest_lat.strip()) else 12.0022
-        final_lng = float(dest_lng) if (dest_lng and dest_lng.strip()) else 8.5920
-
-        new_del = Delivery(
-            order_number=order_no,
-            org_id=org.id,
-            customer_id=customer.id,
-            user_id=new_invoice.user_id,
-            status="Pending",
-            invoice_id=new_invoice.id,
-            pickup_location=f"Customer: {customer_name} | {customer_address}" if customer_address else f"Customer: {customer_name}",
-            dest_lat=final_lat,
-            dest_lng=final_lng,
-            latitude=final_lat,
-            longitude=final_lng,
-            tracking_token=uuid.uuid4().hex[:12]
-        )
-        db.session.add(new_del)
+        db.session.add(Delivery(
+            order_number=order_no, org_id=org.id, customer_id=customer.id,
+            user_id=primary_user_id, status="Pending", invoice_id=new_invoice.id,
+            latitude=lat, longitude=lng, pickup_location=customer_address
+        ))
         db.session.commit()
         return new_invoice
 
-    final_order = db_safe(commit_full_checkout)
-
-    if final_order:
-        return render_template('pages/tracking_success.html',
-                               order=final_order,
-                               org=org,
-                               payment_method=payment_method)
-
-    flash("Checkout failed. Please check stock levels.", "error")
-    return redirect(url_for('storefront.public_shop', slug=slug))
+    invoice = db_safe(commit_full_checkout)
+    if invoice:
+        return jsonify({"success": True, "order_id": invoice.invoice_number}), 201
+    return jsonify({"success": False, "message": "Checkout failed."}), 500
 
 # ==========================
-# ADMIN MANAGEMENT ROUTES
+# ADMIN MANAGEMENT
 # ==========================
-
 @storefront_bp.route('/manage-orders')
 @login_required
 def manage_orders():
-    """Dashboard for staff to see and confirm web-based orders."""
+    """Renders the orders dashboard for the merchant."""
     web_orders = Invoice.query.filter_by(
-        org_id=current_user.org_id,
-        source='storefront'
+        org_id=current_user.org_id, source='storefront'
     ).order_by(Invoice.date.desc()).all()
 
-    return render_template('pages/store_orders.html', orders=web_orders)
+    raw_stats = db.session.query(
+        Invoice.referred_by, func.count(Invoice.id), func.sum(Invoice.total)
+    ).filter(
+        Invoice.org_id == current_user.org_id,
+        Invoice.referred_by.isnot(None),
+        Invoice.status.in_(['paid', 'processed', 'delivered'])
+    ).group_by(Invoice.referred_by).order_by(func.sum(Invoice.total).desc()).limit(5).all()
+
+    processed_stats = [{
+        'phone': r[0],
+        'count': r[1],
+        'revenue': r[2],
+        'wa_url': f"https://wa.me/{r[0].replace('+', '').replace(' ', '')}"
+    } for r in raw_stats]
+
+    return render_template('pages/store_orders.html',
+                           orders=web_orders,
+                           referral_stats=processed_stats)
 
 @storefront_bp.route('/store/orders/<int:invoice_id>/update-status', methods=['POST'])
 @login_required
 def update_order_status(invoice_id):
-    """AJAX-friendly endpoint to update order status."""
     invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-    
-    # Debug log to see incoming data
-    data = request.get_json() or {}
-    new_status = data.get('status')
+    org = Organization.query.get(current_user.org_id)
+    new_status = (request.get_json() or {}).get('status')
 
     if not new_status:
-        return jsonify({"success": False, "error": "No status provided"}), 400
+        return jsonify({"success": False, "error": "No status"}), 400
 
     try:
         invoice.status = new_status
-        # Sync with Delivery status
         if new_status == 'processed':
             delivery = Delivery.query.filter_by(invoice_id=invoice.id).first()
-            if delivery:
-                delivery.status = 'Ready for Dispatch'
+            if delivery: delivery.status = 'Ready for Dispatch'
+            
+            # SMS logic consumes credits if the balance is above 0.
+            if invoice.customer and invoice.customer.phone and (org.growth_credits or 0) > 0:
+                tracking_url = f"https://{org.slug}.quikflo.io/s/{org.slug}/track/{invoice.invoice_number}"
+                msg = f"Sannu {invoice.customer.name}, oda #{invoice.invoice_number} ya shirya! {tracking_url}"
+                if send_quikflo_sms(org, invoice.customer.phone, msg):
+                    org.growth_credits -= 1
 
         db.session.commit()
-        return jsonify({"success": True, "new_status": new_status})
+        return jsonify({"success": True})
     except Exception as e:
         db.session.rollback()
         return jsonify({"success": False, "error": str(e)}), 500
 
-@storefront_bp.route('/invoices/api/delete/<int:invoice_id>', methods=['DELETE', 'POST'])
+@storefront_bp.route('/invoices/api/delete/<int:invoice_id>', methods=['POST', 'DELETE'])
 @login_required
 def delete_order(invoice_id):
-    """
-    Unified Delete Endpoint with Inventory Restoration.
-    """
     invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-    
     try:
-        # 1. Restore Stock Inventory before deleting items
         for item in invoice.items:
             product = Product.query.get(item.product_id)
-            if product:
-                product.stock_quantity += item.quantity
+            if product: product.stock_quantity += item.quantity
 
-        # 2. Remove associated Delivery
         Delivery.query.filter_by(invoice_id=invoice.id).delete()
-        
-        # 3. Remove InvoiceItems
         InvoiceItem.query.filter_by(invoice_id=invoice.id).delete()
-        
-        # 4. Remove the Invoice
         db.session.delete(invoice)
         db.session.commit()
-        
-        return jsonify({"success": True, "message": "Order purged and stock restored."})
-    except Exception as e:
+        return jsonify({"success": True})
+    except Exception:
         db.session.rollback()
-        current_app.logger.error(f"PURGE ERROR: {e}")
-        return jsonify({"success": False, "message": f"Purge failed: {str(e)}"}), 500
-
-@storefront_bp.route('/confirm-payment/<int:invoice_id>', methods=['POST'])
-@login_required
-def confirm_payment(invoice_id):
-    """Updates invoice status to paid and marks delivery as ready."""
-    invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-    try:
-        invoice.status = 'paid'
-        delivery = Delivery.query.filter_by(invoice_id=invoice.id).first()
-        if delivery:
-            delivery.status = 'Ready for Dispatch'
-
-        db.session.commit()
-        flash(f"Invoice {invoice.invoice_number} confirmed as paid.", "success")
-    except Exception as e:
-        db.session.rollback()
-        flash("Could not update order status.", "error")
-
-    return redirect(url_for('storefront.manage_orders'))
+        return jsonify({"success": False}), 500

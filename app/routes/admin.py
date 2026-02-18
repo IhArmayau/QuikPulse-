@@ -1,32 +1,33 @@
 from sqlalchemy import extract
-from sqlalchemy import extract
 import csv
 import os
 import requests
 from io import StringIO
 from datetime import datetime, timezone, timedelta
 from functools import wraps
-from flask import (session, 
-    Blueprint, render_template, redirect, url_for, flash,
-    abort, session, request, send_file, make_response, jsonify, current_app
+from flask import (
+    session, Blueprint, render_template, redirect, url_for, flash,
+    abort, request, send_file, make_response, jsonify, current_app
 )
 from flask_login import login_required, current_user, login_user
 from sqlalchemy import func
 from app.models import (
-    db, User, Milestone, Invoice, Plan, Organization,
+    db, User, Milestone, Invoice, Plan, Organization, 
     DeviceSyncLog, Transaction, SystemConfig, SubscriptionRequest, Broadcast
 )
 
 admin_bp = Blueprint('admin_bp', __name__)
 
+# --- UTILITY FOR AJAX DETECTION ---
+def is_ajax():
+    return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
 # --- ACCESS CONTROL ---
 def founder_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        # PRODUCTION FIX: Allow access if user is founder OR if an active impersonation session exists
         is_founder = getattr(current_user, 'is_founder', False)
         is_impersonating = session.get('impersonator_id') is not None
-        
         if not current_user.is_authenticated or not (is_founder or is_impersonating):
             abort(403)
         return f(*args, **kwargs)
@@ -48,13 +49,13 @@ def founder_dashboard():
     now = datetime.now(timezone.utc)
     search_query = request.args.get('q', '')
 
-    # --- 1. PLAN AUTO-REPAIR & PRICING SYNC ---
+    # Ensure Core Plans Exist
     required_plans = {
         'Starter': {'price': 2500, 'inv': 100, 'staff': 2, 'prod': 100},
         'Business': {'price': 6500, 'inv': 1000, 'staff': 10, 'prod': 1000},
         'Premium': {'price': 12000, 'inv': 99999, 'staff': 50, 'prod': 99999}
     }
-
+    
     for name, data in required_plans.items():
         p = Plan.query.filter_by(name=name).first()
         if not p:
@@ -67,26 +68,26 @@ def founder_dashboard():
             )
             db.session.add(new_p)
 
-    legacy_mapping = {'Trial': 'Starter', 'Professional': 'Premium'}
-    for old, new in legacy_mapping.items():
-        old_p = Plan.query.filter_by(name=old).first()
-        if old_p:
-            User.query.filter_by(plan_name=old).update({User.plan_name: new})
-            db.session.delete(old_p)
     db.session.commit()
 
-    # --- 2. FINANCIAL & GROWTH ENGINE ---
+    # --- REVENUE CALCULATIONS ---
+    # MRR based on organizations assigned to a plan
     total_mrr = db.session.query(func.sum(Plan.price))\
-        .select_from(User).join(Plan, User.plan_name == Plan.name)\
-        .filter(User.is_active == True, User.is_founder == False)\
-        .scalar() or 0
+                  .select_from(Organization).join(Plan)\
+                  .filter(Organization.is_active == True).scalar() or 0
 
-    active_count = User.query.filter_by(is_active=True, is_founder=False).count()
+    active_org_count = Organization.query.filter_by(is_active=True).count()
+    
+    # Calculate Net Revenue (Deducting Paystack fees: 1.5% + 100 Naira flat fee)
+    # Note: Paystack flat fee (100) applies to transactions above 2500.
+    paystack_fixed = active_org_count * 100
+    paystack_percent = total_mrr * 0.015
+    net_revenue = total_mrr - (paystack_percent + paystack_fixed)
+
+    # --- USER & BIZ STATS ---
     total_users = User.query.filter_by(is_founder=False).count()
     new_users_24h = User.query.filter(User.is_founder == False, User.id > (total_users - 10)).count()
-    net_revenue = total_mrr - ((total_mrr * 0.015) + (active_count * 100))
 
-    # --- 3. BUSINESS SEARCH & LIST ---
     query = User.query.filter(User.is_founder == False)
     if search_query:
         query = query.outerjoin(Organization).filter(
@@ -98,10 +99,9 @@ def founder_dashboard():
     businesses = query.order_by(User.id.desc()).all()
     total_biz = len(businesses) or 1
 
-    # --- 4. STATS & GRAPHS ---
     plan_stats = []
     counts = db.session.query(User.plan_name, func.count(User.id))\
-        .filter(User.is_founder == False).group_by(User.plan_name).all()
+               .filter(User.is_founder == False).group_by(User.plan_name).all()
 
     for name, count in counts:
         plan_stats.append({
@@ -110,11 +110,17 @@ def founder_dashboard():
             'percentage': (count / total_biz) * 100
         })
 
+    # Activity Heatmap Logic
     hourly_activity = []
     for h in range(24):
         count = Invoice.query.filter(extract('hour', Invoice.date) == h).count()
         color = "bg-indigo-600" if count > 50 else "bg-indigo-400" if count > 20 else "bg-indigo-200" if count > 0 else "bg-slate-50"
         hourly_activity.append({"time": f"{h}:00", "count": count, "color_class": color})
+
+    pending_compliance = Organization.query.filter(
+        Organization.rc_number != None,
+        Organization.is_verified == False
+    ).all()
 
     return render_template(
         'admin/founder_dashboard.html',
@@ -132,8 +138,38 @@ def founder_dashboard():
         sync_issues=DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < now - timedelta(days=2)).all(),
         milestones=Milestone.query.order_by(Milestone.timestamp.desc()).limit(15).all(),
         recent_transactions=Transaction.query.order_by(Transaction.created_at.desc()).limit(10).all(),
-        maintenance_on=get_sys_config().maintenance_mode
+        maintenance_on=get_sys_config().maintenance_mode,
+        pending_compliance=pending_compliance,
+        pending_compliance_count=len(pending_compliance)
     )
+
+# --- COMPLIANCE & VERIFICATION ---
+@admin_bp.route('/founder/verify-org/<int:org_id>', methods=['POST'])
+@login_required
+@founder_required
+def verify_org_compliance(org_id):
+    org = Organization.query.get_or_404(org_id)
+    action = request.form.get('action')
+
+    if action == 'approve':
+        org.is_verified = True
+        if org.sender_id_status == 'Pending':
+            org.sender_id_status = 'Approved'
+        db.session.add(Milestone(
+            event_title=f"COMPLIANCE: {org.name} verified (RC: {org.rc_number})",
+            user_id=current_user.id,
+            timestamp=datetime.now(timezone.utc)
+        ))
+        msg, cat = f"Business {org.name} is now verified.", "success"
+    else:
+        org.is_verified = False
+        msg, cat = f"Verification for {org.name} was rejected.", "warning"
+
+    db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success", "message": msg}), 200
+    flash(msg, cat)
+    return redirect(url_for('admin_bp.founder_dashboard'))
 
 # --- MANUAL SUBSCRIPTION APPROVAL ---
 @admin_bp.route("/founder/approve/<int:request_id>", methods=['POST'])
@@ -143,20 +179,20 @@ def approve_subscription(request_id):
     sub_request = SubscriptionRequest.query.get_or_404(request_id)
     org = Organization.query.get(sub_request.org_id)
     plan = Plan.query.get(sub_request.plan_id)
-
+    
     if org and plan:
         org.plan_id = plan.id
         org.plan_type = plan.name
         now = datetime.now(timezone.utc)
         expiry = now + timedelta(days=31)
-
+        
         User.query.filter_by(org_id=org.id).update({
             'plan_id': plan.id,
             'plan_name': plan.name,
             'subscription_end': expiry,
             'is_active': True
         })
-
+        
         sub_request.status = 'Approved'
         db.session.add(Milestone(
             event_title=f"MANUAL PAYMENT: {plan.name} for {org.name}",
@@ -164,8 +200,12 @@ def approve_subscription(request_id):
             timestamp=now
         ))
         db.session.commit()
+        if is_ajax():
+            return jsonify({"status": "success"}), 200
         flash(f"Success! {org.name} is now on the {plan.name} plan.", "success")
     else:
+        if is_ajax():
+            return jsonify({"status": "error"}), 400
         flash("Could not find organization or plan.", "danger")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -181,9 +221,13 @@ def reject_subscription(request_id):
             if os.path.exists(img_path):
                 os.remove(img_path)
         db.session.commit()
+        if is_ajax():
+            return jsonify({"status": "success"}), 200
         flash("Subscription request rejected.", "warning")
     except Exception as e:
         db.session.rollback()
+        if is_ajax():
+            return jsonify({"status": "error"}), 500
         flash(f"Error: {str(e)}", "danger")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -200,12 +244,17 @@ def update_plan():
         plan.deliveries_per_month = int(request.form.get('deliveries_per_month') or 0)
         plan.staff_limit = int(request.form.get('staff_limit') or 0)
         plan.inventory_products = int(request.form.get('inventory_products') or 0)
+        
         plan.pdf_export = 'pdf_export' in request.form
         plan.branding = 'branding' in request.form
         db.session.commit()
+        if is_ajax():
+            return jsonify({"status": "success"}), 200
         flash(f"Logic updated for {plan.name}.", "success")
     except Exception as e:
         db.session.rollback()
+        if is_ajax():
+            return jsonify({"status": "error"}), 500
         flash(f"Error: {str(e)}", "error")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -230,8 +279,12 @@ def send_broadcast():
             timestamp=datetime.now(timezone.utc)
         ))
         db.session.commit()
+        if is_ajax():
+            return jsonify({"status": "success"}), 200
         flash(f"Broadcast ({category}) pushed to all users.", "success")
     else:
+        if is_ajax():
+            return jsonify({"status": "error"}), 400
         flash("Cannot send an empty message.", "warning")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -240,10 +293,9 @@ def send_broadcast():
 @founder_required
 def impersonate(id):
     user = User.query.get_or_404(id)
-    # PRODUCTION FIX: Explicitly set the session before logging in as the target
     session['impersonator_id'] = current_user.id
     login_user(user)
-    flash(f"Now viewing {user.username}'s workspace.", "info")
+    flash(f"Now viewing {user.name}'s workspace.", "info")
     return redirect(url_for('main_bp.dashboard'))
 
 @admin_bp.route('/founder/stop-impersonating')
@@ -262,6 +314,8 @@ def toggle_status(id):
     user = User.query.get_or_404(id)
     user.is_active = not user.is_active
     db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success"}), 200
     return redirect(url_for('admin_bp.founder_dashboard'))
 
 @admin_bp.route('/founder/gift-subscription', methods=['POST'])
@@ -273,6 +327,8 @@ def gift_subscription():
     user.subscription_end = (user.subscription_end or datetime.now(timezone.utc)) + timedelta(days=days)
     user.is_active = True
     db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success"}), 200
     flash(f"Gifted {days} days to {user.name}.", "success")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -283,6 +339,8 @@ def toggle_maintenance():
     config = get_sys_config()
     config.maintenance_mode = not config.maintenance_mode
     db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success"}), 200
     return redirect(url_for('admin_bp.founder_dashboard'))
 
 @admin_bp.route('/founder/export-businesses')
@@ -305,7 +363,6 @@ def export_businesses():
 @founder_required
 def backup_db():
     try:
-        # PRODUCTION NOTE: Ensure path is correct for your environment
         db_file = os.path.join(current_app.instance_path, 'quikflo.db')
         return send_file(db_file, as_attachment=True)
     except Exception as e:
@@ -318,6 +375,8 @@ def backup_db():
 def system_cleanup():
     DeviceSyncLog.query.filter(DeviceSyncLog.timestamp < datetime.now(timezone.utc) - timedelta(days=30)).delete()
     db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success"}), 200
     flash("System hygiene: Stale logs purged.", "success")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
@@ -332,5 +391,7 @@ def process_refund():
     if user:
         user.subscription_end = datetime.now(timezone.utc)
     db.session.commit()
+    if is_ajax():
+        return jsonify({"status": "success"}), 200
     flash("Refunded and access revoked.", "warning")
     return redirect(url_for('admin_bp.founder_dashboard'))

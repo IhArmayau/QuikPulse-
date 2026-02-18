@@ -4,9 +4,9 @@
 
 {% set limit = current_user.organization.plan.staff_limit if current_user.organization.plan else 1 %}
 
-<div class="max-w-7xl mx-auto px-4 py-10" x-data="{ 
-    currentUsage: {{ staff|length }}, 
-    staffLimit: {{ limit }} 
+<div class="max-w-7xl mx-auto px-4 py-10" x-data="{
+    currentUsage: {{ staff|length }},
+    staffLimit: {{ limit }}
 }">
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
         <div>
@@ -148,7 +148,6 @@
             </div>
             <button onclick="toggleModal('userModal')" class="text-slate-400 hover:text-red-500 text-2xl">✕</button>
         </div>
-
         <form id="staffOnboardForm" onsubmit="handleStaffOnboard(event)" action="{{ url_for('users_bp.add_user') }}" method="POST" class="p-10 space-y-6">
             <div class="bg-indigo-50 p-4 rounded-2xl flex gap-3 items-center">
                 <div class="text-indigo-600">
@@ -216,8 +215,7 @@
         const form = e.target;
         const formData = new FormData(form);
         const data = Object.fromEntries(formData.entries());
-        
-        // Safety check using Alpine data
+
         const alpineEl = document.querySelector('[x-data]');
         const rootData = Alpine.$data(alpineEl);
 
@@ -235,15 +233,17 @@
             form.submit();
         } else {
             if (typeof db !== 'undefined') {
+                // Fixed the URL to use your standard add_user endpoint
                 await db.outbox.add({
                     type: 'staff_onboard',
+                    url: "{{ url_for('users_bp.add_user') }}", 
                     data: data,
                     timestamp: new Date().toISOString()
                 });
-
+                
                 toggleModal('userModal');
                 form.reset();
-
+                
                 Swal.fire({
                     title: 'OFFLINE QUEUE',
                     text: `${data.name} will be authorized once your connection returns.`,
@@ -251,10 +251,10 @@
                     confirmButtonColor: '#4f46e5',
                     borderRadius: '2rem'
                 });
-                
+
                 if (window.updatePendingCount) updatePendingCount();
             } else {
-                form.submit(); // Fallback if IndexedDB isn't ready
+                form.submit();
             }
         }
     }
@@ -295,19 +295,19 @@
     }
 
     {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-        {% for category, message in messages %}
-        Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
-            title: '{{ message }}',
-            showConfirmButton: false,
-            timer: 3000,
-            timerProgressBar: true
-        });
-        {% endfor %}
-    {% endif %}
+        {% if messages %}
+            {% for category, message in messages %}
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: '{{ "success" if category == "success" else "error" if category == "danger" else "info" }}',
+                title: '{{ message }}',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true
+            });
+            {% endfor %}
+        {% endif %}
     {% endwith %}
 </script>
 {% endblock %}

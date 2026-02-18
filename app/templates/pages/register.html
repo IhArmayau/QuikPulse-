@@ -3,7 +3,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <div class="max-w-md mx-auto mt-16 px-4 relative">
-    <a href="/" class="inline-flex items-center gap-2 mb-8 text-[10px] font-black text-slate-400 hover:text-indigo-600 transition-all uppercase tracking-widest group">
+    <a href="/" hx-boost="false" target="_self" class="inline-flex items-center gap-2 mb-8 text-[10px] font-black text-slate-400 hover:text-indigo-600 transition-all uppercase tracking-widest group">
         <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
         </svg>
@@ -19,7 +19,7 @@
     </div>
 
     <div class="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50 relative">
-        <form method="POST" action="{{ url_for('auth_bp.register') }}" class="space-y-5">
+        <form method="POST" action="{{ url_for('auth_bp.register') }}" class="space-y-5" hx-boost="false">
             <div>
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Business Name</label>
                 <input type="text" name="business_name" placeholder="e.g. Kano Wholesales" required
@@ -37,6 +37,7 @@
                 <input type="text" name="username" placeholder="e.g. admin_hq" required
                        class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 font-bold text-slate-700 outline-none transition-all">
             </div>
+
             <div>
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Access Key</label>
                 <input type="password" name="password" placeholder="••••••••" required
@@ -57,26 +58,25 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Professional feedback for registration success/errors
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    Swal.fire({
-                        icon: '{{ "success" if category == "success" else "error" }}',
-                        title: '{{ "SYSTEM DEPLOYED" if category == "success" else "INIT ERROR" }}',
-                        text: '{{ message }}',
-                        confirmButtonColor: '#4f46e5',
-                        background: '#ffffff',
-                        customClass: {
-                            popup: 'rounded-[2rem]',
-                            title: 'font-black uppercase tracking-tighter text-2xl',
-                            confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
-                        }
-                    });
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-    });
+document.addEventListener('DOMContentLoaded', function() {
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                Swal.fire({
+                    icon: '{{ "success" if category == "success" else "error" }}',
+                    title: '{{ "SYSTEM DEPLOYED" if category == "success" else "INIT ERROR" }}',
+                    text: '{{ message }}',
+                    confirmButtonColor: '#4f46e5',
+                    background: '#ffffff',
+                    customClass: {
+                        popup: 'rounded-[2rem]',
+                        title: 'font-black uppercase tracking-tighter text-2xl',
+                        confirmButton: 'rounded-xl font-black px-8 py-3 uppercase text-[10px] tracking-widest'
+                    }
+                });
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+});
 </script>
 {% endblock %}

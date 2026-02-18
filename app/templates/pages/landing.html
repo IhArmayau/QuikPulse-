@@ -4,34 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>QuikFlo | Enterprise Business Intelligence for Northern Nigeria</title>
-    
+
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
     <link href="{{ url_for('static', filename='css/all.min.css') }}" rel="stylesheet">
-    
     <style>
-        /* Fallback font system for offline use */
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
-        
-        body { 
-            font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif; 
-            letter-spacing: -0.02em; 
+        body {
+            font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+            letter-spacing: -0.02em;
         }
-        
-        .glass-nav { 
-            background: rgba(255, 255, 255, 0.85); 
-            backdrop-filter: blur(20px); 
-            border-bottom: 1px solid rgba(0,0,0,0.05); 
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,0,0,0.05);
         }
-        
-        .hero-gradient { 
-            background: radial-gradient(circle at 50% 50%, #f1f5f9 0%, #f8fafc 100%); 
+        .hero-gradient {
+            background: radial-gradient(circle at 50% 50%, #f1f5f9 0%, #f8fafc 100%);
         }
-        
-        .plan-card { 
-            height: 100%; 
-            display: flex; 
-            flex-direction: column; 
-            min-height: 600px; 
+        .plan-card {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            min-height: 600px;
         }
     </style>
 </head>
@@ -43,7 +37,6 @@
             </div>
             <span class="text-xl font-[800] tracking-tighter text-slate-900 uppercase">Quik<span class="text-indigo-600">Flo</span></span>
         </div>
-
         <div class="flex items-center gap-4 md:gap-8">
             <div class="hidden md:flex items-center gap-8 mr-4">
                 <a href="#features" class="text-[11px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition">Solutions</a>
@@ -62,16 +55,13 @@
                 <span class="flex h-2 w-2 rounded-full bg-indigo-500 animate-pulse"></span>
                 <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Kano Business OS v2.0 Live</span>
             </div>
-
             <h1 class="text-6xl md:text-[110px] font-black leading-[0.85] tracking-tighter text-slate-900 mb-8">
                 COMMAND YOUR <br>
                 <span class="text-indigo-600 italic">COMMERCE.</span>
             </h1>
-
-            <p class="text-lg md:text-2xl text-slate-500 max-w-3xl mx-auto font-medium mb-12 leading-relaxed">
-                High-performance terminal for Northern trade. Manage <span class="text-slate-900 font-bold">Bashi</span>, <span class="text-slate-900 font-bold">Stock</span>, and <span class="text-slate-900 font-bold">Fleet</span> movements with military precision.
+            <p class="text-lg md:text-2xl text-slate-500 max-w-4xl mx-auto font-medium mb-12 leading-relaxed">
+                The ultimate trade terminal. Manage <span class="text-slate-900 font-bold">Bashi Ledger</span>, sync <span class="text-slate-900 font-bold">Multi-Warehouse Stock</span>, and launch a <span class="text-slate-900 font-bold">Digital Shopfront</span> to sell your products to the world.
             </p>
-
             <div class="flex flex-col sm:flex-row justify-center gap-4">
                 <a href="{{ url_for('auth_bp.register') }}" class="px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-700 hover:-translate-y-1 transition shadow-2xl shadow-indigo-200">
                     Get Started Free
@@ -85,16 +75,20 @@
 
     <section id="features" class="py-20 px-6 max-w-7xl mx-auto">
         <div class="grid md:grid-cols-3 gap-6">
-            <div class="md:col-span-2 bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col justify-between">
+            <div class="bg-indigo-600 p-10 rounded-[2.5rem] text-white flex flex-col justify-between shadow-xl shadow-indigo-100">
                 <div>
-                    <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center mb-6">
-                        <i class="fas fa-microchip text-indigo-600 text-xl"></i>
+                    <div class="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center mb-6 border border-white/20">
+                        <i class="fas fa-store text-white text-xl"></i>
                     </div>
-                    <h3 class="text-3xl font-black uppercase tracking-tighter mb-4">Centralized Command</h3>
-                    <p class="text-slate-500 font-medium text-lg leading-relaxed max-w-md">Sync stock across all warehouses and shop locations instantly. Total visibility, zero lag.</p>
+                    <h3 class="text-3xl font-black uppercase tracking-tighter mb-4">Digital Shop</h3>
+                    <p class="text-indigo-500 font-medium leading-relaxed bg-white/90 p-3 rounded-xl italic text-sm mb-4">
+                        "Your shop is always open."
+                    </p>
+                    <p class="text-indigo-100 font-medium leading-relaxed">Instantly generate a public catalog. Let customers buy online with automated WhatsApp order routing.</p>
                 </div>
-                <div class="mt-8">
-                    <span class="px-4 py-2 bg-slate-50 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-400 border border-slate-100">Inventory Sync</span>
+                <div class="mt-8 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span class="text-[10px] font-black uppercase tracking-widest">Global Reach</span>
                 </div>
             </div>
 
@@ -104,28 +98,39 @@
                         <i class="fas fa-book-open text-indigo-400 text-xl"></i>
                     </div>
                     <h3 class="text-3xl font-black uppercase tracking-tighter mb-4">Bashi Ledger</h3>
-                    <p class="text-slate-400 font-medium leading-relaxed italic">Automated credit tracking and debt aging reports.</p>
+                    <p class="text-slate-400 font-medium leading-relaxed">Hardcore credit tracking. Manage debt aging, repayments, and trust-based local trade with precision.</p>
                 </div>
                 <i class="fas fa-shield-alt text-indigo-500 text-3xl opacity-30"></i>
+            </div>
+
+            <div class="bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center mb-6">
+                        <i class="fas fa-microchip text-indigo-600 text-xl"></i>
+                    </div>
+                    <h3 class="text-3xl font-black uppercase tracking-tighter mb-4">Grid Control</h3>
+                    <p class="text-slate-500 font-medium text-lg leading-relaxed">Centralized inventory. Sync stock levels across multiple warehouses and branch offices instantly.</p>
+                </div>
+                <div class="mt-8">
+                    <span class="px-4 py-2 bg-slate-50 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-400 border border-slate-100">Live Sync</span>
+                </div>
             </div>
         </div>
     </section>
 
     <section id="pricing" class="py-32 bg-slate-900 rounded-[3rem] sm:rounded-[4rem] mx-4 px-6 overflow-hidden relative">
         <div class="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-[600px] h-[600px] bg-indigo-600/10 blur-[150px] rounded-full"></div>
-
         <div class="max-w-7xl mx-auto relative z-10 text-center">
             <h2 class="text-white text-4xl md:text-7xl font-black tracking-tighter uppercase mb-20 italic leading-none">Scalable <br><span class="text-indigo-500">Infrastructure</span></h2>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch pb-10">
                 {% for plan in plans %}
-                <div class="plan-card p-10 rounded-[3rem] transition-all duration-500 
+                <div class="plan-card p-10 rounded-[3rem] transition-all duration-500
                     {% if plan.name == 'Business' %}
                         bg-white border-[6px] border-indigo-500 shadow-2xl lg:scale-105 z-20
                     {% else %}
                         bg-slate-800/40 backdrop-blur-xl border border-white/10 text-white
                     {% endif %}">
-                    
                     <div class="text-left mb-8">
                         <h4 class="font-black text-[12px] uppercase tracking-[0.3em] {% if plan.name == 'Business' %}text-indigo-600{% else %}text-indigo-400{% endif %} mb-2">{{ plan.name }}</h4>
                         <div class="flex items-baseline gap-1">
@@ -186,5 +191,13 @@
        class="fixed bottom-10 right-10 bg-emerald-500 text-white w-16 h-16 rounded-2xl flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all z-50">
         <i class="fab fa-whatsapp text-4xl"></i>
     </a>
+
+    <script>
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+                window.location.reload();
+            }
+        });
+    </script>
 </body>
 </html>

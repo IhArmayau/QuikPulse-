@@ -57,7 +57,11 @@ class Organization(db.Model):
     slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
-    logo_path = db.Column(db.String(255), nullable=True)
+    
+    # Updated for Cloudinary URLs
+    logo_path = db.Column(db.String(500), nullable=True) 
+    cac_path = db.Column(db.String(500), nullable=True) 
+    
     primary_color = db.Column(db.String(10), default="#4f46e5")
     address = db.Column(db.Text, nullable=True)
     phone = db.Column(db.String(50), nullable=True)
@@ -66,15 +70,22 @@ class Organization(db.Model):
     plan_id = db.Column(db.Integer, db.ForeignKey('plan.id'), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
     sender_id = db.Column(db.String(20), nullable=True, default="QuikFlo")
-
+    sender_id_status = db.Column(db.String(20), default="Pending")
+    termii_key = db.Column(db.String(255), nullable=True)
+    rc_number = db.Column(db.String(100), nullable=True)
+    is_verified = db.Column(db.Boolean, default=False)
     bank_name = db.Column(db.String(100), nullable=True)
     account_number = db.Column(db.String(50), nullable=True)
     account_name = db.Column(db.String(150), nullable=True)
+    whatsapp_number = db.Column(db.String(50), nullable=True)
     welcome_text = db.Column(db.String(255), nullable=True)
     store_description = db.Column(db.Text, nullable=True)
+    store_enabled = db.Column(db.Boolean, default=True)
+    referral_enabled = db.Column(db.Boolean, default=False)
+    growth_credits = db.Column(db.Integer, default=100)
+    city = db.Column(db.String(100), default="Kano")
 
     plan = db.relationship('Plan', backref='organizations')
-    # Changed to selectin to prevent lazyload errors during dashboard/settings renders
     branches = db.relationship('Branch', backref='organization', lazy='selectin', cascade="all, delete-orphan")
     users = db.relationship('User', backref='organization', lazy='selectin')
     customers = db.relationship('Customer', backref='organization', lazy='selectin')
@@ -85,6 +96,7 @@ class Organization(db.Model):
     goals = db.relationship('SalesGoal', backref='organization', lazy='selectin')
     transactions = db.relationship('Transaction', backref='organization', lazy='selectin')
     activity_logs = db.relationship('ActivityLog', backref='organization', lazy='selectin')
+    reviews = db.relationship('Review', backref='organization', lazy='selectin', cascade="all, delete-orphan")
 
 class Branch(db.Model):
     __tablename__ = 'branch'
@@ -114,7 +126,7 @@ class User(db.Model, UserMixin):
     subscription_end = db.Column(db.DateTime, nullable=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
-
+    
     branch = db.relationship('Branch', backref='staff', lazy='selectin', foreign_keys=[branch_id])
     stock_logs = db.relationship('StockLog', backref='user', lazy='selectin')
     sync_logs = db.relationship('DeviceSyncLog', backref='user', lazy='selectin')
@@ -194,17 +206,20 @@ class SubscriptionRequest(db.Model):
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     plan_id = db.Column(db.Integer, db.ForeignKey('plan.id'), nullable=False)
-    proof_img = db.Column(db.String(255), nullable=True)
+    
+    # Updated to store long Cloudinary URLs
+    proof_img = db.Column(db.String(500), nullable=True) 
+    
     status = db.Column(db.String(20), default="Pending")
     request_date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     plan = db.relationship('Plan', backref='subscription_requests')
     organization = db.relationship('Organization', backref='sub_requests')
 
-# --- BUSINESS LOGIC MODELS ---
 class Product(db.Model):
     __tablename__ = 'product'
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(150), nullable=False, index=True)
+    description = db.Column(db.Text, nullable=True)
     sku = db.Column(db.String(50), nullable=False)
     category = db.Column(db.String(100), default="General")
     price = db.Column(db.Float, default=0.0)
@@ -215,16 +230,31 @@ class Product(db.Model):
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     synced = db.Column(db.Boolean, default=True)
-
-    # selectinload prevents crashes on storefront/inventory images
+    network_visibility = db.Column(db.Boolean, default=True)
+    clicks = db.Column(db.Integer, default=0)
     gallery = db.relationship('ProductImage', backref='product', lazy='selectin', cascade="all, delete-orphan")
     stock_history = db.relationship('StockLog', backref='product', lazy='selectin', cascade="all, delete-orphan")
+    reviews = db.relationship('Review', backref='product', lazy='selectin', cascade="all, delete-orphan")
 
 class ProductImage(db.Model):
     __tablename__ = 'product_image'
     id = db.Column(db.Integer, primary_key=True)
     product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False)
-    image_path = db.Column(db.String(255), nullable=False)
+    
+    # Updated to store long Cloudinary URLs
+    image_path = db.Column(db.String(500), nullable=False) 
+    
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+class Review(db.Model):
+    __tablename__ = 'review'
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False, index=True)
+    org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
+    customer_name = db.Column(db.String(150), default='Anonymous')
+    rating = db.Column(db.Integer, nullable=False, default=5)
+    comment = db.Column(db.Text, nullable=True)
+    is_approved = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
 class Customer(db.Model):
@@ -259,10 +289,9 @@ class Invoice(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=True, index=True)
     synced = db.Column(db.Boolean, default=True)
-
+    referred_by = db.Column(db.String(50), nullable=True)
     customer = db.relationship('Customer', backref='invoices_list')
     branch = db.relationship('Branch', backref='invoices_list')
-    # Items MUST be selectin loaded for invoice printing/rendering
     items = db.relationship('InvoiceItem', backref='invoice', lazy='selectin', cascade="all, delete-orphan")
 
 class InvoiceItem(db.Model):
@@ -336,3 +365,13 @@ class Milestone(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     event_title = db.Column(db.String(100), nullable=False)
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+class MessageLog(db.Model):
+    __tablename__ = 'message_log'
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
+    customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False, index=True)
+    content = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='Sent')
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    customer = db.relationship('Customer', backref=db.backref('message_history', lazy='dynamic', cascade="all, delete-orphan"))

@@ -2,458 +2,764 @@
 {% block content %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 <style>
     :root {
         --brand-color: {{ org.primary_color if (org.primary_color and org.primary_color.startswith('#')) else ('#' + org.primary_color if org.primary_color else '#4f46e5') }};
-        --brand-color-soft: var(--brand-color)15;
+        --brand-color-soft: {{ (org.primary_color if org.primary_color.startswith('#') else '#' + org.primary_color) if org.primary_color else '#4f46e5' }}15;
+        --brand-color-deep: {{ (org.primary_color if org.primary_color.startswith('#') else '#' + org.primary_color) if org.primary_color else '#4f46e5' }}ee;
         --font-main: 'Plus Jakarta Sans', sans-serif;
         --font-body: 'Inter', sans-serif;
+        --bg-light: #F8FAFC;
     }
-
-    body {
-        font-family: var(--font-body);
-        scroll-behavior: smooth;
-        overflow-x: hidden;
-    }
-
-    h1, h2, h3, h4, .font-heading {
-        font-family: var(--font-main);
-    }
-
-    .glass-nav {
-        background: rgba(255, 255, 255, 0.75);
-        backdrop-filter: blur(20px) saturate(180%);
-        -webkit-backdrop-filter: blur(20px) saturate(180%);
-    }
-
-    .product-card {
-        transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
-        border: 1px solid rgba(0, 0, 0, 0.05);
-    }
-
-    .product-card:hover {
-        transform: translateY(-12px);
-        box-shadow: 0 40px 80px -15px rgba(0, 0, 0, 0.1);
-        border-color: var(--brand-color-soft);
-    }
-
-    .image-slider {
-        display: flex;
-        transition: transform 0.5s ease-in-out;
-    }
-
-    .slider-dot.active {
-        background-color: var(--brand-color) !important;
-        width: 1.5rem;
-    }
-
-    #floating-cart {
-        transform: translateY(120px) scale(0.9);
-        transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    #floating-cart.visible {
-        transform: translateY(0) scale(1);
-    }
-
-    .hero-gradient {
-        background: linear-gradient(135deg, var(--brand-color) 0%, #000 100%);
-    }
-
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 4px;
-    }
-
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: var(--brand-color);
-        border-radius: 10px;
-    }
+    body { font-family: var(--font-body); background-color: var(--bg-light); color: #0f172a; -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+    h1, h2, h3, h4 { font-family: var(--font-main); letter-spacing: -0.03em; }
+    .glass-nav { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(226, 232, 240, 0.8); transition: all 0.3s ease; }
+    .brand-logo-container { width: 44px; height: 44px; border-radius: 14px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.03); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .brand-logo-container img { width: 100%; height: 100%; object-fit: contain; }
+    .ecom-card { background: white; border-radius: 1.25rem; border: 1px solid #f1f5f9; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; position: relative; }
+    .ecom-card:hover { transform: translateY(-10px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.08); border-color: var(--brand-color-soft); }
+    .image-container { position: relative; border-radius: 1.25rem 1.25rem 0 0; overflow: hidden; aspect-ratio: 1/1; background: #f8fafc; }
+    .image-container img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s ease; }
+    .ecom-card:hover .image-container img { transform: scale(1.08); }
+    .ribbon { position: absolute; top: 12px; left: 12px; z-index: 10; padding: 4px 10px; border-radius: 8px; font: 800 9px var(--font-main); text-transform: uppercase; letter-spacing: 0.05em; color: white; }
+    .ribbon-hot { background: #ef4444; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3); }
+    .ribbon-new { background: #10b981; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+    .product-actions { position: absolute; bottom: 15px; left: 15px; right: 15px; display: flex; gap: 8px; transform: translateY(20px); opacity: 0; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .ecom-card:hover .product-actions { transform: translateY(0); opacity: 1; }
+    .btn-action { flex: 1; height: 40px; border-radius: 10px; border: none; font-size: 10px; font-weight: 800; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-add { background: var(--brand-color); color: white; }
+    .btn-quick { background: #0f172a; color: white; }
+    .btn-disabled { background: #e2e8f0 !important; color: #94a3b8 !important; cursor: not-allowed !important; }
+    #zoom-container { position: relative; overflow: hidden; cursor: zoom-in; touch-action: none; user-select: none; -webkit-user-drag: none; width: 100%; display: flex; justify-content: center; align-items: center; border-radius: 1rem; }
+    #lightbox-img { pointer-events: none; will-change: transform; transition: transform 0.2s ease-out; }
+    #zoom-container.is-zoomed { cursor: zoom-out; }
+    .category-pill { white-space: nowrap; padding: 10px 22px; border-radius: 100px; background: white; border: 1px solid #e2e8f0; font-size: 13px; font-weight: 700; color: #64748b; transition: all 0.3s ease; cursor: pointer; }
+    .category-pill:hover { border-color: var(--brand-color); color: var(--brand-color); }
+    .category-pill.active { background: var(--brand-color); color: white; border-color: var(--brand-color); box-shadow: 0 10px 20px var(--brand-color-soft); }
+    #modalPanel { border-radius: 2rem 0 0 2rem; }
+    @media (max-width: 768px) { #modalPanel { border-radius: 2rem 2rem 0 0; } }
+    .input-field { width: 100%; background: #f8fafc; border: 2px solid #f1f5f9; border-radius: 14px; padding: 14px 18px; font-size: 14px; font-weight: 500; transition: all 0.2s; outline: none; }
+    .input-field:focus { border-color: var(--brand-color); background: white; box-shadow: 0 0 0 4px var(--brand-color-soft); }
+    .delivery-bar { background: #f0fdf4; border: 1px solid #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 10px; border-radius: 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .star-rating-input i { cursor: pointer; font-size: 1.5rem; color: #e2e8f0; transition: color 0.2s; }
+    .star-rating-input i.active { color: #fbbf24; }
+    .review-card { border-bottom: 1px solid #f1f5f9; padding: 1.5rem 0; }
+    .review-card:last-child { border-bottom: none; }
+    .verified-badge { background: #f0fdf4; color: #16a34a; font-size: 8px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+    #hero-progress-bar { box-shadow: 0 0 15px var(--brand-color); }
+    .shop-desc-container { position: relative; margin-bottom: 1.5rem; }
+    .shop-desc-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transition: all 0.5s ease; }
+    .shop-desc-text.expanded { -webkit-line-clamp: unset; display: block; }
+    .read-more-btn { display: none; background: var(--brand-color-soft); color: var(--brand-color); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; padding: 6px 12px; border-radius: 6px; margin-top: 8px; cursor: pointer; align-items: center; gap: 6px; transition: all 0.2s; border: 1px solid var(--brand-color-soft); }
+    .read-more-btn:hover { background: var(--brand-color); color: white; transform: translateY(-1px); }
+    @keyframes pulse-red { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    .fomo-pulse { animation: pulse-red 1.5s infinite; }
 </style>
 
-<div class="min-h-screen bg-[#FDFDFE] dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24">
-    {# Top Announcement Bar #}
-    <div class="bg-slate-900 dark:bg-indigo-600 text-white py-2.5 overflow-hidden">
-        <div class="flex items-center justify-center gap-2">
-            <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
-            <p class="text-[9px] font-black tracking-[0.3em] uppercase">Verified Secured Store: {{ org.name }}</p>
-        </div>
+<div class="min-h-screen pb-20">
+    <div class="bg-slate-950 text-white py-2.5 text-[10px] font-bold text-center tracking-widest uppercase px-4 flex items-center justify-center gap-4">
+        <span><i class="fas fa-truck-fast text-sky-400 mr-1.5"></i> Orders ship within 24hrs</span>
+        <span class="hidden md:inline-block opacity-30">|</span>
+        <span><i class="fas fa-shield-check text-emerald-400 mr-1.5"></i> 100% Secure Checkout</span>
     </div>
 
-    {# Navigation #}
-    <nav class="glass-nav sticky top-0 z-50 border-b border-slate-200/50 dark:border-slate-800/50">
-        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-            <div class="flex items-center gap-4">
-                {% if org.logo_path %}
-                <img src="{{ url_for('static', filename='uploads/logos/' + org.logo_path) }}" class="h-9 w-auto object-contain">
-                {% else %}
-                <div class="w-10 h-10 rounded-2xl flex items-center justify-center font-black text-white shadow-xl" style="background: linear-gradient(135deg, var(--brand-color), #000)">
-                    {{ org.name[0] }}
-                </div>
-                {% endif %}
-                <div class="flex flex-col">
-                    <span class="font-extrabold text-xl tracking-tighter leading-none">{{ org.name }}</span>
-                    {% if org.store_description %}
-                    <span class="text-[8px] font-black uppercase tracking-widest text-slate-400 mt-1">{{ org.store_description[:40] }}...</span>
+    <nav class="sticky top-0 z-[100] glass-nav">
+        <div class="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="brand-logo-container">
+                    {% if org.logo_path %}
+                    <img src="{{ org.logo_path }}" alt="{{ org.name }}">
+                    {% else %}
+                    <span class="text-xl font-black" style="color: var(--brand-color)">{{ org.name[0] }}</span>
                     {% endif %}
                 </div>
+                <div class="flex flex-col">
+                    <p class="text-[13px] md:text-base font-black uppercase tracking-tighter leading-none text-slate-900">{{ org.name }}</p>
+                    <span class="text-[8px] md:text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">Official Store <i class="fas fa-check-circle text-blue-500 text-[7px]"></i></span>
+                </div>
             </div>
-            <button onclick="toggleCart()" class="relative group p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800 transition-all hover:ring-2 ring-indigo-500/20">
-                <i class="fas fa-shopping-bag text-sm"></i>
-                <span id="nav-cart-count" class="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 hidden animate__animated animate__bounceIn">0</span>
-            </button>
+            <div class="flex-1 max-w-xl relative">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="storeSearch" placeholder="Search for products..." class="w-full bg-slate-100/50 border-none rounded-2xl py-3 pl-11 pr-4 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-slate-200 transition-all">
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleCart()" class="relative w-12 h-12 flex items-center justify-center bg-white border border-slate-200 rounded-2xl hover:border-slate-400 transition-all">
+                    <i class="fa-solid fa-cart-shopping text-slate-700 text-lg"></i>
+                    <span id="nav-cart-count" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white hidden">0</span>
+                </button>
+            </div>
         </div>
     </nav>
 
-    {# Hero Section #}
-    <header class="max-w-7xl mx-auto px-6 pt-12">
-        <div class="relative rounded-[3.5rem] hero-gradient text-white p-12 md:p-24 overflow-hidden shadow-2xl">
-            <div class="max-w-2xl relative z-10">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/10 mb-6 backdrop-blur-md">
-                    <span class="text-[10px] font-black uppercase tracking-widest text-white/80">Exclusive Collection 2026</span>
+    <header class="max-w-7xl mx-auto px-4 mt-6">
+        <div class="relative rounded-[2.5rem] bg-slate-900 overflow-hidden min-h-[320px] md:min-h-[450px] flex items-center px-8 md:px-16">
+            <div class="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-white/5 to-transparent"></div>
+            <div class="absolute -right-20 -top-20 w-80 h-80 rounded-full blur-[120px] opacity-40" style="background: var(--brand-color)"></div>
+            <div class="absolute -left-10 bottom-0 w-64 h-64 rounded-full blur-[100px] opacity-20" style="background: var(--brand-color)"></div>
+            <div class="relative z-10 max-w-2xl">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-white/10 text-white text-[10px] font-black uppercase tracking-[0.2em] mb-6">Direct From {{ org.name }}</span>
+                <h1 class="text-4xl md:text-7xl font-black text-white leading-[1.1] mb-6 uppercase tracking-tighter">{{ org.welcome_text or 'Elevate Your Daily Style.' }}</h1>
+                <div class="shop-desc-container max-w-lg">
+                    <p id="main-shop-desc" class="shop-desc-text text-slate-400 text-sm md:text-lg font-medium leading-relaxed">
+                        {{ org.store_description or 'Premium quality products curated specifically for you.' }}
+                    </p>
+                    <button id="desc-toggle-btn" onclick="toggleShopDescription()" class="read-more-btn">
+                        <span>Read More</span> <i class="fas fa-chevron-down text-[8px]"></i>
+                    </button>
                 </div>
-                <h1 class="text-6xl md:text-8xl font-black tracking-tight leading-[0.85] mb-8 animate__animated animate__fadeInUp">
-                    {{ org.welcome_text or 'Modern Shopping.' }}
-                </h1>
-                <p class="text-white/70 text-lg md:text-xl font-medium max-w-md mb-10 leading-relaxed">
-                    {{ org.store_description or 'Premium selections curated by ' + org.name }}
-                </p>
-                <div class="flex gap-4 items-center">
-                    <div class="flex -space-x-3">
-                        <img class="w-10 h-10 rounded-full border-4 border-slate-900" src="https://i.pravatar.cc/100?u=1" />
-                        <img class="w-10 h-10 rounded-full border-4 border-slate-900" src="https://i.pravatar.cc/100?u=2" />
-                    </div>
-                    <div class="text-xs">
-                        <p class="font-black text-white">4.9/5 Rating</p>
-                        <p class="text-white/50 font-bold">Trusted Store</p>
-                    </div>
+                <div class="flex flex-wrap gap-4 mt-8">
+                    <a href="#productGrid" class="bg-white text-slate-900 px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 transition-all">Shop Now</a>
+                    <button onclick="scrollToSection('partnerProgram')" class="border border-white/20 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-white/10 transition-all">Join Partners</button>
                 </div>
             </div>
-            <div class="absolute -right-20 -bottom-20 w-[500px] h-[500px] rounded-full opacity-40" style="background: var(--brand-color); filter: blur(110px);"></div>
+        </div>
+        <div class="flex gap-3 overflow-x-auto py-10 no-scrollbar" id="categoryContainer">
+            <div class="category-pill active" onclick="filterCategory('all', this)">Collection All</div>
+            <div class="category-pill" onclick="filterCategory('top', this)">Top Rated</div>
+            <div class="category-pill" onclick="filterCategory('new', this)">Just In</div>
         </div>
     </header>
 
-    {# Product Grid #}
-    <main class="max-w-7xl mx-auto px-6 py-20">
-        <div class="flex items-end justify-between mb-12">
-            <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.4em] mb-2" style="color: var(--brand-color)">Curated List</p>
-                <h2 class="text-4xl font-black tracking-tighter">New Arrivals</h2>
+    <main class="max-w-7xl mx-auto px-4">
+        <div class="flex items-center justify-between mb-10">
+            <h2 id="section-title" class="text-2xl font-black tracking-tight text-slate-900">Latest Arrivals</h2>
+            <div class="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <span id="product-count">{{ products|length }}</span> Items
             </div>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 md:gap-8" id="productGrid">
             {% for product in products %}
-            <div class="product-card group bg-white dark:bg-slate-900 rounded-[3rem] overflow-hidden flex flex-col">
-                <div class="relative aspect-square overflow-hidden bg-slate-50">
-                    <div class="image-slider h-full" id="slider-{{ product.id }}">
+                {% set approved_reviews = product.reviews | selectattr('is_approved', 'equalto', True) | list %}
+                {% set avg_r = (approved_reviews | sum(attribute='rating') / approved_reviews | length) | round(1) if approved_reviews | length > 0 else 0 %}
+                <div class="ecom-card product-node animate__animated animate__fadeIn"
+                    data-name="{{ product.name|lower }}"
+                    data-category="{{ (product.category or 'General')|lower }}"
+                    data-top="{{ 'true' if product.id in top_ids else 'false' }}"
+                    data-new="{{ 'true' if product.id in new_ids else 'false' }}">
+                    <div class="image-container">
+                        {% if product.id in top_ids %}<div class="ribbon ribbon-hot">Bestseller</div>
+                        {% elif product.id in new_ids %}<div class="ribbon ribbon-new">New</div>{% endif %}
                         {% if product.gallery %}
-                        {% for img in product.gallery %}
-                        <img src="{{ url_for('static', filename='uploads/products/' + img.image_path) }}" class="w-full h-full object-cover flex-shrink-0" loading="lazy">
-                        {% endfor %}
+                        <img src="{{ product.gallery[0].image_path }}" alt="{{ product.name }}" loading="lazy"
+                            onclick="openGallery('{{ product.name|e }}', '{{ product.price }}', '{{ product.stock_quantity }}', '{{ product.id }}', [{% for img in product.gallery %}'{{ img.image_path }}'{% if not loop.last %},{% endif %}{% endfor %}], '{{ (product.description or '')|e }}')">
                         {% else %}
-                        <img src="https://placehold.co/600x600?text=No+Image" class="w-full h-full object-cover">
+                        <div class="w-full h-full flex items-center justify-center bg-slate-100 text-slate-300"><i class="fas fa-image text-5xl"></i></div>
                         {% endif %}
-                    </div>
-                    {% if product.gallery|length > 1 %}
-                    <div class="absolute bottom-4 left-0 right-0 flex justify-center gap-1.5">
-                        {% for img in product.gallery %}
-                        <div class="slider-dot w-1.5 h-1.5 rounded-full bg-white/40 transition-all cursor-pointer {{ 'active' if loop.first }}" onclick="moveSlider('{{ product.id }}', {{ loop.index0 }})"></div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                    <div class="absolute top-6 left-6">
-                        {% if product.stock_quantity < 10 %}
-                        <div class="bg-red-500/90 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-2">
-                            <span class="w-1 h-1 bg-white rounded-full animate-ping"></span> Low Stock
+                        <div class="product-actions">
+                            {% if product.stock_quantity > 0 %}
+                                <button onclick="addToCart('{{ product.id }}', '{{ product.name|e }}', '{{ product.price }}', '{{ product.stock_quantity }}')" class="btn-action btn-add"><i class="fas fa-plus"></i> Bag</button>
+                                <button onclick="quickBuy('{{ product.id }}', '{{ product.name|e }}', '{{ product.price }}', '{{ product.stock_quantity }}')" class="btn-action btn-quick">Buy Now</button>
+                            {% else %}
+                                <button class="btn-action btn-disabled w-full" disabled>Sold Out</button>
+                            {% endif %}
                         </div>
-                        {% endif %}
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[9px] font-extrabold uppercase tracking-widest text-slate-400">{{ product.category or 'General' }}</span>
+                            {% if product.stock_quantity <= 5 and product.stock_quantity > 0 %}
+                            <span class="text-[8px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-md fomo-pulse">⚠️ Only {{ product.stock_quantity }} left</span>
+                            {% elif approved_reviews|length > 8 %}
+                            <span class="text-[8px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md"><i class="fas fa-shopping-bag"></i> {{ approved_reviews|length + 15 }} sold recently</span>
+                            {% elif product.stock_quantity <= 0 %}
+                            <span class="text-[8px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Out of Stock</span>
+                            {% else %}
+                            <span class="text-[8px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md live-viewer-tag" data-product-id="{{ product.id }}">
+                                <i class="fas fa-eye"></i> <span class="v-num">--</span> viewing
+                            </span>
+                            {% endif %}
+                        </div>
+                        <h3 class="text-[13px] font-bold text-slate-800 line-clamp-2 leading-tight mb-2 min-h-[2.5rem]">{{ product.name }}</h3>
+                        <p class="text-[10px] text-slate-500 line-clamp-2 mb-4 font-medium">{{ product.description }}</p>
+                        <div class="mt-auto flex items-end justify-between">
+                            <p class="text-lg font-black tracking-tighter">₦{{ "{:,.0f}".format(product.price) }}</p>
+                            <div class="flex gap-0.5 items-center">
+                                <i class="fas fa-star text-yellow-400 text-[8px]"></i>
+                                <span class="text-[9px] font-black text-slate-400 ml-1">{{ avg_r if avg_r > 0 else 'New' }}</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="p-8 flex flex-col flex-1">
-                    <h3 class="text-xl font-extrabold mb-1 tracking-tight text-slate-800 dark:text-white">{{ product.name }}</h3>
-                    <p class="text-slate-400 text-[10px] mb-4 font-bold uppercase tracking-widest">{{ product.category or 'Premium' }}</p>
-                    {% if product.description %}
-                    <p class="text-slate-500 text-xs line-clamp-2 mb-6 leading-relaxed">
-                        {{ product.description }}
-                    </p>
-                    {% endif %}
-                    <div class="mt-auto flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-4 rounded-3xl">
-                        <div class="flex flex-col">
-                            <span class="text-[9px] font-black text-slate-400 uppercase">Price</span>
-                            <span class="text-xl font-black tracking-tighter">₦{{ "{:,}".format(product.price) }}</span>
-                        </div>
-                        <button onclick="addToCart('{{ product.id }}', '{{ product.name|e }}', '{{ product.price }}', '{{ product.stock_quantity }}')" class="w-12 h-12 rounded-2xl flex items-center justify-center text-white transition-all active:scale-75 shadow-lg transform hover:rotate-6" style="background-color: var(--brand-color)">
-                            <i class="fas fa-plus"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
             {% endfor %}
         </div>
     </main>
 
-    {# Floating Cart #}
-    <div id="floating-cart" class="fixed bottom-8 right-8 z-[150] hidden">
-        <button onclick="toggleCart()" class="bg-slate-900 text-white pl-4 pr-8 py-4 rounded-full shadow-2xl flex items-center gap-4 font-black text-sm active:scale-95 transition-all">
-            <div class="w-10 h-10 rounded-full flex items-center justify-center text-xs" style="background-color: var(--brand-color)">
-                <i class="fas fa-shopping-bag"></i>
+    <section id="partnerProgram" class="max-w-7xl mx-auto px-4 mt-20">
+        <div class="bg-slate-950 rounded-[3.5rem] p-10 md:p-20 relative overflow-hidden text-center">
+            <div class="absolute -left-20 -top-20 w-96 h-96 bg-indigo-600/20 blur-[120px] rounded-full"></div>
+            <div class="absolute -right-20 -bottom-20 w-96 h-96 bg-sky-500/10 blur-[120px] rounded-full"></div>
+            <div class="relative z-10">
+                <span class="text-indigo-400 text-[10px] font-black uppercase tracking-[0.4em] mb-6 block">Profit Sharing Program</span>
+                <h2 class="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter mb-8 leading-none">Become a <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-sky-400">Store Partner</span></h2>
+                <p class="text-slate-400 text-sm md:text-xl max-w-2xl mx-auto mb-12 font-medium">Share your unique link. For every 10 people who order through you, unlock <span class="text-white">Gold Status</span>.</p>
+                <div class="max-w-xl mx-auto">
+                    <div id="hero-partner-stats" class="{% if not ref_phone %}hidden{% endif %} mb-10 bg-white/5 backdrop-blur-md p-8 rounded-[2.5rem] border border-white/10">
+                        <p class="text-[10px] uppercase font-black text-indigo-300 mb-4">Partner Dashboard: <span id="hero-ref-phone" class="text-white">{{ ref_phone }}</span></p>
+                        <div class="flex items-end justify-between mb-4">
+                            <div><h4 id="hero-referral-count" class="text-6xl font-black text-white leading-none">{{ referral_count or 0 }}</h4><p class="text-[10px] font-black text-slate-500 uppercase mt-2">Verified Referrals</p></div>
+                            <div class="text-right"><span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Next Milestone</span><p class="text-white font-black">10 Orders</p></div>
+                        </div>
+                        <div class="w-full bg-white/5 h-3 rounded-full overflow-hidden p-0.5 border border-white/5">
+                            <div id="hero-progress-bar" class="bg-gradient-to-r from-indigo-500 to-sky-400 h-full rounded-full transition-all duration-1000" style="width: {{ ((referral_count / 10) * 100) if referral_count and referral_count < 10 else (100 if referral_count and referral_count >= 10 else 0) }}%"></div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <input type="tel" id="partnerPhone" placeholder="Enter WhatsApp Number" class="flex-1 bg-white/10 border-2 border-white/10 rounded-2xl px-6 py-5 text-white font-bold outline-none focus:border-indigo-500 transition-all">
+                        <button id="generateBtn" onclick="generateReferral()" class="bg-indigo-600 text-white px-10 py-5 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-500 transition-all">Get My Link</button>
+                    </div>
+                    <div id="referralResult" class="mt-8 hidden animate__animated animate__fadeIn">
+                        <div class="flex items-center gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                            <input type="text" id="referralUrl" readonly class="bg-transparent border-none text-sky-400 text-xs flex-1 px-4 font-mono outline-none">
+                            <button onclick="copyReferral()" class="bg-white/10 text-white w-12 h-12 rounded-xl flex items-center justify-center"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="text-left">
-                <p class="text-[9px] uppercase tracking-widest text-slate-400 leading-none mb-1">Items: <span id="cart-item-count">0</span></p>
-                <p id="cart-total-float" class="text-base tracking-tighter">₦0.00</p>
+        </div>
+    </section>
+
+    <footer class="mt-32 pt-20 pb-10 bg-white border-t border-slate-100">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-16 mb-20">
+                <div class="md:col-span-5">
+                    <div class="flex items-center gap-3 mb-8">
+                        <div class="brand-logo-container !w-10 !h-10">{% if org.logo_path %}<img src="{{ org.logo_path }}">{% endif %}</div>
+                        <span class="text-xl font-black uppercase tracking-tighter">{{ org.name }}</span>
+                    </div>
+                    <p class="text-slate-500 text-sm leading-relaxed mb-8 border-l-2 border-slate-100 pl-4">
+                        {{ org.store_description or 'Verified QuikFlo Merchant' }}
+                    </p>
+                    <div class="flex gap-4">
+                        <a href="#" class="w-11 h-11 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-all"><i class="fab fa-instagram"></i></a>
+                        <a href="https://wa.me/{{ org.whatsapp_number or org.phone }}" class="w-11 h-11 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white transition-all"><i class="fab fa-whatsapp"></i></a>
+                    </div>
+                </div>
+                <div class="md:col-span-2">
+                    <h4 class="font-black text-[10px] uppercase tracking-[0.2em] text-slate-900 mb-8">Quick Links</h4>
+                    <ul class="space-y-4 text-sm font-bold text-slate-500">
+                        <li><a href="#" class="hover:text-slate-900">Catalog</a></li>
+                        <li><a href="#" class="hover:text-slate-900">Best Sellers</a></li>
+                        <li><a href="#" class="hover:text-slate-900">Track Order</a></li>
+                    </ul>
+                </div>
+                <div class="md:col-span-2">
+                    <h4 class="font-black text-[10px] uppercase tracking-[0.2em] text-slate-900 mb-8">Support</h4>
+                    <ul class="space-y-4 text-sm font-bold text-slate-500">
+                        <li><a href="#" class="hover:text-slate-900">Shipping Policy</a></li>
+                        <li><a href="#" class="hover:text-slate-900">Refunds</a></li>
+                        <li><a href="https://wa.me/{{ org.whatsapp_number or org.phone }}" class="hover:text-slate-900">Contact Us</a></li>
+                    </ul>
+                </div>
+                <div class="md:col-span-3">
+                    <div class="bg-slate-50 p-8 rounded-3xl border border-slate-100">
+                        <h4 class="font-black text-[10px] uppercase tracking-[0.2em] text-slate-900 mb-4">Secure Payments</h4>
+                        <div class="flex gap-3 mb-6"><i class="fab fa-cc-visa text-2xl text-slate-300"></i><i class="fab fa-cc-mastercard text-2xl text-slate-300"></i><i class="fas fa-shield-check text-2xl text-slate-300"></i></div>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Transactions are encrypted and processed securely by QuikFlo.</p>
+                    </div>
+                </div>
             </div>
+            <div class="pt-10 border-t border-slate-50 flex flex-col md:flex-row justify-between items-center gap-6">
+                <p class="text-slate-400 text-[10px] font-black uppercase tracking-widest">© 2026 {{ org.name }}. Powered by QuikFlo SaaS</p>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div><span class="text-[10px] font-black uppercase tracking-widest text-slate-400">System Online</span></div>
+            </div>
+        </div>
+    </footer>
+
+    <div id="floating-cart" class="fixed bottom-8 right-6 left-6 md:left-auto md:right-10 z-[150] hidden animate__animated animate__slideInUp">
+        <button onclick="toggleCart()" class="w-full md:w-80 bg-slate-950 p-4 rounded-2xl shadow-2xl flex items-center justify-between border border-white/10">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center relative shadow-lg" style="background: var(--brand-color)"><i class="fas fa-shopping-bag text-white"></i><span id="float-count-badge" class="absolute -top-2 -right-2 bg-white text-slate-950 text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-slate-950">0</span></div>
+                <div class="text-left"><p class="text-[9px] uppercase font-black text-slate-500">Cart Total</p><p id="float-total-price" class="text-base font-black text-white">₦0</p></div>
+            </div>
+            <i class="fas fa-chevron-right text-white/30 text-sm"></i>
         </button>
     </div>
 
-    {# Checkout Modal #}
-    <div id="checkoutModal" class="fixed inset-0 z-[200] hidden">
-        <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-xl transition-opacity duration-500" onclick="toggleCart()"></div>
-        <div id="modalPanel" class="absolute bottom-0 right-0 md:top-0 md:max-w-[500px] w-full bg-white dark:bg-slate-900 md:rounded-l-[4rem] p-8 md:p-12 transform translate-x-full transition-all duration-700 flex flex-col h-full overflow-y-auto">
-            <div class="flex justify-between items-center mb-10">
-                <div>
-                    <h3 class="text-3xl font-black tracking-tighter">Your Bag</h3>
-                    <p class="text-xs text-slate-400 font-bold uppercase tracking-widest">Secured Checkout</p>
-                </div>
-                <button onclick="toggleCart()" class="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center">
-                    <i class="fas fa-times text-xs"></i>
-                </button>
+    <div id="lightbox" class="fixed inset-0 z-[400] bg-slate-950 hidden flex-col items-center overflow-y-auto p-4 md:p-8 backdrop-blur-2xl transition-all">
+        <div class="w-full flex justify-between items-center z-[500] max-w-7xl mb-8">
+            <div class="flex flex-col"><p id="lightbox-product-name" class="text-white font-black text-lg uppercase"></p><p id="image-counter" class="text-slate-500 text-[10px] font-black uppercase mt-1"></p></div>
+            <div class="flex items-center gap-3">
+                <button onclick="shareProduct()" class="w-12 h-12 rounded-2xl bg-white/5 text-white flex items-center justify-center hover:bg-emerald-500 transition-all"><i class="fab fa-whatsapp"></i></button>
+                <button onclick="closeGallery()" class="w-12 h-12 rounded-2xl bg-white/10 text-white flex items-center justify-center hover:bg-white/20 transition-all"><i class="fas fa-times"></i></button>
             </div>
-
-            <div id="cart-items" class="flex-none space-y-4 pr-2 mb-8"></div>
-
-            <form action="{{ url_for('storefront.place_order', slug=org.slug) }}" method="POST" class="space-y-6 pb-12" id="checkoutForm">
-                <input type="hidden" name="cart_data" id="cart_data_input">
-                <input type="hidden" name="lat" id="lat_input">
-                <input type="hidden" name="lng" id="lng_input">
-
-                <div class="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-[2.5rem] space-y-4">
-                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2">Contact & Delivery</p>
-
-                    <input type="text" name="name" id="customer_name_input" required placeholder="Full Name" class="w-full bg-white dark:bg-slate-900 border-none rounded-2xl p-5 text-sm font-bold shadow-sm focus:ring-2 ring-indigo-500 outline-none">
-
-                    <input type="tel" name="phone" id="phone_input" required placeholder="WhatsApp Number" class="w-full bg-white dark:bg-slate-900 border-none rounded-2xl p-5 text-sm font-bold shadow-sm focus:ring-2 ring-indigo-500 outline-none">
-
-                    <button type="button" onclick="getLocation()" id="locationBtn" class="w-full flex items-center justify-between bg-white dark:bg-slate-900 p-5 rounded-2xl text-sm font-bold shadow-sm hover:bg-indigo-50 transition-all border-2 border-slate-200">
-                        <span id="locationStatus">Pin Delivery Spot</span>
-                        <i class="fas fa-location-arrow text-indigo-500"></i>
-                    </button>
-
-                    <input type="text" name="address" required placeholder="Street Address / House No." class="w-full bg-white dark:bg-slate-900 border-none rounded-2xl p-5 text-sm font-bold shadow-sm focus:ring-2 ring-indigo-500 outline-none">
-                </div>
-
-                {# Settlement Details Section #}
-                {% if org.bank_name and org.account_number %}
-                <div class="bg-indigo-50 dark:bg-indigo-900/20 p-6 rounded-[2.5rem] border border-indigo-100 dark:border-indigo-800/50">
-                    <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-3 ml-2">Transfer Settlement Details</p>
-                    <div class="space-y-2">
-                        <div class="flex justify-between items-center">
-                            <span class="text-[10px] font-bold text-slate-500">Bank Name</span>
-                            <span class="text-[11px] font-black uppercase text-slate-800 dark:text-indigo-200">{{ org.bank_name }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-[10px] font-bold text-slate-500">Account Number</span>
-                            <div class="flex items-center gap-2">
-                                <span id="acc_num_val" class="text-sm font-black tracking-widest text-slate-900 dark:text-white">{{ org.account_number }}</span>
-                                <button type="button" onclick="copyToClipboard('{{ org.account_number }}')" class="p-2 hover:bg-white rounded-lg transition-colors text-indigo-500 active:scale-90">
-                                    <i class="far fa-copy text-xs"></i>
-                                </button>
-                            </div>
-                        </div>
-                        {% if org.account_name %}
-                        <div class="flex justify-between items-center">
-                            <span class="text-[10px] font-bold text-slate-500">Account Name</span>
-                            <span class="text-[11px] font-black text-slate-800 dark:text-indigo-200">{{ org.account_name }}</span>
-                        </div>
-                        {% endif %}
+        </div>
+        <div class="relative w-full max-w-4xl flex flex-col md:flex-row items-center justify-center gap-8 mb-12">
+            <div class="relative w-full flex-1 flex items-center justify-center group">
+                <button onclick="changeSlide(-1)" class="absolute left-0 w-14 h-14 rounded-full bg-white/5 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"><i class="fas fa-chevron-left"></i></button>
+                <div id="zoom-container">
+                    <img id="lightbox-img" class="max-w-full max-h-[50vh] object-contain rounded-2xl">
+                    <div class="absolute bottom-4 right-4 bg-black/50 text-white text-[8px] px-3 py-1.5 rounded-full md:hidden flex items-center gap-1.5 pointer-events-none">
+                        <i class="fas fa-search-plus"></i> Hold to zoom
                     </div>
                 </div>
-                {% endif %}
-
-                <div class="pt-4">
-                    <div class="flex justify-between items-end">
-                        <span class="text-sm font-black uppercase tracking-widest mb-1">Total to Pay</span>
-                        <span id="calc_total" class="text-4xl font-black tracking-tighter" style="color: var(--brand-color)">₦0.00</span>
+                <button onclick="changeSlide(1)" class="absolute right-0 w-14 h-14 rounded-full bg-white/5 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"><i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div class="w-full md:w-80 space-y-4">
+                <div id="thumb-strip" class="flex md:grid md:grid-cols-3 gap-3 overflow-x-auto no-scrollbar py-2"></div>
+                <div class="bg-white p-6 rounded-[2.5rem] shadow-2xl">
+                    <div id="lightbox-fomo-tag" class="mb-4"></div>
+                    <p id="lightbox-full-desc" class="text-slate-500 text-xs leading-relaxed mb-6 font-medium"></p>
+                    <button id="lightbox-add-btn" class="w-full bg-slate-900 text-white h-14 rounded-2xl font-black text-[11px] uppercase">Add to Bag</button>
+                </div>
+            </div>
+        </div>
+        <div class="w-full max-w-4xl bg-white rounded-[3rem] p-8 md:p-12 mb-20">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-12">
+                <div class="md:col-span-4">
+                    <h3 class="text-xl font-black uppercase mb-4">Customer Reviews</h3>
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="text-5xl font-black text-slate-900" id="avg-rating-value">0.0</div>
+                        <div>
+                            <div class="flex text-yellow-400 text-sm mb-1" id="avg-rating-stars"></div>
+                            <p class="text-[10px] font-black text-slate-400 uppercase" id="total-reviews-count">0 Reviews</p>
+                        </div>
                     </div>
                 </div>
-                <button type="submit" id="submitBtn" class="w-full py-7 rounded-[2.5rem] text-white font-black uppercase tracking-[0.3em] shadow-2xl transition-all flex items-center justify-center gap-4" style="background: linear-gradient(135deg, var(--brand-color), #000)">
-                    <span>Place Order</span>
-                    <i class="fas fa-arrow-right text-xs"></i>
-                </button>
-            </form>
+                <div class="md:col-span-8 border-t md:border-t-0 md:border-l border-slate-100 md:pl-12 pt-8 md:pt-0">
+                    <div class="flex justify-between items-center mb-8"><h4 class="font-black text-xs uppercase">Feed</h4><button onclick="toggleReviewForm()" class="text-indigo-600 font-black text-[10px] uppercase">Write A Review</button></div>
+                    <div id="review-form" class="hidden mb-12 bg-slate-50 p-6 rounded-3xl border border-slate-100">
+                        <p class="text-[9px] font-black text-slate-400 uppercase mb-4">Verification required: Only buyers with confirmed payments can review.</p>
+                        <div class="flex items-center justify-between mb-4"><span class="text-[10px] font-black uppercase text-slate-900">Your Rating</span><div class="star-rating-input flex gap-1" id="input-stars"><i class="fas fa-star" data-val="1"></i><i class="fas fa-star" data-val="2"></i><i class="fas fa-star" data-val="3"></i><i class="fas fa-star" data-val="4"></i><i class="fas fa-star" data-val="5"></i></div></div>
+                        <input type="text" id="rev_name" placeholder="Full Name" class="input-field mb-3 !bg-white">
+                        <input type="tel" id="rev_phone" placeholder="Phone used for Order" class="input-field mb-3 !bg-white">
+                        <textarea id="rev_comment" placeholder="Your experience..." class="input-field h-24 resize-none !bg-white mb-4"></textarea>
+                        <button onclick="submitReview()" id="rev-submit-btn" class="w-full bg-slate-900 text-white py-4 rounded-2xl font-black text-[10px] uppercase">Post Verified Review</button>
+                    </div>
+                    <div id="reviews-list" class="space-y-6"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="checkoutModal" class="fixed inset-0 z-[300] hidden">
+        <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-md" onclick="toggleCart()"></div>
+        <div id="modalPanel" class="absolute bottom-0 right-0 md:top-0 md:w-[500px] w-full bg-white md:h-full p-8 transform translate-x-full transition-transform duration-500 flex flex-col shadow-2xl overflow-y-auto">
+            <div class="flex items-center justify-between mb-8 flex-shrink-0">
+                <div><h3 class="text-2xl font-black tracking-tighter">My Shopping Bag</h3><p class="text-[10px] font-black text-slate-400 uppercase mt-1">Direct Checkout</p></div>
+                <button onclick="toggleCart()" class="w-12 h-12 flex items-center justify-center bg-slate-100 rounded-2xl text-slate-500"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="delivery-bar"><i class="fas fa-clock text-emerald-500 animate-pulse"></i> Next-day dispatch.</div>
+            <div id="cart-list" class="flex-[1_1_0%] min-h-0 overflow-y-auto space-y-4 no-scrollbar pr-2 pb-4"></div>
+            <div id="orderFormContainer" class="mt-4 pt-4 border-t border-slate-100 space-y-4 flex-shrink-0">
+                <div class="space-y-3">
+                    <input type="text" id="cust_name" placeholder="Full Name" class="input-field">
+                    <input type="tel" id="cust_phone" placeholder="WhatsApp Number" class="input-field">
+                    <textarea id="cust_address" placeholder="Delivery Address" class="input-field h-24 resize-none py-4"></textarea>
+                </div>
+                <div class="bg-slate-950 p-6 rounded-[2rem] mt-6">
+                    <div class="flex justify-between items-center mb-6"><span class="text-slate-400 text-[10px] font-black uppercase">Grand Total</span><span id="grand-total" class="text-3xl font-black text-white tracking-tighter">₦0</span></div>
+                    <button id="submitBtn" onclick="submitOrder()" class="w-full py-5 rounded-2xl text-white font-black uppercase text-xs tracking-widest shadow-xl" style="background: var(--brand-color)">Complete Order</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-    let cart = [];
+    let basket = [];
+    let currentGallery = [];
+    let currentIdx = 0;
+    let currentProductData = {};
+    let selectedReviewRating = 0;
 
-    // GEOLOCATION LOGIC - FIXED
-    function getLocation() {
-        const btn = document.getElementById('locationBtn');
-        const status = document.getElementById('locationStatus');
-
-        if (navigator.geolocation) {
-            status.innerText = "Accessing GPS...";
-            btn.classList.add('animate-pulse');
-
-            // Added explicit options for high accuracy
-            const geoOptions = {
-                enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 0
-            };
-
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    document.getElementById('lat_input').value = position.coords.latitude;
-                    document.getElementById('lng_input').value = position.coords.longitude;
-
-                    status.innerText = "Spot Pinned ✓";
-                    status.style.color = "#10b981";
-                    btn.classList.remove('animate-pulse');
-                    btn.style.borderColor = "#10b981";
-                    btn.style.borderWidth = "2px";
-                },
-                (error) => {
-                    btn.classList.remove('animate-pulse');
-                    if(error.code == 1) status.innerText = "Location Denied";
-                    else if(error.code == 2) status.innerText = "GPS Unavailable";
-                    else status.innerText = "GPS Timeout";
-                    console.warn("Geolocation error:", error);
-                },
-                geoOptions
-            );
-        } else {
-            status.innerText = "GPS Not Supported";
-        }
-    }
-
-    function copyToClipboard(text) {
-        navigator.clipboard.writeText(text).then(() => {
-            const Toast = Swal.mixin({
-                toast: true,
-                position: 'top-end',
-                showConfirmButton: false,
-                timer: 2000,
-                timerProgressBar: true,
-                background: '#0f172a',
-                color: '#ffffff'
-            });
-            Toast.fire({
-                icon: 'success',
-                title: 'Account number copied!'
-            });
-        });
-    }
-
-    function moveSlider(productId, index) {
-        const slider = document.getElementById(`slider-${productId}`);
-        const dots = slider.parentElement.querySelectorAll('.slider-dot');
-        slider.style.transform = `translateX(-${index * 100}%)`;
-        dots.forEach((dot, i) => { dot.classList.toggle('active', i === index); });
-    }
-
-    function addToCart(id, name, price, stock) {
-        const existing = cart.find(item => item.id === id);
-        if (existing) {
-            if (existing.qty < stock) existing.qty++;
-        } else {
-            cart.push({ id, name, price: parseFloat(price), qty: 1, stock: parseInt(stock) });
-        }
-        renderCart();
-        showFloatingCart();
-    }
-
-    function renderCart() {
-        const container = document.getElementById('cart-items');
-        const navCount = document.getElementById('nav-cart-count');
-        const floatCount = document.getElementById('cart-item-count');
-        container.innerHTML = '';
-        let total = 0;
-        let itemsCount = 0;
-
-        if (cart.length === 0) {
-            container.innerHTML = `<div class="text-center py-20"><i class="fas fa-shopping-bag text-4xl text-slate-200 mb-4"></i><p class="text-slate-400 font-bold uppercase text-[10px] tracking-widest">Your bag is empty</p></div>`;
-        }
-
-        cart.forEach((item, index) => {
-            total += item.price * item.qty;
-            itemsCount += item.qty;
-            container.innerHTML += `
-                <div class="flex items-center gap-5 bg-slate-50 dark:bg-slate-800/50 p-5 rounded-[2rem]">
-                    <div class="flex-1 min-w-0 text-left">
-                        <p class="font-black text-sm tracking-tight truncate text-slate-900 dark:text-white">${item.name}</p>
-                        <p class="text-xs font-bold" style="color: var(--brand-color)">₦${item.price.toLocaleString()}</p>
-                    </div>
-                    <div class="flex items-center bg-white dark:bg-slate-700 rounded-2xl p-1 shadow-sm">
-                        <button type="button" onclick="updateQty(${index}, -1)" class="w-8 h-8 flex items-center justify-center font-bold text-slate-400">-</button>
-                        <span class="w-8 text-center text-xs font-black">${item.qty}</span>
-                        <button type="button" onclick="updateQty(${index}, 1)" class="w-8 h-8 flex items-center justify-center font-bold text-slate-400">+</button>
-                    </div>
-                </div>`;
-        });
-
-        const formattedTotal = '₦' + total.toLocaleString();
-        document.getElementById('calc_total').innerText = formattedTotal;
-        document.getElementById('cart-total-float').innerText = formattedTotal;
-        floatCount.innerText = itemsCount;
-        navCount.innerText = itemsCount;
-        navCount.classList.toggle('hidden', itemsCount === 0);
-        document.getElementById('cart_data_input').value = JSON.stringify(cart);
-    }
-
-    function updateQty(index, change) {
-        cart[index].qty += change;
-        if (cart[index].qty <= 0) cart.splice(index, 1);
-        else if (cart[index].qty > cart[index].stock) cart[index].qty = cart[index].stock;
-        renderCart();
-        if (cart.length === 0) {
-            setTimeout(() => toggleCart(), 500);
-            showFloatingCart();
-        }
-    }
-
-    function showFloatingCart() {
-        const float = document.getElementById('floating-cart');
-        if (cart.length > 0) {
-            float.classList.remove('hidden');
-            setTimeout(() => float.classList.add('visible'), 10);
-        } else {
-            float.classList.remove('visible');
-            setTimeout(() => float.classList.add('hidden'), 500);
-        }
-    }
-
-    function toggleCart() {
-        const modal = document.getElementById('checkoutModal');
-        const panel = document.getElementById('modalPanel');
-        if (modal.classList.contains('hidden')) {
-            modal.classList.remove('hidden');
-            setTimeout(() => panel.classList.remove('translate-x-full'), 10);
-            document.body.style.overflow = 'hidden';
-        } else {
-            panel.classList.add('translate-x-full');
-            setTimeout(() => { modal.classList.add('hidden'); document.body.style.overflow = 'auto'; }, 700);
-        }
-    }
-
-    document.getElementById('phone_input').addEventListener('blur', function () {
-        let val = this.value.replace(/\D/g, '');
-        if (val.startsWith('0')) val = '234' + val.substring(1);
-        this.value = val;
+    window.addEventListener('DOMContentLoaded', () => {
+        setupCategories();
+        setupCountdown();
+        setupReviewStars();
+        setupZoomSystem();
+        initShopDescription();
+        initLiveViewers();
+        setInterval(animateLiveViewers, 5000);
+        const savedPhone = localStorage.getItem('quikflo_buyer_phone');
+        if(savedPhone) { document.getElementById('rev_phone').value = savedPhone; }
+        const urlParams = new URLSearchParams(window.location.search);
+        const referralId = urlParams.get('ref');
+        if (referralId) { localStorage.setItem('quikflo_referral_id', referralId); updatePartnerUI(referralId); }
     });
 
-    document.getElementById('checkoutForm').onsubmit = function () {
-        if (cart.length === 0) {
-            Swal.fire('Error', 'Your bag is empty!', 'error');
-            return false;
+    function getSeededViewers(productId) {
+        let hash = 0;
+        for (let i = 0; i < productId.length; i++) {
+            hash = productId.charCodeAt(i) + ((hash << 5) - hash);
         }
+        let base = Math.abs(hash % 20) + 8;
+        const hour = new Date().getHours();
+        if (hour >= 0 && hour <= 6) { base = Math.max(1, Math.floor(base * 0.2)); }
+        else if (hour >= 18 && hour <= 23) { base = Math.floor(base * 1.3); }
+        return base;
+    }
+
+    function initLiveViewers() {
+        document.querySelectorAll('.live-viewer-tag').forEach(tag => {
+            const pid = tag.getAttribute('data-product-id');
+            const initial = getSeededViewers(pid);
+            const numEl = tag.querySelector('.v-num');
+            if(numEl) numEl.innerText = initial;
+        });
+    }
+
+    function animateLiveViewers() {
+        document.querySelectorAll('.live-viewer-tag').forEach(tag => {
+            const numEl = tag.querySelector('.v-num');
+            if(!numEl) return;
+            let current = parseInt(numEl.innerText);
+            let rand = Math.random();
+            let change = 0;
+            if (rand > 0.85) change = 1;
+            else if (rand < 0.15) change = -1;
+            let next = Math.max(2, Math.min(50, current + change));
+            numEl.innerText = next;
+        });
+    }
+
+    function initShopDescription() {
+        const descEl = document.getElementById('main-shop-desc');
+        const btn = document.getElementById('desc-toggle-btn');
+        if (descEl && btn) {
+            let text = descEl.innerText.trim();
+            text = text.replace(/you have a href.*?(?=[\s.]|$)/gi, '');
+            descEl.innerText = text;
+            if (text.length > 180) {
+                btn.style.display = 'inline-flex';
+                descEl.classList.add('shop-desc-text');
+            } else {
+                btn.style.display = 'none';
+                descEl.classList.remove('shop-desc-text');
+            }
+        }
+    }
+
+    function toggleShopDescription() {
+        const desc = document.getElementById('main-shop-desc');
+        const btn = document.getElementById('desc-toggle-btn');
+        const isExpanded = desc.classList.toggle('expanded');                         btn.innerHTML = isExpanded ?
+            `<span>Show Less</span> <i class="fas fa-chevron-up text-[8px]"></i>` :
+            `<span>Read More</span> <i class="fas fa-chevron-down text-[8px]"></i>`;
+    }
+
+    function addToCart(id, name, price, stock, quiet = false) {
+        const stockInt = parseInt(stock);
+        if (stockInt <= 0) {                                                              Swal.fire({ title: 'Sold Out', text: 'This item is currently unavailable.', icon: 'error' });                                                               return;
+        }                                                                             const item = basket.find(x => x.id === id);
+        if (item) {
+            if (item.qty < stockInt) { item.qty++; }                                      else {
+                Swal.fire({ title: 'Limit Reached', text: 'No more stock available for this item.', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });                                                          return;
+            }
+        }
+        else { basket.push({ id, name, price: parseFloat(price), qty: 1, stock: stockInt }); }
+        updateUI();
+        if(!quiet) Swal.fire({ title: 'Added to Bag', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });              }
+
+    function quickBuy(id, name, price, stock) {
+        if(parseInt(stock) <= 0) return;                                              addToCart(id, name, price, stock, true);
+        toggleCart();
+    }
+                                                                                  function openGallery(name, price, stock, id, images, description) {
+        currentProductData = { name, price, id, stock: parseInt(stock) };
+        currentGallery = images.length > 0 ? images : [`https://placehold.co/800x800?text=${name}`];                                                                document.getElementById('lightbox-product-name').innerText = name;
+        document.getElementById('lightbox-full-desc').innerText = description;        const fomoTag = document.getElementById('lightbox-fomo-tag');
+        const addBtn = document.getElementById('lightbox-add-btn');           
+        if (currentProductData.stock <= 0) {                                              fomoTag.innerHTML = `<span class="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-100 px-3 py-1 rounded-full">Temporarily Out of Stock</span>`;
+            addBtn.innerText = "Sold Out";                                                addBtn.disabled = true;
+            addBtn.className = "w-full bg-slate-200 text-slate-400 h-14 rounded-2xl font-black text-[11px] uppercase cursor-not-allowed";
+        } else {                                                                          addBtn.disabled = false;
+            addBtn.className = "w-full bg-slate-900 text-white h-14 rounded-2xl font-black text-[11px] uppercase";
+            addBtn.innerText = "Add to Bag";                                              addBtn.onclick = () => { addToCart(id, name, price, stock); closeGallery(); };
+            if (currentProductData.stock < 6) {
+                fomoTag.innerHTML = `<span class="text-[10px] font-black text-red-600 uppercase tracking-widest bg-red-50 px-3 py-1 rounded-full fomo-pulse">Hurry! Only ${currentProductData.stock} pieces left</span>`;
+            } else {
+                const viewers = getSeededViewers(id);                                         fomoTag.innerHTML = `<span class="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full"><i class="fas fa-eye"></i> <span class="v-num">${viewers}</span> people viewing</span>`;
+            }
+        }                                                                             const thumbStrip = document.getElementById('thumb-strip');
+        thumbStrip.innerHTML = currentGallery.map((img, idx) => `
+            <div onclick="updateMainImage(${idx})" class="thumb-item w-16 h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === 0 ? 'border-indigo-500 scale-110' : 'opacity-50'}">
+                <img src="${img}" class="w-full h-full object-cover">                     </div>`).join('');
+        updateMainImage(0);                                                           loadReviews(id);                                                              document.getElementById('lightbox').classList.replace('hidden', 'flex');                                                                                    document.body.style.overflow = 'hidden';
+    }
+
+    function setupZoomSystem() {
+        const container = document.getElementById('zoom-container');                  const img = document.getElementById('lightbox-img');
+        let isTouching = false;                                                       container.onmousemove = (e) => {
+            if (window.innerWidth > 768) {                                                    const rect = container.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;                       const y = ((e.clientY - rect.top) / rect.height) * 100;
+                img.style.transformOrigin = `${x}% ${y}%`;
+                img.style.transform = "scale(2.5)";
+                container.classList.add('is-zoomed');
+            }
+        };
+        container.onmouseleave = () => { if (window.innerWidth > 768) resetZoom(); };
+        container.ontouchstart = (e) => { if (window.innerWidth <= 768) { isTouching = true; img.style.transform = "scale(2)"; } };
+        container.ontouchmove = (e) => {
+            if (isTouching && window.innerWidth <= 768) {
+                const touch = e.touches[0];
+                const rect = container.getBoundingClientRect();                               const x = ((touch.clientX - rect.left) / rect.width) * 100;
+                const y = ((touch.clientY - rect.top) / rect.height) * 100;
+                const clampX = Math.max(0, Math.min(100, x));
+                const clampY = Math.max(0, Math.min(100, y));
+                img.style.transformOrigin = `${clampX}% ${clampY}%`;
+                e.preventDefault();
+            }
+        };
+        container.ontouchend = () => { if (window.innerWidth <= 768) { isTouching = false; resetZoom(); } };
+        function resetZoom() { if(img) { img.style.transform = "scale(1)"; img.style.transformOrigin = "center center"; } if(container) container.classList.remove('is-zoomed'); }
+    }
+
+    function scrollToSection(id) {
+        const el = document.getElementById(id);
+        if(el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function setupCategories() {
+        const container = document.getElementById('categoryContainer');
+        const nodes = document.querySelectorAll('.product-node');
+        const categories = new Set();
+        nodes.forEach(n => { const c = n.getAttribute('data-category'); if(c && c !== 'general') categories.add(c); });
+        categories.forEach(cat => {
+            const pill = document.createElement('div');
+            pill.className = 'category-pill';
+            pill.innerText = cat.charAt(0).toUpperCase() + cat.slice(1);
+            pill.onclick = (e) => filterCategory(cat, e.target);
+            container.appendChild(pill);
+        });
+    }
+
+    function setupCountdown() {
+        function updateTimer() {
+            const now = new Date();
+            const tomorrow = new Date();
+            tomorrow.setHours(24, 0, 0, 0);
+            const diff = tomorrow - now;                                                  const h = Math.floor(diff / 3600000).toString().padStart(2, '0');
+            const m = Math.floor((diff % 3600000) / 60000).toString().padStart(2, '0');
+            const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
+            const el = document.getElementById('countdown-timer');
+            if(el) el.innerText = `${h}:${m}:${s}`;
+        }
+        setInterval(updateTimer, 1000); updateTimer();
+    }
+
+    function filterCategory(type, element) {                                          document.querySelectorAll('.category-pill').forEach(p => p.classList.remove('active'));                                                                     element.classList.add('active');
+        const nodes = document.querySelectorAll('.product-node');
+        let visibleCount = 0;
+        nodes.forEach(node => {                                                           const nTop = node.getAttribute('data-top') === 'true';
+            const nNew = node.getAttribute('data-new') === 'true';
+            const nCat = node.getAttribute('data-category');
+            let show = (type === 'all' || (type === 'top' && nTop) || (type === 'new' && nNew) || (nCat === type));
+            if(show) { node.style.display = 'flex'; visibleCount++; } else { node.style.display = 'none'; }
+        });
+        document.getElementById('product-count').innerText = visibleCount;
+        const sectionTitle = document.getElementById('section-title');
+        if(type === 'top') sectionTitle.innerText = 'Top Rated Products';
+        else if(type === 'new') sectionTitle.innerText = 'Just In';
+        else if(type === 'all') sectionTitle.innerText = 'Latest Arrivals';
+        else sectionTitle.innerText = type.charAt(0).toUpperCase() + type.slice(1);
+    }
+
+    function updateUI() {
+        const list = document.getElementById('cart-list');
+        const formContainer = document.getElementById('orderFormContainer');
+        const subtotal = basket.reduce((acc, item) => acc + (item.price * item.qty), 0);
+        const units = basket.reduce((acc, item) => acc + item.qty, 0);
+        if (basket.length === 0) {
+            list.innerHTML = `<div class="text-center py-20"><p class="text-[10px] font-black uppercase text-slate-400">Empty bag</p></div>`;
+            formContainer.style.display = 'none';
+        } else {
+            list.innerHTML = basket.map((item, i) => `
+                <div class="flex items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100">
+                    <div class="flex-1 min-w-0"><p class="text-xs font-black uppercase">${item.name}</p><p class="text-xs font-bold text-indigo-600">₦${item.price.toLocaleString()}</p></div>
+                    <div class="flex items-center bg-slate-100 rounded-xl p-1">
+                        <button onclick="changeQty(${i}, -1)" class="w-8 h-8 font-black">-</button>
+                        <span class="w-10 text-center text-xs font-black">${item.qty}</span>
+                        <button onclick="changeQty(${i}, 1)" class="w-8 h-8 font-black">+</button>
+                    </div>
+                </div>`).join('');
+            formContainer.style.display = 'block';
+        }
+        document.getElementById('nav-cart-count').innerText = units;
+        document.getElementById('nav-cart-count').classList.toggle('hidden', units === 0);                                                                          const floatBadge = document.getElementById('float-count-badge');
+        if(floatBadge) floatBadge.innerText = units;                                  document.getElementById('float-total-price').innerText = '₦' + subtotal.toLocaleString();
+        document.getElementById('grand-total').innerText = '₦' + subtotal.toLocaleString();
+        document.getElementById('floating-cart').classList.toggle('hidden', units === 0);
+    }
+
+    function changeQty(idx, d) {
+        if (d > 0 && basket[idx].qty >= basket[idx].stock) {                              Swal.fire({ title: 'Limit Reached', text: 'No more stock available.', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+            return;
+        }
+        basket[idx].qty += d; if (basket[idx].qty <= 0) basket.splice(idx, 1);        updateUI();
+    }
+
+    function toggleCart() {                                                           const m = document.getElementById('checkoutModal');
+        const p = document.getElementById('modalPanel');
+        if (m.classList.contains('hidden')) { m.classList.remove('hidden'); setTimeout(() => p.classList.remove('translate-x-full'), 10); }
+        else { p.classList.add('translate-x-full'); setTimeout(() => m.classList.add('hidden'), 500); }
+    }
+
+    function updateMainImage(idx) {
+        currentIdx = idx;
+        document.getElementById('lightbox-img').src = currentGallery[idx];
+        document.getElementById('image-counter').innerText = `PHOTO ${idx + 1} / ${currentGallery.length}`;
+        document.querySelectorAll('.thumb-item').forEach((item, i) => {
+            item.classList.toggle('border-indigo-500', i === idx);
+            item.classList.toggle('scale-110', i === idx);                                item.classList.toggle('opacity-50', i !== idx);
+        });
+    }
+
+    function changeSlide(d) { let n = (currentIdx + d + currentGallery.length) % currentGallery.length; updateMainImage(n); }
+
+    function closeGallery() {
+        document.getElementById('lightbox').classList.replace('flex', 'hidden');
+        document.body.style.overflow = 'auto';
+    }
+                                                                                  function setupReviewStars() {
+        const stars = document.querySelectorAll('#input-stars i');                    stars.forEach(star => star.addEventListener('click', () => {
+            selectedReviewRating = parseInt(star.getAttribute('data-val'));
+            stars.forEach((s, idx) => s.classList.toggle('active', idx < selectedReviewRating));
+        }));
+    }                                                                         
+    async function loadReviews(productId) {
+        const list = document.getElementById('reviews-list');
+        const avgVal = document.getElementById('avg-rating-value');
+        const totalCount = document.getElementById('total-reviews-count');
+        const starHeader = document.getElementById('avg-rating-stars');
+        try {
+            const res = await fetch(`/s/{{ org.slug }}/reviews/${productId}`);
+            const data = await res.json();
+            avgVal.innerText = (data.average || 0).toFixed(1);                            totalCount.innerText = `${data.reviews ? data.reviews.length : 0} Reviews`;
+            const roundedAvg = Math.round(data.average || 0);
+            starHeader.innerHTML = Array(5).fill(0).map((_, i) =>
+                `<i class="fas fa-star ${i < roundedAvg ? 'text-yellow-400' : 'text-slate-100'}"></i>`
+            ).join('');
+            if (!data.reviews || data.reviews.length === 0) {
+                list.innerHTML = '<p class="text-xs text-slate-400 italic">No verified reviews yet.</p>';
+            }
+            else {
+                list.innerHTML = data.reviews.map(rev => `
+                    <div class="review-card">
+                        <div class="flex justify-between items-start mb-2">
+                            <div><h5 class="text-[11px] font-black uppercase">${rev.customer} <span class="verified-badge">Verified Buyer</span></h5>
+                                <div class="flex gap-0.5 mt-1">${Array(5).fill(0).map((_, i) => `<i class="fas fa-star text-[8px] ${i < rev.rating ? 'text-yellow-400' : 'text-slate-100'}"></i>`).join('')}</div>
+                            </div>
+                            <span class="text-[9px] font-bold text-slate-300">${rev.date}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 leading-relaxed">${rev.comment}</p>
+                    </div>`).join('');
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function submitReview() {                                                   const name = document.getElementById('rev_name').value;
+        const phone = document.getElementById('rev_phone').value;                     const comment = document.getElementById('rev_comment').value;
+        const btn = document.getElementById('rev-submit-btn');
+        if (!name || !phone || !comment || selectedReviewRating === 0) {
+            Swal.fire('Wait', 'Please fill all fields and select a rating.', 'warning');
+            return;
+        }                                                                             btn.disabled = true;
+        btn.innerText = 'Verifying Purchase...';
+        try {
+            const res = await fetch(`/s/{{ org.slug }}/reviews/submit`, {
+                method: 'POST',                                                               headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({                                                            product_id: currentProductData.id,                                            name,
+                    phone,
+                    rating: selectedReviewRating,
+                    comment                                                                   })
+            });
+            const result = await res.json();
+            if (result.success) {
+                Swal.fire('Verified!', result.message, 'success');                            toggleReviewForm();
+                loadReviews(currentProductData.id);
+            } else {
+                Swal.fire('Not Verified', result.message, 'error');
+            }
+        } catch (e) {
+            Swal.fire('Error', 'Verification failed. Please try again.', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerText = 'Post Verified Review';
+        }
+    }
+                                                                                  async function generateReferral() {
+        const phone = document.getElementById('partnerPhone').value;
+        const btn = document.getElementById('generateBtn');
+        if (!phone) { Swal.fire('Error', 'Enter WhatsApp number.', 'error'); return; }
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        try {
+            const res = await fetch(`/s/{{ org.slug }}/partner-stats?phone=${phone}`);
+            const data = await res.json();
+            updatePartnerUI(phone, data.count || 0);                                      document.getElementById('referralUrl').value = `${window.location.origin}${window.location.pathname}?ref=${phone}`;                                         document.getElementById('referralResult').classList.remove('hidden');
+        } catch (e) { console.error(e); } finally { btn.disabled = false; btn.innerText = 'Get My Link'; }                                                      }                                                                         
+    function updatePartnerUI(phone, count = 0) {
+        const el = document.getElementById('hero-partner-stats');
+        if(el) {
+            el.classList.remove('hidden');
+            document.getElementById('hero-ref-phone').innerText = phone;
+            document.getElementById('hero-referral-count').innerText = count;
+            document.getElementById('hero-progress-bar').style.width = Math.min((count/10)*100, 100) + '%';
+        }
+    }
+
+    function copyReferral() { const el = document.getElementById("referralUrl"); el.select(); navigator.clipboard.writeText(el.value); Swal.fire({ title: 'Copied!', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); }
+
+    function shareProduct() {
+        const text = `Check this out on {{ org.name }}: ${currentProductData.name}\n${window.location.href}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    async function submitOrder() {
+        const name = document.getElementById('cust_name').value.trim();
+        const phone = document.getElementById('cust_phone').value.trim();
+        const address = document.getElementById('cust_address').value.trim();
         const btn = document.getElementById('submitBtn');
+
+        if (!name || !phone || !address) {
+            Swal.fire('Wait', 'Fill all fields.', 'warning');
+            return;
+        }
+
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Placing Order...';
-    };
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+        localStorage.setItem('quikflo_buyer_phone', phone);                   
+        let latitude = null;
+        let longitude = null;
+
+        if ("geolocation" in navigator) {
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,                                                     timeout: 5000
+                    });
+                });
+                latitude = position.coords.latitude;
+                longitude = position.coords.longitude;                                    } catch (error) {
+                console.warn("Location capture skipped or denied.");
+            }                                                                         }
+                                                                                      try {
+            const response = await fetch("{{ url_for('storefront.place_order', slug=org.slug) }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name,                                                                         phone,
+                    address,
+                    lat: latitude,
+                    lng: longitude,
+                    cart: basket,                                                                 referral_id: localStorage.getItem('quikflo_referral_id')
+                })                                                                        });
+                                                                                          const result = await response.json();
+            if (response.ok && result.success) {
+                window.location.href = `/s/{{ org.slug }}/track/${result.order_id}`;
+            } else {
+                throw new Error(result.message || "Server error");
+            }
+        } catch (e) {
+            Swal.fire('Error', e.message || 'Order failed.', 'error');
+            btn.disabled = false;
+            btn.innerText = 'Complete Order';
+        }
+    }
+    function toggleReviewForm() { document.getElementById('review-form').classList.toggle('hidden'); }
 </script>
 {% endblock %}

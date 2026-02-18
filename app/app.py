@@ -1,54 +1,40 @@
 import os
-import redis
-from dotenv import load_dotenv
 from flask import Flask, redirect, url_for, session, render_template, request, make_response
 from flask_login import current_user, login_user
 from flask_session import Session
 from flask_migrate import Migrate
 from rq import Queue
+import redis
+import cloudinary
 from app.extensions import db, login_manager, mail
 from app.config import Config
 
-load_dotenv()
-
-# Initialize Migrate object at the top level
 migrate = Migrate()
 
 def create_app():
     app = Flask(__name__)
-
-    # 1. LOAD CONFIGURATION
     app.config.from_object(Config)
 
-    # 2. REDIS & SESSION MANAGEMENT (Improved for Render & Offline)
-    # We check if Redis is actually reachable before trying to use it.
-    try:
-        # Try connecting to Redis
-        redis_conn = redis.from_url(
-            app.config.get('REDIS_URL', 'redis://localhost:6379'),
-            socket_connect_timeout=2 # Don't wait forever
-        )
-        redis_conn.ping() # Test the connection
-        
-        app.task_queue = Queue('quikflo-tasks', connection=redis_conn)
-        # If ping succeeds, use Redis
-        app.config['SESSION_TYPE'] = 'redis'
-        app.config['SESSION_REDIS'] = redis_conn
-        print("✅ Redis connected successfully.")
-    except (redis.exceptions.ConnectionError, Exception) as e:
-        # If Redis fails, we fall back to filesystem (Necessary for Render Free Tier)
-        print(f"📡 Redis not available ({e}), using local filesystem for sessions.")
-        app.task_queue = None
-        app.config['SESSION_TYPE'] = 'filesystem'
-        # Ensure the session directory exists
-        session_dir = os.path.join(app.root_path, 'flask_session')
-        os.makedirs(session_dir, exist_ok=True)
-        app.config['SESSION_FILE_DIR'] = session_dir
+    # --- CLOUDINARY CONFIGURATION ---
+    cloudinary.config(
+        cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
+        api_key=os.getenv('CLOUDINARY_API_KEY'),
+        api_secret=os.getenv('CLOUDINARY_API_SECRET'),
+        secure=True
+    )
 
-    # Initialize Session with the chosen configuration
+    # 1. SESSION MANAGEMENT
+    if app.config.get('SESSION_TYPE') == 'redis':
+        print("✅ Redis session storage active.")
+        app.task_queue = Queue('quikflo-tasks', connection=app.config['SESSION_REDIS'])
+    else:
+        print("📡 Redis unavailable: Using local filesystem for sessions.")
+        app.task_queue = None
+        os.makedirs(app.config.get('SESSION_FILE_DIR', os.path.join(app.root_path, 'flask_session')), exist_ok=True)
+
     Session(app)
 
-    # SaaS Asset Paths
+    # 2. Paths & Folders
     app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static/uploads/signatures')
     app.config['LOGO_FOLDER'] = os.path.join(app.root_path, 'static/uploads/logos')
     app.config['INVOICE_FOLDER'] = os.path.join(app.root_path, 'static/uploads/invoices')
@@ -59,7 +45,9 @@ def create_app():
     migrate.init_app(app, db)
     login_manager.init_app(app)
     mail.init_app(app)
+
     login_manager.login_view = 'auth_bp.login'
+    login_manager.login_message_category = 'info'
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -84,6 +72,7 @@ def create_app():
             if current_user.organization:
                 current_user.organization.is_active = True
 
+        # Maintenance Mode Check
         from app.models import SystemConfig
         config = SystemConfig.query.first()
         if config and config.maintenance_mode:
@@ -107,6 +96,7 @@ def create_app():
     from app.routes.branches import branches_bp
     from app.routes.users import users_bp
     from app.routes.storefront import storefront_bp
+    from app.routes.webhooks import webhook_bp  # <--- NEW: Paystack Webhook Blueprint
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -120,6 +110,7 @@ def create_app():
     app.register_blueprint(branches_bp, url_prefix='/branches')
     app.register_blueprint(users_bp, url_prefix='/users')
     app.register_blueprint(storefront_bp)
+    app.register_blueprint(webhook_bp, url_prefix='/webhooks') # <--- Registered here
 
     @app.route('/')
     def index():
@@ -149,6 +140,7 @@ def create_app():
                         source='storefront',
                         status='pending'
                     ).count()
+
         return {
             'now': datetime.now(timezone.utc),
             'app_name': display_name,

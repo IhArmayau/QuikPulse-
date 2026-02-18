@@ -5,6 +5,7 @@ from app.utils.usage_guard import check_invoice_limit, get_usage_stats
 from datetime import datetime, timezone, time
 from sqlalchemy import or_
 import uuid, csv, io, json, os
+import cloudinary.uploader  # Added for Cloudinary support
 
 # Import the subscription decorator
 from app.decorators import subscription_required
@@ -18,10 +19,11 @@ def invoices():
     """Invoice dashboard with optimized multi-tenant and branch filtering."""
     page = request.args.get('page', 1, type=int)
     search_query = request.args.get('search', '').strip()
-
+    
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
-    query = Invoice.query.filter(Invoice.org_id == current_user.org_id)
 
+    query = Invoice.query.filter(Invoice.org_id == current_user.org_id)
+    
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
 
@@ -69,7 +71,7 @@ def export_csv():
     query = Invoice.query.filter_by(org_id=current_user.org_id)
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
-
+    
     invoices_list = query.order_by(Invoice.date.desc()).all()
 
     for inv in invoices_list:
@@ -97,8 +99,11 @@ def create_api():
     """Atomic AJAX POS creation with inventory locking and dynamic branch assignment."""
     org = Organization.query.get(current_user.org_id)
 
-    if check_invoice_limit(org):
-        return jsonify({"error": "Invoice limit reached. Please upgrade."}), 403
+    # PERMANENT FIX: Allow 'pro' and 'unlimited' plans to bypass the usage check
+    # To disable limits for EVERYONE, comment out the entire 'if' block below.
+    if org.plan_type not in ['pro', 'unlimited']:
+        if check_invoice_limit(org):
+            return jsonify({"error": "Invoice limit reached. Please upgrade your plan."}), 403
 
     data = request.get_json()
     if not data or not data.get('items'):
@@ -240,17 +245,21 @@ def debtors():
 @login_required
 @subscription_required
 def view_invoice(id):
-    """Internal receipt view with full organization branding."""
+    """Internal receipt view with full organization branding and QR link."""
     invoice = Invoice.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
     org = Organization.query.get(current_user.org_id)
-    return render_template("pages/receipt.html", invoice=invoice, organization=org, is_public=False)
+    # Generate the absolute URL for the QR code
+    qr_url = url_for('invoices_bp.public_receipt', id=invoice.id, _external=True)
+    return render_template("pages/receipt.html", invoice=invoice, organization=org, is_public=False, qr_url=qr_url)
 
 @invoices_bp.route("/public/receipt/<int:id>")
 def public_receipt(id):
-    """External receipt view for customers - Always accessible."""
+    """External receipt view for customers - Always accessible with QR link."""
     invoice = Invoice.query.get_or_404(id)
     org = Organization.query.get(invoice.org_id)
-    return render_template("pages/receipt.html", invoice=invoice, organization=org, is_public=True)
+    # Generate the absolute URL for the QR code
+    qr_url = url_for('invoices_bp.public_receipt', id=invoice.id, _external=True)
+    return render_template("pages/receipt.html", invoice=invoice, organization=org, is_public=True, qr_url=qr_url)
 
 @invoices_bp.route("/delete/<int:id>", methods=["POST"])
 @login_required
@@ -294,14 +303,41 @@ def mark_paid(id):
 @login_required
 @subscription_required
 def save_signature(id):
+    """Saves a signature by uploading to Cloudinary and storing the URL."""
     invoice = Invoice.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
     data = request.get_json()
+
     if not data or 'signature' not in data:
         return jsonify({"error": "No signature data"}), 400
+
     try:
-        invoice.signature = data['signature']
+        # Upload Base64 signature to Cloudinary
+        upload_result = cloudinary.uploader.upload(
+            data['signature'],
+            folder=f"quikflo/signatures/org_{current_user.org_id}",
+            public_id=f"sig_{invoice.invoice_number}",
+            overwrite=True
+        )
+
+        # Save the Cloudinary secure URL to the database
+        invoice.signature = upload_result['secure_url']
         db.session.commit()
-        return jsonify({"status": "success"})
+        return jsonify({"status": "success", "url": invoice.signature})
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
+
+@invoices_bp.route("/products_json")
+@login_required
+@subscription_required
+def get_products_json():
+    """Returns a JSON list of products for the POS to save in the browser (SaaS Sync)."""
+    products = Product.query.filter_by(org_id=current_user.org_id).all()
+    return jsonify([
+        {
+            "id": p.id,
+            "name": p.name,
+            "price": float(p.price),
+            "stock_quantity": p.stock_quantity
+        } for p in products
+    ])

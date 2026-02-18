@@ -2,18 +2,22 @@
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="{{ url_for('static', filename='js/qrcode.js') }}"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
-    /* Existing Styles */
+    /* Printing Logic */
     @media print {
         body { visibility: hidden; background: white; }
         .no-print { display: none !important; }
         #printableInvoice, #printableInvoice * { visibility: visible !important; }
-        #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; display: block !important; border:none !important; }
+        #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; display: block !important; border:none !important; z-index: 9999; }
     }
+
+    /* Scrollbar Styling */
     .custom-scrollbar::-webkit-scrollbar { width: 6px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+    /* Action Buttons */
     .action-btn { display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); border: 1.5px solid transparent; cursor: pointer; }
     .action-btn:active { transform: scale(0.92); }
     .btn-view { background-color: #f8fafc; color: #4f46e5; border-color: #f1f5f9; }
@@ -21,23 +25,25 @@
     .btn-delete { background-color: #fff1f2; color: #e11d48; }
     .btn-delete:hover { background-color: #e11d48; color: white; }
 
+    /* Desktop Optimizations */
     @media (min-width: 1024px) {
-        .desktop-table-container {
-            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
-            border-radius: 24px;
-        }
+        .desktop-table-container { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05); border-radius: 24px; }
         .invoice-row:hover { background-color: #f8fafc !important; }
         .modal-grid-layout { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; }
         .sticky-summary { position: sticky; top: 0; }
     }
 
+    /* Search & Autocomplete */
     #customerSelectOptions { position: absolute; width: 100%; z-index: 100; background: white; border: 1px solid #f1f5f9; border-radius: 1rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); max-height: 200px; overflow-y: auto; }
     .search-opt { padding: 12px; cursor: pointer; font-size: 12px; font-weight: 700; border-bottom: 1px solid #f8fafc; }
     .search-opt:hover { background-color: #f5f3ff; color: #4f46e5; }
+
+    /* Status Animations */
     .status-pulse { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; animation: pulse-green 2s infinite; margin-left: 12px; vertical-align: middle; }
     @keyframes pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-    .swal2-popup { border-radius: 2rem !important; }
 
+    /* Receipt Styling */
+    .swal2-popup { border-radius: 2rem !important; }
     .receipt-card { background: white; padding: 2.5rem 2rem; max-width: 450px; width: 100%; border: 1px solid #e2e8f0; }
     .section-label { font-size: 8px; font-weight: 900; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
     .value-text { font-size: 11px; font-weight: 900; color: #000000; text-transform: uppercase; }
@@ -77,7 +83,6 @@
                 </div>
             </form>
             {% endif %}
-
             <button onclick="toggleModal('invoiceModal')" class="bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:shadow-indigo-200 hover:-translate-y-0.5 transition-all flex justify-center items-center gap-3 uppercase text-[11px] tracking-widest">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                 New Transaction
@@ -101,7 +106,7 @@
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
             </span>
-            <h3 class="text-[10px] font-black uppercase text-amber-600 tracking-[0.2em]">Pending Sync (Offline)</h3>
+            <h3 class="text-[10px] font-black uppercase text-amber-600 tracking-[0.2em]">Pending Sync</h3>
         </div>
         <div id="offlineList" class="space-y-3"></div>
     </div>
@@ -161,7 +166,6 @@
             <div>
                 <p class="font-mono font-black text-indigo-600 text-[10px]">#{{ inv.invoice_number[-6:] }}</p>
                 <div class="font-black text-slate-900 uppercase text-[12px]">{{ inv.customer.name if inv.customer else "Walk-in" }}</div>
-                <p class="text-[8px] text-slate-400 font-bold uppercase">{{ inv.branch.name if inv.branch else 'Global' }}</p>
                 <p class="font-black text-indigo-900 text-[14px]">₦{{ "{:,.2f}".format(inv.total) }}</p>
             </div>
             <div class="flex gap-1.5">
@@ -179,11 +183,11 @@
         <a href="?page={{ pagination.prev_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white border border-slate-100 rounded-xl text-[10px] font-black text-slate-400 uppercase hover:text-indigo-600 transition-colors">Previous</a>
         {% endif %}
         {% for page_num in pagination.iter_pages() %}
-            {% if page_num %}
-            <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-12 h-12 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg shadow-indigo-100{% else %}bg-white text-slate-400 border border-slate-100 hover:border-indigo-200{% endif %}">
-                {{ page_num }}
-            </a>
-            {% endif %}
+        {% if page_num %}
+        <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-12 h-12 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg shadow-indigo-100{% else %}bg-white text-slate-400 border border-slate-100 hover:border-indigo-200{% endif %}">
+            {{ page_num }}
+        </a>
+        {% endif %}
         {% endfor %}
         {% if pagination.has_next %}
         <a href="?page={{ pagination.next_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white border border-slate-100 rounded-xl text-[10px] font-black text-slate-400 uppercase hover:text-indigo-600 transition-colors">Next</a>
@@ -219,6 +223,7 @@
                                 {% endfor %}
                             </div>
                         </div>
+
                         <div id="payment_method_container">
                             <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Payment Gateway</label>
                             <select id="payment_method_select" onchange="document.getElementById('payment_method_input').value = this.value" class="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl p-4 text-xs font-bold outline-none transition-all appearance-none">
@@ -256,7 +261,7 @@
                         </div>
                     </div>
                 </div>
-
+                
                 <div class="bg-slate-50 rounded-[2rem] p-8 flex flex-col justify-between h-full sticky-summary">
                     <div>
                         <p class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-6">Order Checkout</p>
@@ -272,7 +277,7 @@
                         </div>
                         <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block">Transaction Status</label>
                         <div class="flex bg-white p-1.5 rounded-2xl border border-slate-200 mb-8">
-                            <button type="button" onclick="setPaid(true)" id="paidBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg shadow-emerald-100 transition-all">Complete</button>
+                            <button type="button" onclick="setPaid(true)" id="paidBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg transition-all">Complete</button>
                             <button type="button" onclick="setPaid(false)" id="debtBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50">Debt</button>
                         </div>
                     </div>
@@ -308,26 +313,21 @@
 </div>
 
 <div id="printableInvoice" class="hidden">
-    <div class="p-10 bg-white" style="width: 100%; max-width: 450px; margin: 0 auto;">
+    <div class="p-10 bg-white" style="width: 100%; max-width: 450px; margin: 0 auto; min-height: 600px;">
         <div class="text-center mb-8">
             {% if current_user.organization.logo_path %}
-            <img src="{{ url_for('static', filename='uploads/logos/' + current_user.organization.logo_path) }}" 
-                 style="max-width: 100px; margin: 0 auto 1rem; display: block; mix-blend-mode: multiply;" crossorigin="anonymous">
+                {# PRODUCTION CLOUDINARY LOGO LOGIC - No local folder fallback #}
+                <img src="{{ current_user.organization.logo_path }}" id="off_logo" style="max-width: 100px; margin: 0 auto 1rem; display: block; mix-blend-mode: multiply;" crossorigin="anonymous">
             {% endif %}
-
             <h1 class="text-xl font-black uppercase tracking-tighter">{{ current_user.organization.name }}</h1>
-            
             <p class="text-[9px] font-bold text-slate-500 uppercase">{{ current_user.organization.phone or '' }}</p>
             <p class="text-[9px] font-bold text-slate-500 uppercase">{{ current_user.organization.address or '' }}</p>
-            
             <div class="mt-1">
-                <span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase tracking-widest">
-                    Standard Digital Receipt (Offline)
-                </span>
+                <span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase tracking-widest">Digital Offline Receipt</span>
             </div>
         </div>
 
-        <div class="flex justify-between items-end mb-8 pb-4 border-b border-dashed border-slate-100">
+        <div class="flex justify-between items-end mb-8 pb-4 border-b border-dashed border-slate-200">
             <div>
                 <p class="section-label">Bill To:</p>
                 <h2 class="value-text" id="off_cust_name">Walk-in Customer</h2>
@@ -356,9 +356,9 @@
             <p class="text-[8px] font-bold text-slate-400 uppercase leading-tight">Goods sold in good condition are not returnable.</p>
         </div>
 
-        <div class="text-center pt-6 mt-8 border-t border-slate-50">
-            <div id="offline_qrcode" class="flex justify-center mb-2"></div>
-            <p class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Verified Digital Invoice (Pending Sync)</p>
+        <div class="text-center pt-6 mt-8 border-t border-slate-100">
+            <div id="offline_qrcode" class="flex justify-center mb-2" style="min-height: 100px; width: 100px; margin: 0 auto;"></div>
+            <p class="text-[7px] font-black text-slate-400 uppercase tracking-widest mt-2">Verified Offline Transaction</p>
         </div>
     </div>
 </div>
@@ -374,127 +374,111 @@
 <script>
     const ORG_TAX_RATE = parseFloat("{{ current_user.organization.tax_rate or 0 }}");
 
-    function toggleModal(id) {
-        document.getElementById(id).classList.toggle('hidden');
+    function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+
+    async function generateRobustQR(container, text) {
+        container.innerHTML = "";
+        const tryRender = () => {
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(container, {
+                    text: text,
+                    width: 120,
+                    height: 120,
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+                return true;
+            }
+            return false;
+        };
+
+        if (!tryRender()) {
+            await new Promise(resolve => {
+                const interval = setInterval(() => {
+                    if (tryRender()) {
+                        clearInterval(interval);
+                        resolve();
+                    }
+                }, 100);
+            });
+        }
+
+        await new Promise(r => setTimeout(r, 300));
+        const canvas = container.querySelector('canvas');
+        if (canvas) {
+            const img = document.createElement('img');
+            img.src = canvas.toDataURL("image/png");
+            img.style.width = "100px";
+            img.style.height = "100px";
+            img.style.margin = "0 auto";
+            container.innerHTML = '';
+            container.appendChild(img);
+        }
     }
 
-    // NEW: MANUALLY INJECT OFFLINE ROW INTO LISTS
-    function appendOfflineRowToTable(data) {
-        const desktopTable = document.getElementById('invoiceTableBody');
-        const mobileList = document.getElementById('mobileInvoiceList');
-        const total = data.items.reduce((sum, i) => sum + (i.qty * i.price), 0) * (1 + (ORG_TAX_RATE / 100));
-        const customerName = document.getElementById('custSearchInput').value || "Walk-in Customer";
-        
-        // Desktop Row Template
-        const desktopRow = `
-            <tr class="invoice-row transition-all group bg-amber-50/30">
-                <td class="px-8 py-7">
-                    <p class="font-mono font-black text-amber-600 text-sm">#OFFLINE-SYNC</p>
-                    <p class="text-[9px] text-slate-400 font-black uppercase mt-1 tracking-tighter text-amber-500">PENDING CONNECTION</p>
-                </td>
-                <td class="px-8 py-7">
-                    <div class="font-black text-slate-900 uppercase text-sm tracking-tight">${customerName}</div>
-                    <div class="flex items-center gap-2 mt-1.5">
-                        <span class="text-[9px] text-slate-400 font-bold uppercase">${data.payment_method}</span>
-                        <span class="w-1 h-1 bg-amber-200 rounded-full"></span>
-                        <span class="text-[9px] text-amber-500 font-bold uppercase italic">Sync Waiting</span>
-                    </div>
-                </td>
-                <td class="px-8 py-7">
-                    <p class="font-black text-slate-900 text-xl tracking-tighter">₦${total.toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase mt-2 bg-amber-100 text-amber-600">
-                        OFFLINE
-                    </span>
-                </td>
-                <td class="px-8 py-7 text-right">
-                     <span class="text-[10px] font-black text-slate-400 uppercase italic">Local Storage</span>
-                </td>
-            </tr>
-        `;
-        
-        // Mobile Card Template
-        const mobileCard = `
-            <div class="bg-amber-50/50 p-4 rounded-[1.5rem] border border-amber-100 shadow-sm flex items-center justify-between border-l-4 border-l-amber-500">
-                <div>
-                    <p class="font-mono font-black text-amber-600 text-[10px]">#OFFLINE</p>
-                    <div class="font-black text-slate-900 uppercase text-[12px]">${customerName}</div>
-                    <p class="font-black text-indigo-900 text-[14px]">₦${total.toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
-                </div>
-                <div class="flex gap-1.5">
-                    <span class="text-[8px] font-black text-amber-600 uppercase">Wait Sync</span>
-                </div>
-            </div>
-        `;
-        
-        if (desktopTable) desktopTable.insertAdjacentHTML('afterbegin', desktopRow);
-        if (mobileList) mobileList.insertAdjacentHTML('afterbegin', mobileCard);
-    }
+    async function populateShadowTemplate(data) {
+        const shadow = document.getElementById('printableInvoice');
+        const qrContainer = document.getElementById("offline_qrcode");
 
-    // POPULATE SHADOW TEMPLATE
-    function populateShadowTemplate(data) {
+        shadow.classList.remove('hidden');
+        shadow.style.position = 'absolute';
+        shadow.style.left = '-9999px';
+        shadow.style.display = 'block';
+
         const customerName = document.getElementById('custSearchInput').value || "Walk-in Customer";
         document.getElementById('off_cust_name').innerText = customerName;
+
         const listContainer = document.getElementById('off_items_list');
         listContainer.innerHTML = '';
         let subtotal = 0;
+
         data.items.forEach(item => {
             const rows = document.querySelectorAll('.line-item-row');
             let pName = "Product";
-            rows.forEach(r => { if(r.querySelector('.product-id-hidden').value == item.product_id) pName = r.querySelector('.product-search-input').value; });
+            rows.forEach(r => {
+                if(r.querySelector('.product-id-hidden').value == item.product_id)
+                    pName = r.querySelector('.product-search-input').value;
+            });
             const lineTotal = item.qty * item.price;
             subtotal += lineTotal;
-            listContainer.innerHTML += `<div class="flex justify-between items-start text-[11px] font-black uppercase"><span class="flex-1">${pName} (X${item.qty})</span><span class="ml-4">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</span></div>`;
+            listContainer.innerHTML += `
+                <div class="flex justify-between items-start text-[11px] font-black uppercase">
+                    <span class="flex-1">${pName} (X${item.qty})</span>
+                    <span class="ml-4">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                </div>`;
         });
+
         const taxAmt = subtotal * (ORG_TAX_RATE / 100);
         document.getElementById('off_tax_val').innerText = "₦" + taxAmt.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('off_total_val').innerText = "₦" + (subtotal + taxAmt).toLocaleString(undefined, {minimumFractionDigits: 2});
-        const qrContainer = document.getElementById("offline_qrcode");
-        qrContainer.innerHTML = '';
-        new QRCode(qrContainer, { text: "Offline-Trans-" + Date.now(), width: 80, height: 80 });
+
+        await generateRobustQR(qrContainer, "OFFLINE-VERIFY-" + Date.now());
+        return shadow;
     }
 
-    // SHARE AS IMAGE
     async function downloadOfflineReceiptImage(invoiceData) {
-        const shadow = document.getElementById('printableInvoice');
-        shadow.classList.remove('hidden');
         try {
-            Swal.fire({ title: 'Generating Image...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
-            const canvas = await html2canvas(shadow, { 
-                scale: 2, 
-                useCORS: true, 
-                backgroundColor: "#ffffff",
-                logging: false
-            });
+            Swal.fire({ title: 'Capturing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+            const shadow = await populateShadowTemplate(invoiceData);
+            await new Promise(r => setTimeout(r, 500));
+            const canvas = await html2canvas(shadow, { scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false });
             shadow.classList.add('hidden');
             const imageUri = canvas.toDataURL("image/png");
             const blob = await (await fetch(imageUri)).blob();
-            const file = new File([blob], `Receipt-Offline.png`, { type: 'image/png' });
+            const file = new File([blob], `Receipt.png`, { type: 'image/png' });
+
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Receipt', text: 'Thank you for your patronage!' });
+                await navigator.share({ files: [file], title: 'Receipt' });
                 Swal.close();
             } else {
-                const link = document.createElement('a'); link.download = `Receipt-Offline.png`; link.href = imageUri; link.click();
-                Swal.fire({ icon: 'success', title: 'Downloaded', text: 'Receipt saved as image.' });
+                const link = document.createElement('a');
+                link.download = `Receipt.png`;
+                link.href = imageUri;
+                link.click();
+                Swal.fire({ icon: 'success', title: 'Saved to Gallery' });
             }
-        } catch (err) { Swal.fire({ icon: 'error', title: 'Error', text: 'Image generation failed.' }); shadow.classList.add('hidden'); }
-    }
-
-    // OFFLINE WAITING ROOM LOGIC
-    async function loadOfflineInvoices() {
-        if (!window.db) return;
-        const offlineItems = await db.outbox.where('type').equals('invoice').toArray();
-        const container = document.getElementById('offlineInvoicesContainer');
-        const list = document.getElementById('offlineList');
-        if (offlineItems.length > 0) {
-            container.classList.remove('hidden');
-            list.innerHTML = offlineItems.map(item => {
-                const total = item.data.items.reduce((sum, i) => sum + (i.qty * i.price), 0) * (1 + (ORG_TAX_RATE / 100));
-                return `<div class="bg-amber-50/50 p-4 rounded-[1.5rem] border border-amber-100 flex items-center justify-between border-l-4 border-l-amber-500">
-                    <div><p class="font-mono font-black text-amber-600 text-[10px]">#OFFLINE-TRANS</p><p class="font-black text-slate-900 text-[14px]">₦${total.toLocaleString(undefined, {minimumFractionDigits: 2})}</p></div>
-                    <span class="px-3 py-1 bg-amber-500 text-white text-[8px] font-black rounded-lg uppercase">Syncing Soon</span>
-                </div>`;
-            }).join('');
-        } else { container.classList.add('hidden'); }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Capture Failed' });
+        }
     }
 
     async function onFormSubmit(event) {
@@ -507,14 +491,9 @@
             if (pId && qty > 0) items.push({ product_id: pId, qty: qty, price: price });
         });
 
-        if (items.length === 0) {
-            Swal.fire({ icon: 'warning', title: 'Empty Sale', text: 'Select at least one product.' });
-            return;
-        }
+        if (items.length === 0) return Swal.fire({ icon: 'warning', title: 'Cart Empty' });
 
-        const activeBranchId = new URLSearchParams(window.location.search).get('branch_id') ||
-                             (document.querySelector('select[name="branch_id"]')?.value);
-
+        const activeBranchId = new URLSearchParams(window.location.search).get('branch_id');
         const invoiceData = {
             customer_id: document.getElementById('selectedCustomerId').value || null,
             is_paid: document.getElementById('is_paid_input').value === "true",
@@ -524,72 +503,79 @@
         };
 
         if (!navigator.onLine) {
-            try {
-                await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
-                
-                // --- INJECT ROW IMMEDIATELY WITHOUT REFRESH ---
-                appendOfflineRowToTable(invoiceData); 
-                
-                if (window.updatePendingCount) await window.updatePendingCount();
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Offline Mode',
-                    text: 'Transaction saved locally.',
-                    showDenyButton: true,
-                    showCancelButton: true,
-                    confirmButtonText: '🖨️ Print',
-                    denyButtonText: '📱 WhatsApp/Share',
-                    confirmButtonColor: '#4f46e5',
-                    denyButtonColor: '#22c55e'
-                }).then((res) => {
-                    populateShadowTemplate(invoiceData);
-                    if (res.isConfirmed) window.print();
-                    else if (res.isDenied) downloadOfflineReceiptImage(invoiceData);
-                    toggleModal('invoiceModal');
-                    loadOfflineInvoices();
-                });
-                return;
-            } catch (err) { console.error("Local save failed", err); }
+            await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
+            appendOfflineRowToTable(invoiceData);
+
+            Swal.fire({
+                icon: 'info',
+                title: 'Offline Success',
+                text: 'Record saved to local sync log.',
+                showDenyButton: true,
+                confirmButtonText: '🖨️ Print',
+                denyButtonText: '📱 Share Image'
+            }).then(async (res) => {
+                if (res.isConfirmed) {
+                    const shadow = await populateShadowTemplate(invoiceData);
+                    window.print();
+                    shadow.classList.add('hidden');
+                } else if (res.isDenied) {
+                    downloadOfflineReceiptImage(invoiceData);
+                }
+                toggleModal('invoiceModal');
+            });
+            return;
         }
 
-        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+        Swal.fire({ title: 'Processing Sale...', didOpen: () => { Swal.showLoading(); }});
         try {
             const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(invoiceData)
             });
+
             const result = await response.json();
+
             if (response.ok) {
-                Swal.fire({ icon: 'success', title: 'CONFIRMED', text: 'Invoice #' + result.invoice_number, showConfirmButton: false, timer: 1500 })
-                .then(() => window.location.reload());
-            } else { throw new Error(result.error); }
-        } catch (err) { Swal.fire({ icon: 'error', title: 'Error', text: err.message }); }
-    }
+                const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
+                toggleModal('invoiceModal');
 
-    document.addEventListener("DOMContentLoaded", loadOfflineInvoices);
-
-    function updateRowPrice(input) {
-        const list = document.getElementById('productList');
-        const option = Array.from(list.options).find(opt => opt.value === input.value);
-        const row = input.closest('.line-item-row');
-        if (option) {
-            if (parseFloat(option.dataset.stock) <= 0) {
-                Swal.fire({ icon: 'error', title: 'No Stock', text: 'This item is out of stock.' });
-                input.value = ""; return;
+                Swal.fire({
+                    icon: 'success',
+                    title: 'TRANSACTION RECORDED',
+                    html: `
+                        <div class="flex flex-col items-center">
+                            <p class="mb-4 text-[10px] font-black uppercase text-slate-500">Invoice <b>#${result.invoice_number}</b> complete</p>
+                            <div id="success_qr_container" class="p-4 bg-white border-2 border-slate-50 rounded-[2rem] mb-4"></div>
+                            <p class="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Scan to View Receipt</p>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    confirmButtonText: '🖨️ Open Receipt',
+                    cancelButtonText: 'Close',
+                    confirmButtonColor: '#4f46e5',
+                    didOpen: () => {
+                        const qrContainer = document.getElementById('success_qr_container');
+                        generateRobustQR(qrContainer, receiptUrl);
+                    }
+                }).then((choice) => {
+                    if (choice.isConfirmed) {
+                        window.open(receiptUrl, '_blank');
+                    }
+                    window.location.reload();
+                });
+            } else {
+                throw new Error(result.message || "Server rejected transaction.");
             }
-            row.querySelector('.product-id-hidden').value = option.dataset.id;
-            row.querySelector('.price-input').value = option.dataset.price;
-            calculateGrandTotal();
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Sync Failure', text: err.message });
         }
     }
 
     function calculateGrandTotal() {
         let subtotal = 0;
         document.querySelectorAll('.line-item-row').forEach(row => {
-            const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
-            const price = parseFloat(row.querySelector('.price-input').value) || 0;
-            subtotal += qty * price;
+            subtotal += (parseFloat(row.querySelector('.qty-input').value) || 0) * (parseFloat(row.querySelector('.price-input').value) || 0);
         });
         const total = subtotal * (1 + (ORG_TAX_RATE / 100));
         document.getElementById('modal_grand_total').innerText = "₦" + total.toLocaleString(undefined, { minimumFractionDigits: 2 });
@@ -600,7 +586,6 @@
         const rows = document.querySelectorAll('.line-item-row');
         const newRow = rows[0].cloneNode(true);
         newRow.querySelectorAll('input').forEach(i => i.value = (i.classList.contains('qty-input') ? "1" : ""));
-        newRow.querySelector('.product-id-hidden').value = "";
         container.appendChild(newRow);
     }
 
@@ -611,13 +596,20 @@
         }
     }
 
+    function updateRowPrice(input) {
+        const option = Array.from(document.getElementById('productList').options).find(opt => opt.value === input.value);
+        if (option) {
+            const row = input.closest('.line-item-row');
+            row.querySelector('.product-id-hidden').value = option.dataset.id;
+            row.querySelector('.price-input').value = option.dataset.price;
+            calculateGrandTotal();
+        }
+    }
+
     function setPaid(status) {
-        document.getElementById('is_paid_input').value = status ? "true" : "false";
-        document.getElementById('paidBtn').className = status ? "flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg transition-all" : "flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50";
-        document.getElementById('debtBtn').className = !status ? "flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-rose-500 text-white shadow-lg transition-all" : "flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50";
-        document.getElementById('payment_method_container').style.opacity = status ? "1" : "0.5";
-        document.getElementById('payment_method_container').style.pointerEvents = status ? "auto" : "none";
-        if(!status) document.getElementById('payment_method_input').value = "N/A";
+        document.getElementById('is_paid_input').value = status;
+        document.getElementById('paidBtn').className = status ? "flex-1 py-4 rounded-xl bg-emerald-500 text-white shadow-lg" : "flex-1 py-4 text-slate-400";
+        document.getElementById('debtBtn').className = !status ? "flex-1 py-4 rounded-xl bg-rose-500 text-white shadow-lg" : "flex-1 py-4 text-slate-400";
     }
 
     function filterCRM() {
@@ -635,51 +627,45 @@
         document.getElementById('customerSelectOptions').classList.add('hidden');
     }
 
-    function confirmDelete(event, form) {
-        event.preventDefault();
-        Swal.fire({
-            title: 'Delete Sale?',
-            text: "Stock will be restored.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Delete',
-            confirmButtonColor: '#e11d48',
-            cancelButtonColor: '#f1f5f9'
-        }).then((res) => { if (res.isConfirmed) form.submit(); });
-    }
-
     async function saveQuickClient() {
         const name = document.getElementById('quickName').value;
-        const phone = document.getElementById('quickPhone').value;
-        if (!name) return Swal.fire({ icon: 'error', title: 'Name Required' });
+        if (!name) return;
         if (!navigator.onLine) {
-            await db.outbox.add({ type: 'customer', data: { name, phone }, timestamp: Date.now() });
-            if (window.updatePendingCount) await window.updatePendingCount();
+            await db.outbox.add({ type: 'customer', data: { name }, timestamp: Date.now() });
             toggleModal('quickClientModal');
-            return Swal.fire({ icon: 'info', title: 'Offline CRM', text: 'Client saved to outbox.' });
+            return;
         }
-        Swal.fire({ title: 'Provisioning...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
-        try {
-            const res = await fetch("{{ url_for('customers_bp.add_api') }}", {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name, phone: phone })
-            });
-            if (res.ok) {
-                const data = await res.json();
-                const opts = document.getElementById('customerSelectOptions');
-                const newOpt = document.createElement('div');
-                newOpt.className = 'search-opt'; newOpt.innerText = data.name;
-                newOpt.onclick = () => selectCRM(data.id, data.name);
-                opts.appendChild(newOpt);
-                selectCRM(data.id, data.name);
-                toggleModal('quickClientModal');
-                Swal.fire({ icon: 'success', title: 'Client Created', text: `${data.name} is active.`, timer: 1500, showConfirmButton: false });
-            } else {
-                const err = await res.json();
-                Swal.fire({ icon: 'error', title: 'Error', text: err.error || 'Registration failed.' });
-            }
-        } catch (error) { Swal.fire({ icon: 'error', title: 'Network Error', text: 'Could not connect.' }); }
+        const res = await fetch("{{ url_for('customers_bp.add_api') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        });
+        if (res.ok) window.location.reload();
+    }
+
+    function confirmDelete(e, f) {
+        e.preventDefault();
+        Swal.fire({
+            title: 'Delete Invoice?',
+            text: 'This action cannot be undone.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48'
+        }).then(res => { if(res.isConfirmed) f.submit(); });
+    }
+
+    function appendOfflineRowToTable(data) {
+        const desktopTable = document.getElementById('invoiceTableBody');
+        const sub = data.items.reduce((sum, i) => sum + (i.qty * i.price), 0);
+        const total = sub * (1 + (ORG_TAX_RATE / 100));
+        const row = `
+            <tr class="bg-amber-50/50">
+                <td class="px-8 py-7 font-mono font-black text-amber-600">#OFFLINE</td>
+                <td class="px-8 py-7 font-black uppercase text-xs">Pending Sync</td>
+                <td class="px-8 py-7 font-black text-xl">₦${total.toLocaleString()}</td>
+                <td class="px-8 py-7 text-right italic text-slate-400">Cached</td>
+            </tr>`;
+        if (desktopTable) desktopTable.insertAdjacentHTML('afterbegin', row);
     }
 </script>
 {% endblock %}

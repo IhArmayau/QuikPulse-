@@ -22,7 +22,7 @@
         <div class="flex flex-wrap gap-3 w-full md:w-auto">
             {% if current_user.role in ['founder', 'admin'] %}
             <select onchange="window.location.href='?branch_id=' + this.value"
-                    class="bg-white border border-slate-200 text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-2xl px-4 py-4 outline-none focus:ring-2 focus:ring-indigo-100 cursor-pointer">
+                class="bg-white border border-slate-200 text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-2xl px-4 py-4 outline-none focus:ring-2 focus:ring-indigo-100 cursor-pointer">
                 <option value="">🌍 All Branches</option>
                 {% for branch in branches %}
                 <option value="{{ branch.id }}" {% if current_branch_id == branch.id|string %}selected{% endif %}>📍 {{ branch.name }}</option>
@@ -30,7 +30,7 @@
             </select>
             {% endif %}
             <button onclick="toggleModal('productModal')"
-                    class="flex-1 md:flex-none bg-indigo-600 text-white px-8 py-4 md:px-10 md:py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-100 hover:bg-indigo-700 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 uppercase text-[10px] tracking-[0.2em]">
+                class="flex-1 md:flex-none bg-indigo-600 text-white px-8 py-4 md:px-10 md:py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-100 hover:bg-indigo-700 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 uppercase text-[10px] tracking-[0.2em]">
                 <span class="text-xl">+</span> Add Product
             </button>
         </div>
@@ -104,16 +104,29 @@
                             <div class="flex items-center gap-4">
                                 <div class="relative">
                                     {% if p.gallery and p.gallery[0] %}
-                                    <img src="{{ url_for('static', filename='uploads/products/' + p.gallery[0].image_path) }}" class="w-12 h-12 rounded-xl object-cover border border-slate-100 shadow-sm">
-                                    {% if p.gallery|length > 1 %}
-                                    <div class="absolute -top-2 -right-2 bg-indigo-600 text-white text-[8px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">
-                                        +{{ p.gallery|length - 1 }}
-                                    </div>
-                                    {% endif %}
+                                        {% set img_url = p.gallery[0].image_path %}
+                                        
+                                        {# Improved Image Logic #}
+                                        {% if "cloudinary.com" in img_url %}
+                                            {% set display_url = img_url | replace('/upload/', '/upload/w_200,h_200,c_fill,g_auto,f_auto,q_auto/') %}
+                                        {% else %}
+                                            {% set display_url = img_url %}
+                                        {% endif %}
+
+                                        <img src="{{ display_url }}" 
+                                             alt="{{ p.name }}"
+                                             class="w-12 h-12 rounded-xl object-cover border border-slate-100 shadow-sm"
+                                             onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ p.name|urlencode }}&background=6366f1&color=fff';">
+                                        
+                                        {% if p.gallery|length > 1 %}
+                                        <div class="absolute -top-2 -right-2 bg-indigo-600 text-white text-[8px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">
+                                            +{{ p.gallery|length - 1 }}
+                                        </div>
+                                        {% endif %}
                                     {% else %}
-                                    <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-300 text-xs">
-                                        <i class="fas fa-image"></i>
-                                    </div>
+                                        <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-300 text-xs">
+                                            <i class="fas fa-image"></i>
+                                        </div>
                                     {% endif %}
                                 </div>
                                 <div>
@@ -134,8 +147,8 @@
                                 <div class="flex items-center gap-2">
                                     <span class="text-sm font-black text-emerald-600">Sale: ₦{{ "{:,.0f}".format(p.price) }}</span>
                                     {% if p.price and p.cost_price and p.price > 0 %}
-                                    {% set margin = ((p.price - p.cost_price) / p.price * 100) | round(1) %}
-                                    <span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">{{ margin }}%</span>
+                                        {% set margin = ((p.price - p.cost_price) / p.price * 100) | round(1) %}
+                                        <span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">{{ margin }}%</span>
                                     {% endif %}
                                 </div>
                             </div>
@@ -145,13 +158,13 @@
                         </td>
                         <td class="px-6 md:px-10 py-6">
                             {% if p.stock_quantity <= (p.min_stock_level or 0) %}
-                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 text-rose-600 rounded-full font-black text-[8px] uppercase tracking-widest">
-                                <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span> Low
-                            </span>
+                                <span class="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 text-rose-600 rounded-full font-black text-[8px] uppercase tracking-widest">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span> Low
+                                </span>
                             {% else %}
-                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full font-black text-[8px] uppercase tracking-widest">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Healthy
-                            </span>
+                                <span class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full font-black text-[8px] uppercase tracking-widest">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Healthy
+                                </span>
                             {% endif %}
                         </td>
                         <td class="px-6 md:px-10 py-6 text-right">
@@ -191,7 +204,7 @@
 
             <div class="md:col-span-2">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Description</label>
-                <textarea name="description" rows="3" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-indigo-100 outline-none resize-none" placeholder="Enter details about the product, materials, sizing, etc..."></textarea>
+                <textarea name="description" rows="3" class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-indigo-100 outline-none resize-none" placeholder="Enter details about the product..."></textarea>
             </div>
 
             <div class="md:col-span-2">
@@ -208,12 +221,13 @@
             </div>
 
             <div class="md:col-span-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Images (Support Multiple)</label>
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Images</label>
                 <div class="relative group border-2 border-dashed border-slate-200 rounded-[1.5rem] p-8 transition-all hover:border-indigo-400 flex flex-col items-center justify-center bg-slate-50/50">
                     <i class="fas fa-images text-2xl text-slate-300 mb-2 group-hover:text-indigo-500 transition-colors"></i>
-                    <p class="text-[9px] font-black text-slate-400 uppercase tracking-tighter text-center">Drag and drop or click to upload multiple photos</p>
-                    <input type="file" name="product_images" multiple accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
+                    <p class="text-[9px] font-black text-slate-400 uppercase tracking-tighter text-center">Upload to Cloudinary</p>
+                    <input type="file" name="product_images" id="imageInput" multiple accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
                 </div>
+                <div id="imagePreviewContainer" class="flex flex-wrap gap-2 mt-4"></div>
             </div>
 
             <div class="md:col-span-1">
@@ -260,7 +274,7 @@
             </div>
 
             <div class="md:col-span-2 pt-4">
-                <button type="submit" class="w-full bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-lg hover:bg-slate-900 transition-all uppercase text-xs tracking-widest">
+                <button type="submit" id="regBtn" class="w-full bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-lg hover:bg-slate-900 transition-all uppercase text-xs tracking-widest">
                     Register Product
                 </button>
             </div>
@@ -309,7 +323,6 @@
 </div>
 
 <script>
-// --- Custom Themed SweetAlerts ---
 const QuikFloAlert = Swal.mixin({
     customClass: {
         popup: 'rounded-[2rem] border-none shadow-2xl',
@@ -320,22 +333,34 @@ const QuikFloAlert = Swal.mixin({
     buttonsStyling: false
 });
 
-// --- Core Modal Logic ---
 function toggleModal(id) {
     const modal = document.getElementById(id);
     if (modal) modal.classList.toggle('hidden');
 }
 
-// --- Delete Confirmation via SweetAlert ---
+document.getElementById('imageInput').addEventListener('change', function(e) {
+    const container = document.getElementById('imagePreviewContainer');
+    container.innerHTML = '';
+    Array.from(this.files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const div = document.createElement('div');
+            div.className = "w-16 h-16 rounded-xl border border-slate-200 overflow-hidden bg-white";
+            div.innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover">`;
+            container.appendChild(div);
+        };
+        reader.readAsDataURL(file);
+    });
+});
+
 function triggerPurgeModal(id, name) {
     QuikFloAlert.fire({
         title: 'Confirm Purge',
-        text: `Are you sure you want to permanently delete ${name}? This cannot be undone.`,
+        text: `Delete ${name}?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonText: 'Delete Permanently',
-        cancelButtonText: 'Keep Asset',
-        confirmButtonColor: '#e11d48'
+        confirmButtonText: 'Delete',
+        cancelButtonText: 'Cancel'
     }).then((result) => {
         if (result.isConfirmed) {
             const form = document.createElement('form');
@@ -355,10 +380,9 @@ function openAdjustModal(id, name) {
     toggleModal('adjustModal');
 }
 
-// --- History API Logic ---
 async function viewHistory(productId) {
     const content = document.getElementById('historyContent');
-    content.innerHTML = '<p class="text-center font-bold text-slate-400 animate-pulse uppercase text-[10px] py-10">Fetching Audit Trail...</p>';
+    content.innerHTML = '<p class="text-center font-bold text-slate-400 animate-pulse uppercase text-[10px] py-10">Fetching Audit...</p>';
     toggleModal('historyModal');
     try {
         const response = await fetch(`/inventory/api/logs/${productId}`);
@@ -377,61 +401,26 @@ async function viewHistory(productId) {
                 </div>
             </div>
         `).join('');
-        if (data.logs.length === 0) content.innerHTML = '<p class="text-center text-slate-400 font-bold py-20 uppercase text-[10px]">No movement logs found.</p>';
     } catch (e) {
-        content.innerHTML = '<p class="text-center text-rose-500 font-bold py-20 uppercase text-[10px]">System failed to fetch logs.</p>';
+        content.innerHTML = '<p class="text-center text-rose-500 font-bold py-20 uppercase text-[10px]">Error loading logs.</p>';
     }
 }
 
-// --- UNIFIED OFFLINE SYNC HANDLER ---
-const handleOfflineSubmit = async (e, type) => {
+document.getElementById('addProductForm').addEventListener('submit', function(e) {
     if (!navigator.onLine) {
-        if (e.target.enctype !== 'multipart/form-data') {
-            e.preventDefault();
-            const form = e.target;
-            const formData = new FormData(form);
-            const data = Object.fromEntries(formData.entries());
-            if (type === 'inventory_adjust') {
-                data.product_id = form.getAttribute('data-product-id');
-            }
-            try {
-                await db.outbox.add({
-                    type: type,
-                    data: data,
-                    url: form.action,
-                    timestamp: new Date().toISOString()
-                });
-                const modal = form.closest('[id$="Modal"]');
-                if (modal) toggleModal(modal.id);
-                form.reset();
-                if (window.updatePendingCount) updatePendingCount();
-                QuikFloAlert.fire({
-                    title: 'Saved Offline',
-                    text: `${type === 'inventory_add' ? 'Product' : 'Adjustment'} has been stored locally and will sync when your network returns.`,
-                    icon: 'success',
-                    confirmButtonText: 'Understood'
-                });
-            } catch (err) {
-                console.error("Local Save Error:", err);
-                QuikFloAlert.fire({
-                    title: 'Save Failed',
-                    text: 'Could not save data locally.',
-                    icon: 'error'
-                });
-            }
-        }
+        e.preventDefault();
+        QuikFloAlert.fire({ title: 'Offline', text: 'Uploading to Cloudinary requires internet.', icon: 'info' });
+    } else {
+        const btn = document.getElementById('regBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Syncing to Cloud...';
     }
-};
-
-// Bind Listeners
-document.getElementById('addProductForm').addEventListener('submit', (e) => handleOfflineSubmit(e, 'inventory_add'));
-document.getElementById('adjustForm').addEventListener('submit', (e) => handleOfflineSubmit(e, 'inventory_adjust'));
+});
 </script>
 
 <style>
-.custom-scrollbar::-webkit-scrollbar { width: 5px; }
+.custom-scrollbar::-webkit-scrollbar { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
-input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 .swal2-popup { font-family: 'Plus Jakarta Sans', sans-serif !important; }
 </style>
 {% endblock %}

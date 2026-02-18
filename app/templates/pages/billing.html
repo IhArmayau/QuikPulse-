@@ -1,5 +1,8 @@
 {% extends "base.html" %}
+
 {% block content %}
+<script src="https://js.paystack.co/v1/inline.js"></script>
+
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
     {# --- HEADER SECTION --- #}
     <div class="text-center mb-10 sm:mb-16">
@@ -18,7 +21,7 @@
                     <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
                 <span class="text-emerald-700 dark:text-emerald-400 font-black uppercase text-[10px] tracking-widest">
-                    Active: {{ current_user.plan_name }} (Expires {{ current_user.subscription_end.strftime('%d %b, %Y') }})
+                    Active: {{ current_user.plan.name if current_user.plan else 'Pro' }} (Expires {{ current_user.subscription_end.strftime('%d %b, %Y') }})
                 </span>
             </div>
             {% else %}
@@ -40,11 +43,12 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white uppercase">Monthly Invoices</h2>
                 </div>
                 <span class="text-xl font-black text-slate-900 dark:text-white">
-                    {{ invoice_count }} <span class="text-xs text-slate-400">/ {{ current_user.invoice_limit if current_user.invoice_limit < 999999 else '∞' }}</span>
+                    {{ invoice_count }} <span class="text-xs text-slate-400">/ {{ current_user.plan.invoice_limit if current_user.plan and current_user.plan.invoice_limit < 999999 else '∞' }}</span>
                 </span>
             </div>
             <div class="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
-                {% set inv_perc = (invoice_count / current_user.invoice_limit * 100) if current_user.invoice_limit > 0 and current_user.invoice_limit < 999999 else 0 %}
+                {% set limit = current_user.plan.invoice_limit if current_user.plan else 0 %}
+                {% set inv_perc = (invoice_count / limit * 100) if limit > 0 and limit < 999999 else 0 %}
                 <div class="h-full transition-all duration-700 ease-out {% if inv_perc > 90 %}bg-rose-500{% elif inv_perc > 70 %}bg-amber-500{% else %}bg-indigo-600{% endif %}" style="width: {{ inv_perc if inv_perc <= 100 else 100 }}%"></div>
             </div>
         </div>
@@ -56,11 +60,12 @@
                     <h2 class="text-lg font-black text-slate-900 dark:text-white uppercase">Monthly Deliveries</h2>
                 </div>
                 <span class="text-xl font-black text-slate-900 dark:text-white">
-                    {{ delivery_count }} <span class="text-xs text-slate-400">/ {{ current_user.deliveries_per_month if current_user.deliveries_per_month < 999999 else '∞' }}</span>
+                    {{ delivery_count }} <span class="text-xs text-slate-400">/ {{ current_user.plan.deliveries_per_month if current_user.plan and current_user.plan.deliveries_per_month < 999999 else '∞' }}</span>
                 </span>
             </div>
             <div class="w-full h-4 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
-                {% set del_perc = (delivery_count / current_user.deliveries_per_month * 100) if current_user.deliveries_per_month > 0 and current_user.deliveries_per_month < 999999 else 0 %}
+                {% set d_limit = current_user.plan.deliveries_per_month if current_user.plan else 0 %}
+                {% set del_perc = (delivery_count / d_limit * 100) if d_limit > 0 and d_limit < 999999 else 0 %}
                 <div class="h-full transition-all duration-700 ease-out {% if del_perc > 90 %}bg-rose-500{% elif del_perc > 70 %}bg-amber-500{% else %}bg-emerald-500{% endif %}" style="width: {{ del_perc if del_perc <= 100 else 100 }}%"></div>
             </div>
         </div>
@@ -72,8 +77,8 @@
             {% set is_business = plan.name == 'Business' %}
             {% set is_premium = plan.name == 'Premium' %}
             {% set is_current = current_user.plan_id == plan.id %}
-            
-            <div class="relative flex flex-col h-full transition-all duration-300 transform 
+
+            <div class="relative flex flex-col h-full transition-all duration-300 transform
                 {% if is_business %}
                     bg-slate-900 rounded-[2.5rem] p-8 sm:p-10 border-4 border-indigo-500 shadow-2xl lg:scale-105 z-10
                 {% elif is_premium %}
@@ -102,7 +107,6 @@
                 {# --- FEATURES LIST --- #}
                 <ul class="space-y-4 mb-10 flex-1">
                     {% set text_color = "text-slate-300" if is_business else "text-slate-600 dark:text-slate-300" %}
-                    
                     <li class="flex items-start gap-3 text-sm font-bold {{ text_color }}">
                         <span class="text-emerald-500 flex-shrink-0">✔</span>
                         <span>{{ plan.deliveries_per_month if plan.deliveries_per_month < 999999 else 'Unlimited' }} Deliveries / Month</span>
@@ -132,27 +136,26 @@
                             Active
                         </button>
                     {% else %}
-                        {% if pending_request and pending_request.plan_id == plan.id %}
-                            <button disabled class="w-full py-4 rounded-2xl font-black text-xs uppercase tracking-widest bg-amber-500/10 text-amber-600 border-2 border-amber-500/20 cursor-default">
-                                Awaiting Approval...
-                            </button>
+                        <button onclick="initiatePaystack({
+                            email: '{{ current_user.email }}',
+                            amount: {{ plan.price }},
+                            plan_id: {{ plan.id }},
+                            plan_name: '{{ plan.name }}'
+                        })"
+                        class="w-full text-center py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all transform active:scale-95
+                        {% if is_business %}
+                            bg-indigo-600 text-white hover:bg-indigo-500 hover:shadow-lg
+                        {% elif is_premium %}
+                            bg-amber-500 text-white hover:bg-amber-600
                         {% else %}
-                            <button onclick="openManualPay({{ plan.id }})" 
-                                class="w-full text-center py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all transform active:scale-95
-                                {% if is_business %}
-                                    bg-indigo-600 text-white hover:bg-indigo-500 hover:shadow-lg
-                                {% elif is_premium %}
-                                    bg-amber-500 text-white hover:bg-amber-600
-                                {% else %}
-                                    bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white hover:bg-indigo-600 hover:text-white
-                                {% endif %}">
-                                {% if is_current and is_expired %}
-                                    Renew Subscription
-                                {% else %}
-                                    Select {{ plan.name }}
-                                {% endif %}
-                            </button>
-                        {% endif %}
+                            bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white hover:bg-indigo-600 hover:text-white
+                        {% endif %}">
+                            {% if is_current and is_expired %}
+                                Renew Subscription
+                            {% else %}
+                                Select {{ plan.name }}
+                            {% endif %}
+                        </button>
                     {% endif %}
                 </div>
             </div>
@@ -160,5 +163,36 @@
     </div>
 </div>
 
-{% include "includes/_manual_pay_modal.html" %}
+<script>
+function initiatePaystack(data) {
+    const koboAmount = data.amount * 100;
+    
+    let handler = PaystackPop.setup({
+        key: '{{ paystack_public_key }}',
+        email: data.email,
+        amount: koboAmount,
+        currency: 'NGN',
+        ref: 'PULSE_' + Math.floor((Math.random() * 1000000000) + 1),
+        metadata: {
+            plan_id: data.plan_id,
+            user_id: "{{ current_user.id }}",
+            plan_name: data.plan_name
+        },
+        callback: function(response) {
+            // Changed from verify_payment to verify_subscription to match main.py
+            window.location.href = "{{ url_for('main_bp.verify_subscription') }}?reference=" + response.reference + "&plan_id=" + data.plan_id;
+        },
+        onClose: function() {
+            Swal.fire({
+                icon: 'info',
+                title: 'PAYMENT CANCELLED',
+                text: 'The payment process was interrupted.',
+                confirmButtonColor: '#4f46e5',
+                customClass: { popup: 'rounded-[2rem]' }
+            });
+        }
+    });
+    handler.openIframe();
+}
+</script>
 {% endblock %}

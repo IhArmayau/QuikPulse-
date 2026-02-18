@@ -1,6 +1,8 @@
-instance/
+.env
 __pycache__/
 *.pyc
+instance/
+flask_session/
+.DS_Store
 *.db
-.env
 dump.rdb

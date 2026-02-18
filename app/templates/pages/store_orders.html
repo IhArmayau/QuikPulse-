@@ -1,120 +1,169 @@
 {% extends "base.html" %}
+
 {% block content %}
-<div class="max-w-6xl mx-auto py-10 px-6" id="web-orders-root" 
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    [x-cloak] { display: none !important; }
+</style>
+
+{# 1. x-data moved here: Now searchQuery and openOrder survive the 15s refresh #}
+<div class="max-w-6xl mx-auto py-10 px-6" 
+     id="web-orders-root" 
      x-data="webOrdersHandler()"
-     x-init="init()">
-    
-    {# HEADER & SEARCH #}
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
-        <div>
-            <h1 class="text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-none">
-                Web <span class="text-indigo-600 dark:text-indigo-400">Orders</span>
-            </h1>
-            <div class="mt-4 relative group">
-                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                <input type="text" x-model="searchQuery" placeholder="SEARCH CUSTOMER OR INVOICE..."
-                       class="bg-slate-50 dark:bg-slate-800 border-none rounded-2xl py-3 pl-12 pr-6 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 transition-all w-full md:w-80 shadow-inner">
+     hx-get="{{ url_for('storefront.manage_orders') }}" 
+     hx-trigger="every 15s" 
+     hx-select="#polling-content" 
+     hx-target="#polling-content" 
+     hx-swap="innerHTML">
+
+    <div id="polling-content">
+        {# HEADER & SEARCH #}
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12">
+            <div>
+                <h1 class="text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-none">
+                    Web <span class="text-indigo-600 dark:text-indigo-400">Orders</span>
+                </h1>
+                <div class="mt-4 relative group">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" 
+                           id="order-search-field" 
+                           x-model="searchQuery" 
+                           hx-preserve="true"
+                           placeholder="SEARCH CUSTOMER OR INVOICE..."
+                           class="bg-slate-50 dark:bg-slate-800 border-none rounded-2xl py-3 pl-12 pr-6 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 transition-all w-full md:w-80 shadow-inner">
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 px-6 py-4 rounded-3xl shadow-sm">
+                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Queue Status</span>
+                <span class="text-xl font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">
+                    {{ orders|length }} Active Request{{ 's' if orders|length != 1 else '' }}
+                </span>
             </div>
         </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 px-6 py-4 rounded-3xl shadow-sm">
-            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Queue Status</span>
-            <span class="text-xl font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">{{ orders|length }} Active Requests</span>
-        </div>
-    </div>
 
-    {# ORDERS GRID #}
-    <div class="grid grid-cols-1 gap-6">
-        {% for order in orders %}
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[3rem] shadow-sm hover:shadow-xl transition-all group relative overflow-hidden"
-             x-show="shouldShow('{{ order.customer.name|lower if order.customer else 'guest' }}', '{{ order.invoice_number|lower }}')"
-             x-transition>
-
-            <div class="absolute top-0 left-0 w-full h-1 {% if order.status == 'pending' %}bg-amber-400{% elif order.status == 'processed' %}bg-indigo-400{% elif order.status == 'paid' %}bg-emerald-400{% else %}bg-slate-400{% endif %}"></div>
-
-            <div class="flex flex-wrap justify-between items-center gap-6">
-                <div class="flex items-center gap-5">
-                    <div class="w-16 h-16 bg-slate-50 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-2xl border border-slate-100 dark:border-slate-700">
-                        {% if order.status == 'paid' %}✅{% elif order.status == 'processed' %}⚙️{% else %}📦{% endif %}
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2 mb-1">
-                            <h3 class="font-black text-slate-900 dark:text-white uppercase tracking-tight text-lg">
-                                {{ order.customer.name if order.customer else 'Guest Buyer' }}
-                            </h3>
+        {# REFERRAL LEADERBOARD #}
+        {% if referral_stats %}
+        <div class="mb-12">
+            <div class="flex items-center gap-2 mb-6">
+                <i class="fas fa-crown text-amber-400"></i>
+                <h2 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Top Growth Partners</h2>
+            </div>
+            <div class="flex gap-4 overflow-x-auto pb-4 no-scrollbar">
+                {% for stat in referral_stats %}
+                <div class="flex-none w-72 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-[2rem] shadow-sm relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="bg-indigo-50 dark:bg-indigo-900/30 p-2 rounded-xl">
+                            <i class="fas fa-user-friends text-indigo-600 dark:text-indigo-400 text-xs"></i>
                         </div>
-                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                            {{ order.invoice_number }} • {{ order.date.strftime('%d %b, %H:%M %p') if order.date else 'DATE N/A' }}
-                        </p>
+                        <span class="text-[9px] font-black {{ 'text-amber-600 bg-amber-50' if stat.count >= 10 else 'text-emerald-500 bg-emerald-50' }} px-2 py-1 rounded-lg uppercase">
+                            {{ stat.count }} Orders
+                        </span>
                     </div>
-                </div>
-
-                <div class="flex flex-col items-end">
-                    <div class="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest mb-3
-                        {% if order.status == 'pending' %}bg-amber-50 text-amber-600 border border-amber-100
-                        {% elif order.status == 'processed' %}bg-indigo-50 text-indigo-600 border border-indigo-100
-                        {% elif order.status == 'paid' %}bg-emerald-50 text-emerald-600 border border-emerald-100
-                        {% else %}bg-slate-50 text-slate-600 border border-slate-100{% endif %}">
-                        {{ order.status }}
-                    </div>
-                    <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">
-                        ₦{{ "{:,.2f}".format(order.total) }}
-                    </p>
-                    <div class="flex gap-4 mt-2">
-                         <button @click="printReceipt('{{ order.id }}')" class="text-[9px] font-black text-slate-400 uppercase tracking-widest hover:text-indigo-600 transition-colors">
-                            <i class="fas fa-print mr-1"></i> Print
-                        </button>
-                        <button @click="toggleOrder('{{ order.id }}')"
-                                class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] group-hover:underline">
-                            Details ({{ order.items|length }}) <i class="fas" :class="openOrder === '{{ order.id }}' ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">{{ stat.phone }}</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white tracking-tighter mb-4">₦{{ "{:,.2f}".format(stat.revenue) }}</p>
+                    <div class="flex gap-2 border-t border-slate-50 dark:border-slate-800 pt-4">
+                        <a href="{{ stat.wa_url }}" target="_blank" class="flex-1 bg-emerald-500 text-white py-2 rounded-xl text-center text-[8px] font-black uppercase tracking-widest">
+                            <i class="fab fa-whatsapp"></i>
+                        </a>
+                        <button @click="copyToClipboard('{{ stat.phone }}')" class="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 py-2 rounded-xl text-center text-[8px] font-black uppercase tracking-widest">
+                            <i class="fas fa-copy"></i>
                         </button>
                     </div>
                 </div>
-            </div>
-
-            {# EXPANDABLE ITEMS #}
-            <div x-show="openOrder === '{{ order.id }}'" x-collapse x-cloak class="mt-8 pt-8 border-t border-dashed border-slate-100 dark:border-slate-800">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {% for item in order.items %}
-                    <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl">
-                        <span class="text-xs font-black text-slate-700 dark:text-slate-200 uppercase tracking-tight">{{ item.product.name }} (x{{ item.quantity }})</span>
-                        <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.subtotal) }}</span>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-
-            {# ACTIONS #}
-            <div class="mt-8 flex flex-wrap gap-3">
-                {% if order.status == 'pending' %}
-                <button @click="processOrder('{{ order.id }}')"
-                        class="bg-indigo-600 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-slate-900 transition-all">
-                    <i class="fas fa-check-double mr-2"></i> Mark Processed
-                </button>
-                {% endif %}
-
-                <a href="{{ url_for('deliveries_bp.deliveries', order_no=order.invoice_number) }}"
-                   class="flex-1 bg-slate-900 dark:bg-slate-800 text-white py-4 rounded-2xl text-center text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-600 transition-all">
-                   <i class="fas fa-truck-fast mr-2"></i> Dispatch Delivery
-                </a>
-
-                <button @click="purgeOrder('{{ order.id }}')"
-                        class="px-6 py-4 bg-rose-50 dark:bg-rose-950/20 text-rose-600 rounded-2xl hover:bg-rose-600 hover:text-white transition-all">
-                    <i class="fa-solid fa-trash-can"></i>
-                </button>
+                {% endfor %}
             </div>
         </div>
-        {% endfor %}
+        {% endif %}
+
+        {# ORDERS GRID #}
+        <div class="grid grid-cols-1 gap-6">
+            {% for order in orders %}
+                {# Pre-defining full class strings for Tailwind reliability #}
+                {% set status_cfg = {
+                    'pending': 'bg-amber-50 text-amber-600 border-amber-100',
+                    'processed': 'bg-indigo-50 text-indigo-600 border-indigo-100',
+                    'paid': 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                }.get(order.status, 'bg-slate-50 text-slate-600 border-slate-100') %}
+
+                <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[3rem] shadow-sm hover:shadow-xl transition-all group relative overflow-hidden"
+                     x-show="shouldShow('{{ (order.customer.name|lower if order.customer else 'guest') }}', '{{ order.invoice_number|lower }}')"
+                     x-transition>
+                    
+                    <div class="flex flex-wrap justify-between items-center gap-6">
+                        <div class="flex items-center gap-5">
+                            <div class="w-16 h-16 bg-slate-50 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-2xl">
+                                {% if order.status == 'paid' %}✅{% elif order.status == 'processed' %}⚙️{% else %}📦{% endif %}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-3 mb-1">
+                                    <h3 class="font-black text-slate-900 dark:text-white uppercase tracking-tight text-lg">
+                                        {{ order.customer.name if order.customer else 'Guest Buyer' }}
+                                    </h3>
+                                    {% if order.referred_by %}
+                                    <span class="text-[8px] font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg uppercase">Ref: {{ order.referred_by }}</span>
+                                    {% endif %}
+                                </div>
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                                    {{ order.invoice_number }} • {{ order.date.strftime('%d %b, %H:%M %p') if order.date else 'DATE N/A' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-end">
+                            <div class="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest mb-3 {{ status_cfg }} border">
+                                {{ order.status }}
+                            </div>
+                            <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">
+                                ₦{{ "{:,.2f}".format(order.total) }}
+                            </p>
+                            <button @click="toggleOrder('{{ order.id }}')" class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] mt-2">
+                                Details ({{ order.items|length }}) <i class="fas" :class="openOrder === '{{ order.id }}' ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div x-show="openOrder === '{{ order.id }}'" x-collapse x-cloak class="mt-8 pt-8 border-t border-dashed border-slate-100 dark:border-slate-800">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {% for item in order.items %}
+                            <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl">
+                                <span class="text-xs font-black text-slate-700 dark:text-white uppercase tracking-tight">{{ item.product.name }} (x{{ item.quantity }})</span>
+                                <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.subtotal) }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        {% if order.status == 'pending' %}
+                        <button @click="processOrder('{{ order.id }}')" class="bg-indigo-600 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-700 transition-colors">
+                            <i class="fas fa-check-double mr-2"></i> Mark Processed
+                        </button>
+                        {% endif %}
+                        <a href="{{ url_for('deliveries_bp.deliveries', order_no=order.invoice_number) }}" class="flex-1 bg-slate-900 text-white py-4 rounded-2xl text-center text-[10px] font-black uppercase tracking-[0.2em] hover:bg-slate-800 transition-colors">
+                            <i class="fas fa-truck-fast mr-2"></i> Dispatch Delivery
+                        </a>
+                        <button @click="purgeOrder('{{ order.id }}')" class="px-6 py-4 bg-rose-50 text-rose-600 rounded-2xl hover:bg-rose-100 transition-colors">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+            {% else %}
+                <div class="py-20 text-center bg-white dark:bg-slate-900 rounded-[3rem] border border-dashed border-slate-200 dark:border-slate-800">
+                    <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">No active orders</h3>
+                </div>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
 <script>
-function webOrdersHandler() {
+window.webOrdersHandler = function() {
     return {
         searchQuery: '',
         openOrder: null,
         init() {
-            // This ensures Alpine re-evaluates the component when HTMX swaps the content
-            console.log("Web Orders Initialized");
+            // No longer resetting search on init if it exists in state
         },
         shouldShow(customer, invoice) {
             if (!this.searchQuery) return true;
@@ -124,64 +173,67 @@ function webOrdersHandler() {
         toggleOrder(id) {
             this.openOrder = (this.openOrder === id) ? null : id;
         },
-        printReceipt(id) {
-            // Opens your existing receipt route in a print-ready window
-            const printUrl = `/invoices/receipt/${id}?print=true`;
-            const printWindow = window.open(printUrl, '_blank', 'width=800,height=900');
-            printWindow.onload = function() { printWindow.print(); };
+        copyToClipboard(text) {
+            navigator.clipboard.writeText(text);
+            Swal.fire({ icon: 'success', title: 'COPIED', toast: true, position: 'top-end', showConfirmButton: false, timer: 1000 });
         },
         async processOrder(id) {
-            const result = await Swal.fire({
-                title: 'PROCESS ORDER?',
-                icon: 'question',
+            const result = await Swal.fire({ 
+                title: 'PROCESS ORDER?', 
+                text: 'This will move the order to the processing stage.',
+                icon: 'question', 
                 showCancelButton: true,
-                confirmButtonText: 'CONFIRM',
-                confirmButtonColor: '#4f46e5',
-                customClass: { popup: 'rounded-[2rem]' }
+                confirmButtonColor: '#4f46e5'
             });
             if (result.isConfirmed) {
-                this.executeAction(`/store/orders/${id}/update-status`, { status: 'processed' }, 'STATUS UPDATED');
+                await this.executeAction(`/store/orders/${id}/update-status`, { status: 'processed' }, 'ORDER PROCESSED');
             }
         },
         async purgeOrder(id) {
-            const result = await Swal.fire({
-                title: 'DELETE ORDER?',
-                text: 'This cannot be undone.',
-                icon: 'warning',
+            const result = await Swal.fire({ 
+                title: 'DELETE ORDER?', 
+                text: 'This action is permanent.',
+                icon: 'warning', 
                 showCancelButton: true,
-                confirmButtonText: 'YES, PURGE',
-                confirmButtonColor: '#e11d48',
-                customClass: { popup: 'rounded-[2rem]' }
+                confirmButtonColor: '#e11d48'
             });
             if (result.isConfirmed) {
-                this.executeAction(`/invoices/api/delete/${id}`, {}, 'ORDER PURGED');
+                await this.executeAction(`/invoices/api/delete/${id}`, {}, 'ORDER DELETED', 'POST');
             }
         },
-        async executeAction(url, body, successMsg) {
+        async executeAction(url, body, successMsg, method = 'POST') {
             Swal.fire({ title: 'Working...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
             try {
                 const res = await fetch(url, {
-                    method: 'POST',
+                    method: method,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body)
                 });
                 const data = await res.json();
                 if (data.success) {
-                    Swal.fire({ icon: 'success', title: successMsg, toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-                    // Smooth reload via HTMX
-                    htmx.ajax('GET', window.location.pathname, {target: '#main-content', select: '#main-content'});
+                    await Swal.fire({ icon: 'success', title: successMsg, toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                    // Explicitly tell HTMX to refresh the polling container
+                    htmx.trigger('#web-orders-root', 'refresh');
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Failed', text: data.message || 'Action could not be completed' });
                 }
             } catch (e) {
-                Swal.fire({ icon: 'error', title: 'Action Failed' });
+                Swal.fire({ icon: 'error', title: 'System Error' });
             }
         }
     }
 }
 
-// Global Listener to catch HTMX swaps and force Alpine to stay awake
-document.addEventListener('htmx:afterOnLoad', () => {
-    if (document.querySelector('#web-orders-root')) {
-        // Force re-init if needed
+// Global listener for HTMX swaps to ensure UI remains interactive
+document.addEventListener('htmx:afterSwap', function(evt) {
+    if (evt.detail.target.id === 'polling-content') {
+        // This ensures Alpine re-binds to new elements if necessary, 
+        // though since x-data is on the parent, it usually handles it automatically.
+        if (window.Alpine) {
+            window.Alpine.discoverUninitializedComponents((el) => {
+                window.Alpine.initTree(el);
+            });
+        }
     }
 });
 </script>

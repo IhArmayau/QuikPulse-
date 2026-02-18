@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
 <style>
     :root {
@@ -11,113 +12,156 @@
         --brand-color-soft: var(--brand-color)15;
         --font-main: 'Plus Jakarta Sans', sans-serif;
     }
-
     body {
         font-family: var(--font-main);
-        background-color: #FDFDFE;
+        background-color: #F8FAFC;
+        color: #1e293b;
     }
-
-    h1, h2, h3, p, span, a {
-        font-family: var(--font-main) !important;
-    }
-
     .manifest-card {
         background: white;
-        border-radius: 4rem;
-        box-shadow: 0 40px 100px -20px rgba(0,0,0,0.06);
-        border: 1px solid rgba(0,0,0,0.03);
+        border-radius: 3rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        overflow: hidden;
     }
-
     .vault-icon {
         background: linear-gradient(135deg, var(--brand-color), #000);
-        box-shadow: 0 20px 40px var(--brand-color-soft);
+        box-shadow: 0 15px 30px var(--brand-color-soft);
     }
-
+    .status-badge {
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(255,255,255,0.2);
+    }
     .bank-instruction-card {
-        background: var(--brand-color-soft);
-        border: 2px dashed var(--brand-color);
+        background: linear-gradient(145deg, #ffffff, var(--brand-color-soft));
+        border: 1.5px dashed var(--brand-color);
     }
+    .item-row:last-child { border-bottom: none; }
+    
+    @media print {
+        body { background: white; padding: 0; }
+        .no-print { display: none !important; }
+        .manifest-card { box-shadow: none; border: none; border-radius: 0; width: 100%; }
+        .print-only-header { display: block !important; text-align: center; border-bottom: 2px solid #eee; margin-bottom: 30px; }
+    }
+    .print-only-header { display: none; }
 </style>
 
-<div class="max-w-xl mx-auto py-20 px-6 text-center">
-    <div class="manifest-card p-10 md:p-16 animate__animated animate__fadeInUp">
+<div class="max-w-xl mx-auto py-12 px-6">
+    <div class="manifest-card animate__animated animate__fadeIn">
         
-        {# Success Header #}
-        <div class="w-24 h-24 vault-icon rounded-[2.5rem] flex items-center justify-center mx-auto mb-10 text-white animate__animated animate__bounceIn animate__delay-1s">
-            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
-            </svg>
-        </div>
-
-        <h1 class="text-5xl font-black text-slate-900 tracking-tighter uppercase mb-2">Fulfilled</h1>
-        <p class="text-slate-400 font-bold uppercase tracking-[0.3em] text-[10px] mb-10">Manifest #{{ order.invoice_number }}</p>
-
-        {# Shipment / Order Details #}
-        <div class="bg-slate-50 rounded-[2.5rem] p-8 mb-8 text-left border border-slate-100">
-            <div class="flex justify-between mb-4">
-                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Destination</span>
-                <span class="text-[10px] font-black text-slate-900 uppercase tracking-widest">Verified Grid</span>
+        <div class="p-8 md:p-12 text-center pb-0">
+            <div class="print-only-header">
+                <h2 class="text-2xl font-extrabold">{{ org.name }}</h2>
+                <p class="text-[10px] uppercase tracking-widest">Official Manifest Record</p>
             </div>
-            <p class="text-base font-extrabold text-slate-800">{{ order.customer.name if order.customer else 'Client' }}</p>
+
+            <div class="w-20 h-20 vault-icon rounded-3xl flex items-center justify-center mx-auto mb-6 text-white no-print">
+                <i class="fas fa-shield-check text-3xl"></i>
+            </div>
             
-            <hr class="my-6 border-slate-200/50">
-            
-            <div class="flex justify-between items-center">
-                <div class="flex flex-col">
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Status</span>
-                    <span class="bg-emerald-500 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest inline-block text-center">Vaulted</span>
+            <h1 class="text-4xl font-black tracking-tight text-slate-900 uppercase">Success</h1>
+            <p class="text-slate-400 font-bold uppercase tracking-[0.3em] text-[10px] mt-2">Manifest #{{ order.invoice_number }}</p>
+        </div>
+
+        <div class="p-8 md:p-12 pt-6">
+            <div class="bg-slate-50 rounded-[2rem] p-6 mb-6 border border-slate-100">
+                <div class="flex justify-between items-start mb-6">
+                    <div>
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Customer</span>
+                        <p class="text-sm font-extrabold text-slate-800">{{ order.customer.name if order.customer else 'Client' }}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Status</span>
+                        <span class="status-badge bg-emerald-500 text-white px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-tighter">
+                            {{ order.status|upper }}
+                        </span>
+                    </div>
                 </div>
-                <div class="flex flex-col text-right">
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Value</span>
-                    <span class="text-lg font-black tracking-tighter">₦{{ "{:,}".format(order.total) }}</span>
+
+                <div class="space-y-3 pt-4 border-t border-slate-200/60">
+                    {% for item in order.items %}
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-500 font-medium">{{ item.quantity }}x {{ item.product.name }}</span>
+                        <span class="font-bold text-slate-700">₦{{ "{:,.0f}".format(item.subtotal) }}</span>
+                    </div>
+                    {% endfor %}
+                    <div class="flex justify-between items-center pt-3 mt-2 border-t-2 border-white">
+                        <span class="text-[10px] font-black text-slate-900 uppercase">Total Value</span>
+                        <span class="text-xl font-black text-slate-900 tracking-tighter">₦{{ "{:,.0f}".format(order.total) }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bank-instruction-card p-6 rounded-[2rem] mb-8">
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="w-6 h-6 rounded-full bg-white flex items-center justify-center shadow-sm">
+                        <i class="fas fa-university text-[10px]" style="color: var(--brand-color)"></i>
+                    </div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-600">Payment Details</span>
+                </div>
+                
+                <div class="grid grid-cols-1 gap-y-3">
+                    <div class="flex justify-between items-center border-b border-white/50 pb-2">
+                        <span class="text-[11px] font-bold text-slate-500">Bank Name</span>
+                        <span class="text-xs font-black text-slate-900">{{ org.bank_name or 'N/A' }}</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-white/50 pb-2">
+                        <span class="text-[11px] font-bold text-slate-500">Account Number</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-black tracking-widest text-slate-900">{{ org.account_number or 'N/A' }}</span>
+                            <button onclick="copyAccount('{{ org.account_number }}', this)" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white text-slate-400 hover:text-indigo-600 transition-all no-print shadow-sm">
+                                <i class="far fa-copy text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[11px] font-bold text-slate-500">Account Name</span>
+                        <span class="text-xs font-black text-slate-900">{{ org.account_name or org.name }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3 no-print">
+                <a href="{{ whatsapp_url | safe }}" target="_blank" class="flex items-center justify-center gap-3 w-full bg-[#128C7E] text-white py-5 rounded-2xl font-black text-[11px] uppercase tracking-widest shadow-lg hover:brightness-110 transition-all">
+                    <i class="fab fa-whatsapp text-lg"></i> Submit Proof of Payment
+                </a>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="window.print()" class="flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-600 py-4 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                    <a href="{{ url_for('storefront.public_shop', slug=org.slug) }}" class="flex items-center justify-center bg-slate-900 text-white py-4 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:opacity-90 transition-all">
+                        Shop Again
+                    </a>
+                </div>
+            </div>
+
+            <div class="mt-10 text-center">
+                <p class="text-slate-400 text-[10px] font-medium italic">
+                    Verified shipment on the <span class="text-slate-900 font-bold not-italic">QuikFlo Network</span>
+                </p>
+                <div class="flex justify-center gap-1 mt-4 opacity-20">
+                    <div class="w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-slate-900"></div>
+                    <div class="w-1.5 h-1.5 rounded-full bg-slate-900"></div>
                 </div>
             </div>
         </div>
-
-        {# Manual Transfer Instructions - Displays if payment_method matches #}
-        {% if payment_method == 'manual_transfer' %}
-        <div class="bank-instruction-card p-8 rounded-[2.5rem] mb-10 text-left">
-            <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-6 flex items-center gap-2">
-                <i class="fas fa-university text-indigo-600"></i> Finalize Settlement
-            </p>
-            <div class="space-y-4">
-                <div class="flex justify-between items-center border-b border-indigo-100/50 pb-3">
-                    <span class="text-xs font-bold text-slate-500">Bank</span>
-                    <span class="text-sm font-black text-slate-900">{{ org.bank_name or 'N/A' }}</span>
-                </div>
-                <div class="flex justify-between items-center border-b border-indigo-100/50 pb-3">
-                    <span class="text-xs font-bold text-slate-500">Account</span>
-                    <span class="text-sm font-black tracking-widest text-slate-900">{{ org.account_number or 'N/A' }}</span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-xs font-bold text-slate-500">Entity</span>
-                    <span class="text-sm font-black text-slate-900">{{ org.name }}</span>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-
-        {# Dynamic WhatsApp and Return Buttons #}
-        <div class="space-y-4">
-            <a href="https://wa.me/{{ org.phone or '234' }}?text=Hello%20{{ org.name }},%20I%20have%20just%20placed%20order%20{{ order.invoice_number }}.%20Total:%20₦{{ "{:,}".format(order.total) }}.%20Find%20my%20proof%20of%20payment%20attached." 
-               target="_blank"
-               class="flex items-center justify-center gap-3 w-full bg-[#25D366] text-white py-6 rounded-[2rem] font-black text-[11px] uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] transition-all">
-                <i class="fab fa-whatsapp text-lg"></i>
-                Submit Proof of Payment
-            </a>
-
-            <a href="{{ url_for('storefront.public_shop', slug=org.slug) }}" 
-               class="block w-full bg-slate-900 text-white py-6 rounded-[2rem] font-black text-[11px] uppercase tracking-[0.2em] hover:bg-indigo-600 transition-all shadow-xl">
-                Return to Terminal
-            </a>
-        </div>
-
-        <p class="mt-12 text-slate-400 text-[11px] font-medium leading-relaxed italic">
-            This shipment has been successfully moved and verified on the <br>
-            <span class="text-slate-900 font-bold not-italic">QuikFlo Network</span>.
-        </p>
     </div>
-
-    <p class="mt-10 text-[9px] text-slate-300 font-black uppercase tracking-[0.4em]">Digital Manifest Secured by {{ org.name }} SaaS</p>
+    
+    <div class="text-center mt-8 no-print">
+        <p class="text-[9px] text-slate-400 font-black uppercase tracking-[0.4em]">Digital Manifest Secured by {{ org.name }}</p>
+    </div>
 </div>
+
+<script>
+function copyAccount(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+        const icon = btn.querySelector('i');
+        const originalClass = icon.className;
+        icon.className = 'fas fa-check text-emerald-500';
+        setTimeout(() => { icon.className = originalClass; }, 2000);
+    });
+}
+</script>
 {% endblock %}

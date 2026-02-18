@@ -1,9 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
 
 <div class="max-w-6xl mx-auto px-4 py-10">
     {% if usage_data %}
@@ -31,7 +27,7 @@
             <p class="text-slate-500 font-medium italic">Provisioning shipment node for the <span class="text-indigo-600 font-black">Kano Grid</span></p>
         </div>
         <div class="flex gap-3">
-            <button type="button" onclick="toggleMapMode()" id="map-toggle-btn" class="px-6 py-3 bg-slate-950 text-white text-[10px] font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all active:scale-95">
+            <button type="button" onclick="togglePickerMapMode()" id="map-toggle-btn" class="px-6 py-3 bg-slate-950 text-white text-[10px] font-black rounded-2xl uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all active:scale-95">
                 🛰️ Satellite View
             </button>
         </div>
@@ -47,7 +43,6 @@
                         <button type="button" onclick="setPickupMode('manual')" id="btn-mode-manual" class="px-3 py-1 text-[9px] font-bold uppercase rounded-md text-slate-500 hover:text-indigo-600 transition-all">External/Manual</button>
                     </div>
                 </div>
-                
                 <div id="pickup-branch-container" class="relative">
                     <select id="pickup-select" onchange="jumpToPickup()" class="w-full border-none rounded-[1.5rem] p-5 bg-white shadow-sm font-black text-slate-700 outline-none appearance-none cursor-pointer focus:ring-4 focus:ring-emerald-50">
                         <option value="">-- Select Source Branch --</option>
@@ -55,19 +50,13 @@
                         <option value="{{ branch.name }}" data-lat="{{ branch.latitude }}" data-lng="{{ branch.longitude }}">🏢 {{ branch.name }}</option>
                         {% endfor %}
                     </select>
-                    <div class="absolute inset-y-0 right-5 flex items-center pointer-events-none">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
-                    </div>
                 </div>
-
                 <div id="pickup-manual-container" class="hidden flex gap-3">
                     <input type="text" id="manual-pickup-input" class="flex-1 border-none rounded-[1.5rem] p-5 bg-white shadow-sm focus:ring-4 focus:ring-emerald-50 outline-none font-bold" placeholder="Enter pickup street/area...">
                     <button type="button" onclick="executeManualPickupSearch()" class="bg-emerald-600 text-white px-6 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-700 transition shadow-lg">Locate</button>
                 </div>
-                
                 <input type="hidden" name="pickup_location" id="final-pickup-location" value="Central Warehouse">
             </div>
-
             <div class="space-y-3">
                 <label class="block text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] ml-2">Manifest / Waybill ID</label>
                 <input type="text" name="order_number" class="w-full border-none rounded-[1.5rem] p-5 bg-white shadow-sm font-mono font-black text-indigo-600 focus:ring-4 focus:ring-indigo-50 outline-none uppercase" placeholder="QN-NODE-772" required>
@@ -83,9 +72,8 @@
         </div>
 
         <div class="bg-white p-2 rounded-[3rem] border border-slate-100 overflow-hidden shadow-2xl relative">
-            <div id="picker-map" style="height: 550px; width: 100%;" class="z-0 rounded-[2.5rem]"></div>
-            
-            <div class="absolute bottom-8 left-8 z-[1000] space-y-2">
+            <div id="picker-map"></div>
+            <div class="absolute bottom-8 left-8 z-[1001] space-y-2">
                 <div class="bg-slate-950/90 backdrop-blur-xl p-5 rounded-[2rem] shadow-2xl border border-white/10 min-w-[200px]">
                     <div class="flex items-center gap-3 mb-2">
                         <span class="w-3 h-3 rounded-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.6)] animate-pulse"></span>
@@ -100,8 +88,7 @@
                     </div>
                 </div>
             </div>
-
-            <div class="absolute top-6 right-6 z-[1000]">
+            <div class="absolute top-6 right-6 z-[1001]">
                 <div class="bg-white/90 backdrop-blur-md px-5 py-3 rounded-2xl shadow-lg border border-slate-100 flex flex-col gap-1">
                     <div class="text-[9px] font-black text-indigo-600 uppercase">Drop: <span id="coord-display" class="font-mono text-slate-900 ml-1">---</span></div>
                     <div class="text-[9px] font-black text-emerald-600 uppercase">Pick: <span id="pickup-coord-display" class="font-mono text-slate-900 ml-1">---</span></div>
@@ -135,8 +122,8 @@
             </div>
         </div>
 
-        <button type="submit" {% if usage_data and usage_data.reached %}disabled title="Upgrade Plan to continue"{% endif %} 
-                class="w-full {% if usage_data and usage_data.reached %}bg-slate-300 cursor-not-allowed{% else %}bg-indigo-600 hover:bg-indigo-700{% endif %} text-white font-black py-8 rounded-[2.5rem] shadow-2xl transition-all hover:-translate-y-1 flex items-center justify-center gap-4 text-xl group">
+        <button type="submit" {% if usage_data and usage_data.reached %}disabled{% endif %}
+            class="w-full {% if usage_data and usage_data.reached %}bg-slate-300 cursor-not-allowed{% else %}bg-indigo-600 hover:bg-indigo-700{% endif %} text-white font-black py-8 rounded-[2.5rem] shadow-2xl transition-all hover:-translate-y-1 flex items-center justify-center gap-4 text-xl group">
             <span class="tracking-tighter uppercase">{% if usage_data and usage_data.reached %}Plan Limit Reached{% else %}Initialize Dispatch & Broadcast{% endif %}</span>
             <svg class="w-6 h-6 group-hover:translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
@@ -146,153 +133,191 @@
 </div>
 
 <script>
-    let map, destMarker, pickupMarker, routingControl, isSatellite = false;
-    const lightTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '© OS' });
-    const satelliteTiles = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: '© Google' });
+    window.deliveryPickerState = window.deliveryPickerState || {
+        map: null,
+        destMarker: null,
+        pickupMarker: null,
+        routingControl: null,
+        isSatellite: false,
+        tiles: {
+            std: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '© CARTO' }),
+            sat: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { attribution: '© Google' })
+        }
+    };
 
-    document.addEventListener("DOMContentLoaded", function() {
-        map = L.map('picker-map', { zoomControl: false }).setView([12.0022, 8.5920], 13);
-        lightTiles.addTo(map);
+    window.initMap = function() {
+        const container = document.getElementById("picker-map");
+        if (!container) return;
+
+        if (window.deliveryPickerState.map) {
+            window.deliveryPickerState.map.remove();
+            window.deliveryPickerState.map = null;
+        }
+
+        const s = window.deliveryPickerState;
+        s.map = L.map("picker-map", {
+            zoomControl: false,
+            trackResize: true,
+            preferCanvas: true
+        }).setView([12.0022, 8.5920], 13);
+
+        if (s.isSatellite) {
+            s.tiles.sat.addTo(s.map);
+        } else {
+            s.tiles.std.addTo(s.map);
+        }
 
         const destIcon = L.divIcon({ className: 'custom-icon', html: "<div class='marker-pulse bg-indigo-600'></div>", iconSize: [20, 20] });
         const pickupIcon = L.divIcon({ className: 'custom-icon', html: "<div class='marker-pulse bg-emerald-500'></div>", iconSize: [20, 20] });
-        
-        destMarker = L.marker([12.0222, 8.6120], { draggable: true, icon: destIcon }).addTo(map);
-        pickupMarker = L.marker([12.0022, 8.5920], { draggable: true, icon: pickupIcon }).addTo(map);
 
-        routingControl = L.Routing.control({
-            waypoints: [pickupMarker.getLatLng(), destMarker.getLatLng()],
+        s.destMarker = L.marker([12.0222, 8.6120], { draggable: true, icon: destIcon }).addTo(s.map);
+        s.pickupMarker = L.marker([12.0022, 8.5920], { draggable: true, icon: pickupIcon }).addTo(s.map);
+
+        s.routingControl = L.Routing.control({
+            waypoints: [s.pickupMarker.getLatLng(), s.destMarker.getLatLng()],
             lineOptions: { styles: [{ color: '#6366f1', opacity: 0.6, weight: 6 }] },
             createMarker: function() { return null; },
             addWaypoints: false,
             show: false
-        }).addTo(map);
+        }).addTo(s.map);
 
-        routingControl.on('routesfound', function(e) {
+        s.routingControl.on('routesfound', function (e) {
             const dist = (e.routes[0].summary.totalDistance / 1000).toFixed(2);
-            document.getElementById('route-info').innerHTML = `
-                <div class="flex justify-between items-center">
-                    <span>Est. Distance:</span>
-                    <span class="text-white text-xs">${dist} KM</span>
-                </div>`;
+            const info = document.getElementById('route-info');
+            if (info) info.innerHTML = `<span>Est. Distance:</span> <span class="text-white">${dist} KM</span>`;
         });
 
-        function updateCoords() {
-            const d = destMarker.getLatLng();
-            const p = pickupMarker.getLatLng();
-            document.getElementById('lat-input').value = d.lat.toFixed(6);
-            document.getElementById('lng-input').value = d.lng.toFixed(6);
-            document.getElementById('coord-display').innerText = `${d.lat.toFixed(4)}, ${d.lng.toFixed(4)}`;
-            document.getElementById('pickup-lat-input').value = p.lat.toFixed(6);
-            document.getElementById('pickup-lng-input').value = p.lng.toFixed(6);
-            document.getElementById('pickup-coord-display').innerText = `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`;
-            routingControl.setWaypoints([p, d]);
+        s.destMarker.on('dragend', updateCoords);
+        s.pickupMarker.on('dragend', updateCoords);
+
+        setTimeout(() => {
+            if(s.map) {
+                s.map.invalidateSize();
+                updateCoords();
+            }
+        }, 100);
+    };
+
+    function updateCoords() {
+        const s = window.deliveryPickerState;
+        if (!s.map || !s.destMarker || !s.pickupMarker) return;
+
+        const d = s.destMarker.getLatLng();
+        const p = s.pickupMarker.getLatLng();
+
+        document.getElementById('lat-input').value = d.lat.toFixed(6);
+        document.getElementById('lng-input').value = d.lng.toFixed(6);
+        document.getElementById('coord-display').innerText = d.lat.toFixed(4) + ", " + d.lng.toFixed(4);
+
+        document.getElementById('pickup-lat-input').value = p.lat.toFixed(6);
+        document.getElementById('pickup-lng-input').value = p.lng.toFixed(6);
+        document.getElementById('pickup-coord-display').innerText = p.lat.toFixed(4) + ", " + p.lng.toFixed(4);
+
+        if (s.routingControl) s.routingControl.setWaypoints([p, d]);
+    }
+
+    window.togglePickerMapMode = function() {
+        const s = window.deliveryPickerState;
+        if (!s.map) return;
+
+        s.isSatellite = !s.isSatellite;
+        if (s.isSatellite) {
+            s.map.removeLayer(s.tiles.std);
+            s.tiles.sat.addTo(s.map);
+            document.getElementById('map-toggle-btn').innerText = "🗺️ Standard View";
+        } else {
+            s.map.removeLayer(s.tiles.sat);
+            s.tiles.std.addTo(s.map);
+            document.getElementById('map-toggle-btn').innerText = "🛰️ Satellite View";
         }
+    };
 
-        destMarker.on('dragend', updateCoords);
-        pickupMarker.on('dragend', updateCoords);
-
-        window.setPickupMode = function(mode) {
-            const branchCont = document.getElementById('pickup-branch-container');
-            const manualCont = document.getElementById('pickup-manual-container');
-            const btnBranch = document.getElementById('btn-mode-branch');
-            const btnManual = document.getElementById('btn-mode-manual');
-
-            if(mode === 'branch') {
-                branchCont.classList.remove('hidden');
-                manualCont.classList.add('hidden');
-                btnBranch.classList.add('bg-white', 'shadow-sm', 'text-indigo-600');
-                btnManual.classList.remove('bg-white', 'shadow-sm', 'text-indigo-600');
-            } else {
-                branchCont.classList.add('hidden');
-                manualCont.classList.remove('hidden');
-                btnManual.classList.add('bg-white', 'shadow-sm', 'text-indigo-600');
-                btnBranch.classList.remove('bg-white', 'shadow-sm', 'text-indigo-600');
-            }
-        };
-
-        window.jumpToPickup = function() {
+    window.setPickupMode = function(mode) {
+        const isBranch = mode === 'branch';
+        document.getElementById('pickup-branch-container').classList.toggle('hidden', !isBranch);
+        document.getElementById('pickup-manual-container').classList.toggle('hidden', isBranch);
+        document.getElementById('btn-mode-branch').classList.toggle('bg-white', isBranch);
+        document.getElementById('btn-mode-manual').classList.toggle('bg-white', !isBranch);
+        
+        // Ensure the hidden field is updated when switching modes
+        if (isBranch) {
             const select = document.getElementById('pickup-select');
-            const opt = select.selectedOptions[0];
-            const lat = opt.dataset.lat;
-            const lng = opt.dataset.lng;
-            if (lat && lng) {
-                const pos = [parseFloat(lat), parseFloat(lng)];
-                pickupMarker.setLatLng(pos);
-                document.getElementById('final-pickup-location').value = opt.value;
-                map.flyTo(pos, 15);
-                updateCoords();
-            }
-        };
+            document.getElementById('final-pickup-location').value = select.value || "Central Warehouse";
+        } else {
+            const manualVal = document.getElementById('manual-pickup-input').value;
+            document.getElementById('final-pickup-location').value = manualVal || "Manual Location";
+        }
+    };
 
-        window.executeManualPickupSearch = function() {
-            const query = document.getElementById('manual-pickup-input').value;
-            if(!query) return;
-            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}, Kano`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.length > 0) {
-                        const pos = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
-                        pickupMarker.setLatLng(pos);
-                        document.getElementById('final-pickup-location').value = query;
-                        map.flyTo(pos, 15);
-                        updateCoords();
-                    }
-                });
-        };
-
-        window.jumpToCustomer = function() {
-            const opt = document.getElementById('customer-select').selectedOptions[0];
-            const lat = opt.dataset.lat;
-            const lng = opt.dataset.lng;
-            if (lat && lng) {
-                const pos = [parseFloat(lat), parseFloat(lng)];
-                destMarker.setLatLng(pos);
-                map.flyTo(pos, 16);
-                updateCoords();
-            }
-        };
-
-        window.executeManualSearch = function() {
-            const query = document.getElementById('manual-search-input').value;
-            if(!query) return;
-            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}, Kano`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.length > 0) {
-                        const pos = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
-                        destMarker.setLatLng(pos);
-                        map.flyTo(pos, 15);
-                        updateCoords();
-                    }
-                });
-        };
-
-        window.toggleMapMode = function() {
-            if (isSatellite) {
-                map.removeLayer(satelliteTiles);
-                lightTiles.addTo(map);
-                document.getElementById('map-toggle-btn').innerText = "🛰️ Satellite View";
-            } else {
-                map.removeLayer(lightTiles);
-                satelliteTiles.addTo(map);
-                document.getElementById('map-toggle-btn').innerText = "🗺️ Standard View";
-            }
-            isSatellite = !isSatellite;
-        };
-
+    window.jumpToPickup = function() {
+        const select = document.getElementById('pickup-select');
+        const opt = select.selectedOptions[0];
+        if(!opt || !opt.dataset.lat) return;
+        const pos = [parseFloat(opt.dataset.lat), parseFloat(opt.dataset.lng)];
+        window.deliveryPickerState.pickupMarker.setLatLng(pos);
+        document.getElementById('final-pickup-location').value = opt.value;
+        window.deliveryPickerState.map.flyTo(pos, 15);
         updateCoords();
-    });
+    };
+
+    window.jumpToCustomer = function() {
+        const select = document.getElementById('customer-select');
+        const opt = select.selectedOptions[0];
+        if(!opt || !opt.dataset.lat) return;
+        const pos = [parseFloat(opt.dataset.lat), parseFloat(opt.dataset.lng)];
+        window.deliveryPickerState.destMarker.setLatLng(pos);
+        window.deliveryPickerState.map.flyTo(pos, 16);
+        updateCoords();
+    };
+
+    window.executeManualSearch = function() {
+        const query = document.getElementById('manual-search-input').value;
+        if(!query) return;
+        fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + ', Kano')
+            .then(res => res.json()).then(data => {
+                if (data.length > 0) {
+                    const pos = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                    window.deliveryPickerState.destMarker.setLatLng(pos);
+                    window.deliveryPickerState.map.flyTo(pos, 15);
+                    updateCoords();
+                }
+            });
+    };
+
+    window.executeManualPickupSearch = function() {
+        const query = document.getElementById('manual-pickup-input').value;
+        if(!query) return;
+        
+        // Sync the hidden location field with the typed text immediately
+        document.getElementById('final-pickup-location').value = query;
+        
+        fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + ', Kano')
+            .then(res => res.json()).then(data => {
+                if (data.length > 0) {
+                    const pos = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                    window.deliveryPickerState.pickupMarker.setLatLng(pos);
+                    window.deliveryPickerState.map.flyTo(pos, 15);
+                    updateCoords();
+                }
+            });
+    };
+
+    if (document.getElementById('picker-map')) initMap();
 </script>
 
 <style>
+    #picker-map {
+        height: 550px !important;
+        min-height: 550px !important;
+        width: 100% !important;
+        display: block !important;
+        position: relative;
+        z-index: 1;
+        border-radius: 2.5rem;
+    }
     .marker-pulse { width: 18px; height: 18px; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(0,0,0,0.3); animation: pulse-shadow 2s infinite; }
     @keyframes pulse-shadow { 0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.4); } 70% { box-shadow: 0 0 0 10px rgba(99,102,241,0); } 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); } }
-    .bg-indigo-600 { background-color: #4f46e5; }
-    .bg-emerald-500 { background-color: #10b981; }
-    .bg-emerald-600 { background-color: #059669; }
     .custom-icon { border: none; background: none; }
     .leaflet-routing-container { display: none !important; }
-    .leaflet-fade-anim .leaflet-tile,.leaflet-zoom-anim .leaflet-zoom-animated { will-change:transform; }
 </style>
 {% endblock %}
