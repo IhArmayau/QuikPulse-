@@ -19,14 +19,14 @@
     {% set org = none %}
 {% endif %}
 
-<html lang="en" x-data="{
-    darkMode: localStorage.getItem('dark') === 'true',
-    isOnline: navigator.onLine,
-    isSyncing: false,
-    pendingSyncCount: 0,
-    sidebarOpen: false,
-    searchQuery: '',
-    orgAddress: '{{ org.address if org else '' }}'
+<html lang="en" x-data="{ 
+    darkMode: localStorage.getItem('dark') === 'true', 
+    isOnline: navigator.onLine, 
+    isSyncing: false, 
+    pendingSyncCount: 0, 
+    sidebarOpen: false, 
+    searchQuery: '', 
+    orgAddress: '{{ org.address if org else '' }}' 
 }" :class="{ 'dark': darkMode }" @online.window="isOnline = true" @offline.window="isOnline = false" x-init="updatePendingCount()">
 <head>
     <meta charset="UTF-8">
@@ -80,7 +80,7 @@
 </head>
 <body class="antialiased" onload="document.body.classList.add('loaded')" hx-boost="true" hx-target="#main-content" hx-select="#main-content">
     <div id="spa-progress"></div>
-
+    
     {% if session.get('impersonator_id') %}
     <div class="bg-indigo-900 text-white py-3 px-4 flex items-center justify-between sticky top-0 z-[200] border-b border-indigo-700 shadow-lg">
         <div class="flex items-center gap-3">
@@ -156,9 +156,8 @@
             <div id="sidebar-logo-brand-container" class="flex items-center gap-3 mb-6 px-2">
                 {% if org and org.logo_path %}
                 <div id="sidebar-logo-container" class="w-11 h-11 rounded-2xl overflow-hidden shadow-lg border border-slate-100 dark:border-slate-800">
-                    {# Simplified Cloud-Ready Logo logic #}
-                    <img src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}" 
-                         alt="Logo" 
+                    <img src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}"
+                         alt="Logo"
                          class="w-full h-full object-cover"
                          onerror="this.style.display='none'; document.getElementById('sidebar-initial-container').style.display='flex'">
                 </div>
@@ -396,7 +395,7 @@
             }
             document.getElementById('spa-progress').style.width = '100%';
             setTimeout(() => { document.getElementById('spa-progress').style.width = '0%'; }, 200);
-            
+
             const root = document.querySelector('[x-data]');
             if(window.Alpine && root) {
                 Alpine.$data(root).sidebarOpen = false;
@@ -418,12 +417,15 @@
         }
         document.addEventListener('DOMContentLoaded', initAlertDismissal);
 
+        // SYNC DATABASE (Dexie v4 matched with sw.js)
         const db = new Dexie("QuikFlo_Offline");
-        db.version(3).stores({
-            outbox: '++id, type, url, data, timestamp',
+        db.version(4).stores({
+            outbox: '++id, type, action, url, data, timestamp',
             inventory_cache: 'id, name, sku',
             branches_cache: 'id, name',
-            customers_cache: 'id, name, phone'
+            customers_cache: 'id, name, phone',
+            invoices: "id, invoice_number",
+            pages: "url, content"
         });
 
         const SyncManager = {
@@ -508,6 +510,10 @@
 
         async function triggerManualSync() {
             if (!navigator.onLine) return;
+            // First send message to SW to try its logic
+            if (navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'FORCE_SYNC' });
+            }
             await SyncManager.pushLocalDataToServer();
         }
 
@@ -523,9 +529,11 @@
             if(modal) modal.classList.add('hidden');
         }
 
+        // SERVICE WORKER REGISTRATION (Redirected to root /sw.js)
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register("{{ url_for('static', filename='js/sw.js') }}").then(reg => {
+                navigator.serviceWorker.register("/sw.js").then(reg => {
+                    console.log("[SW] Registered at root scope");
                     navigator.serviceWorker.addEventListener('message', event => {
                         const root = document.querySelector('[x-data]');
                         const alpineData = root ? Alpine.$data(root) : null;
@@ -536,7 +544,7 @@
                             showSyncSuccess(event.data.count || 0);
                         }
                     });
-                });
+                }).catch(err => console.error("[SW] Registration failed: ", err));
             });
         }
 

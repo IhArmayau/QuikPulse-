@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 from flask import (
     session, Blueprint, render_template, request, redirect, url_for,
-    flash, current_app, jsonify, make_response
+    flash, current_app, jsonify, make_response, send_from_directory
 )
 from flask_login import login_required, current_user
 from sqlalchemy import func, desc, or_
@@ -98,8 +98,8 @@ def dashboard():
     org_id = current_user.org_id
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
-    branch_id = requested_branch if user_is_admin else current_user.branch_id
-
+    branch_id = requested_branch if user_is_admin else current_user.branch_id 
+    
     def get_filters(model):
         f = [model.org_id == org_id]
         if branch_id:
@@ -255,7 +255,7 @@ def verify_credits():
     data = request.get_json()
     reference = data.get('reference')
     credits = data.get('credits')
-    
+
     if not reference:
         return jsonify({"success": False, "message": "Missing reference"}), 400
 
@@ -301,7 +301,7 @@ def paystack_webhook():
                 send_quikflo_sms(org, admin_phone, notification_msg)
             except: pass
             db.session.commit()
-    return "Success", 200
+            return "Success", 200
 
 # --- THE GROWTH HUB ---
 @main_bp.route("/growth-hub")
@@ -480,13 +480,13 @@ def settings():
         org.account_name = request.form.get('account_name')
         org.sender_id = request.form.get('sender_id')
         org.rc_number = request.form.get('rc_number')
-
+        
         new_slug = request.form.get('slug', '').lower().strip().replace(' ', '-')
         if new_slug and new_slug != org.slug:
             existing_slug = Organization.query.filter(Organization.slug == new_slug, Organization.id != org.id).first()
             if not existing_slug: org.slug = new_slug
             else: flash("The network slug is already in use.", "error")
-
+        
         if request.form.get('remove_logo') == 'true': org.logo_path = None
         # Logo Upload to Cloudinary
         if 'logo' in request.files:
@@ -509,7 +509,6 @@ def settings():
         response = make_response(redirect(url_for('main_bp.settings')))
         response.headers['HX-Refresh'] = 'true'
         return response
-
     return render_template("pages/settings.html", org=org)
 
 @main_bp.route("/profile", methods=['GET', 'POST'])
@@ -591,3 +590,14 @@ def deduct_credit():
         db.session.commit()
         return jsonify({"success": True, "remaining_credits": org.growth_credits})
     return jsonify({"success": False, "message": "Insufficient credits"}), 402
+
+# --- SERVICE WORKER FOR PWA ---
+@main_bp.route('/sw.js')
+def serve_sw():
+    """Serves the Service Worker from the root scope."""
+    response = make_response(send_from_directory(current_app.static_folder, 'sw.js'))
+    response.headers['Content-Type'] = 'application/javascript'
+    response.headers['Service-Worker-Allowed'] = '/'
+    # Disable caching for sw.js so updates propagate instantly in production
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return response
