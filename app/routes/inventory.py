@@ -69,6 +69,28 @@ def list_inventory():
         cloudinary_name=os.environ.get('CLOUDINARY_CLOUD_NAME')
     )
 
+@inventory_bp.route("/api/list")
+@login_required
+@subscription_required
+def get_inventory_api():
+    """Returns JSON product list for POS/Invoicing autocomplete."""
+    query = Product.query.filter_by(org_id=current_user.org_id)
+    
+    # Filter by branch if the user is not a global admin
+    if current_user.role not in ['founder', 'admin'] and current_user.branch_id:
+        query = query.filter_by(branch_id=current_user.branch_id)
+    
+    products = query.order_by(Product.name).all()
+    return jsonify([
+        {
+            "id": p.id,
+            "name": p.name,
+            "price": float(p.price or 0),
+            "stock_quantity": p.stock_quantity,
+            "sku": p.sku
+        } for p in products
+    ])
+
 @inventory_bp.route("/add", methods=["POST"])
 @login_required
 @subscription_required
@@ -106,8 +128,6 @@ def add_product():
         db.session.add(new_p)
         db.session.flush()
 
-        # Securely determine the organization slug/identifier
-        # Your models.py uses 'organization' as the backref for User
         org_identifier = f"org_{current_user.org_id}"
         if hasattr(current_user, 'organization') and current_user.organization:
             org_identifier = current_user.organization.slug
@@ -163,14 +183,12 @@ def adjust_stock(product_id):
 
         if product.stock_quantity <= (product.min_stock_level or 0) and adj < 0:
             msg = f"QUICKFLO: {product.name} is Low! {product.stock_quantity} left."
-            
-            # Use .organization to match models.py
             if hasattr(current_user, 'organization') and current_user.organization.phone:
                 send_quikflo_sms(current_user.organization.phone, msg)
 
             email_html = f"<h2>Low Stock Alert</h2><p>{product.name} is running out.</p>"
             send_quikflo_email(current_user.email, f"⚠️ Low Stock: {product.name}", email_html)
-
+            
         db.session.commit()
         if request.is_json:
             return jsonify({"status": "success", "new_quantity": product.stock_quantity}), 200
@@ -187,21 +205,16 @@ def delete_product(product_id):
     """Purge product from DB and clean up Cloudinary storage."""
     product = Product.query.filter_by(id=product_id, org_id=current_user.org_id).first_or_404()
     name = product.name
-
     try:
         org_slug = current_user.organization.slug if current_user.organization else f"org_{current_user.org_id}"
-        
-        # 1. Clean up Cloudinary Images
         for img in product.gallery:
             try:
-                # Extracts the filename without extension from the full URL
                 filename = img.image_path.split('/')[-1].split('.')[0]
                 public_id = f"quikflo/{org_slug}/products/{filename}"
                 cloudinary.uploader.destroy(public_id)
             except Exception as e:
                 current_app.logger.error(f"Failed to delete Cloudinary asset: {str(e)}")
 
-        # 2. Delete from DB
         db.session.delete(product)
         db.session.commit()
         flash(f"Product '{name}' and its assets purged.", "success")

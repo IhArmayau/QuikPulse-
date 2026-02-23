@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -112,7 +113,7 @@
     </div>
 
     <div class="hidden lg:block bg-white border border-slate-100 shadow-sm overflow-hidden mb-8 desktop-table-container">
-        <table class="w-full text-left border-collapse">
+        <table class="w-full text-left border-collapse min-w-[800px]">
             <thead>
                 <tr class="bg-slate-50/50 border-b border-slate-100">
                     <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Transaction ID</th>
@@ -261,7 +262,7 @@
                         </div>
                     </div>
                 </div>
-                
+
                 <div class="bg-slate-50 rounded-[2rem] p-8 flex flex-col justify-between h-full sticky-summary">
                     <div>
                         <p class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-6">Order Checkout</p>
@@ -316,8 +317,7 @@
     <div class="p-10 bg-white" style="width: 100%; max-width: 450px; margin: 0 auto; min-height: 600px;">
         <div class="text-center mb-8">
             {% if current_user.organization.logo_path %}
-                {# PRODUCTION CLOUDINARY LOGO LOGIC - No local folder fallback #}
-                <img src="{{ current_user.organization.logo_path }}" id="off_logo" style="max-width: 100px; margin: 0 auto 1rem; display: block; mix-blend-mode: multiply;" crossorigin="anonymous">
+            <img src="{{ current_user.organization.logo_path }}" id="off_logo" style="max-width: 100px; margin: 0 auto 1rem; display: block; mix-blend-mode: multiply;" crossorigin="anonymous">
             {% endif %}
             <h1 class="text-xl font-black uppercase tracking-tighter">{{ current_user.organization.name }}</h1>
             <p class="text-[9px] font-bold text-slate-500 uppercase">{{ current_user.organization.phone or '' }}</p>
@@ -503,9 +503,10 @@
         };
 
         if (!navigator.onLine) {
-            await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
+            if (typeof db !== 'undefined') {
+                await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
+            }
             appendOfflineRowToTable(invoiceData);
-
             Swal.fire({
                 icon: 'info',
                 title: 'Offline Success',
@@ -631,7 +632,9 @@
         const name = document.getElementById('quickName').value;
         if (!name) return;
         if (!navigator.onLine) {
-            await db.outbox.add({ type: 'customer', data: { name }, timestamp: Date.now() });
+            if (typeof db !== 'undefined') {
+                await db.outbox.add({ type: 'customer', data: { name }, timestamp: Date.now() });
+            }
             toggleModal('quickClientModal');
             return;
         }

@@ -32,7 +32,7 @@ def check_usage(org, feature_name):
     """Unified checker for all SaaS quantity limits."""
     # Check if org has a plan object or uses direct columns
     plan = getattr(org, "plan", None)
-    
+
     # Configuration Mapping - Falls back to org columns if plan object is missing
     config = {
         "invoice_limit": (Invoice, getattr(plan, 'invoice_limit', getattr(org, 'max_invoices', 100))),
@@ -49,7 +49,7 @@ def check_usage(org, feature_name):
 
     model, limit = config[feature_name]
 
-    if limit >= 999999: # Premium/Unlimited
+    if limit >= 999999:  # Premium/Unlimited
         return False, 0, 999999
 
     if feature_name in ["invoice_limit", "invoices_per_month", "deliveries_per_month"]:
@@ -71,7 +71,7 @@ def check_permission(feature_name):
     org = getattr(current_user, "organization", None)
     if not org:
         return False
-    
+
     # Check plan object first, then direct org column
     allowed = False
     if org.plan:
@@ -89,7 +89,7 @@ def check_permission(feature_name):
 
 def guard_access(feature_name, redirect_to="main_bp.dashboard"):
     """
-    SaaS Guard: Works as a decorator (@guard_access) 
+    SaaS Guard: Works as a decorator (@guard_access)
     OR as a direct function call inside a route.
     """
     from flask_login import current_user
@@ -98,39 +98,31 @@ def guard_access(feature_name, redirect_to="main_bp.dashboard"):
         org = getattr(current_user, "organization", None)
         if not org:
             return None
-            
+
         reached, count, limit = check_usage(org, feature_name)
         if reached:
             display_name = feature_name.replace('_', ' ').replace('limit', '').strip().title()
-            plan_name = getattr(org.plan, 'name', 'current') 
+            plan_name = getattr(org.plan, 'name', 'current')
             flash(f"🚀 Limit Reached: Your {plan_name} plan allows {limit} {display_name}.", "warning")
             target_url = url_for(redirect_to)
             return _handle_redirect(target_url)
         return None
 
-    # This is the "Magic" part:
-    # If we are inside a request and calling this manually, check and return the redirect immediately.
+    # Logic: Detect if used as decorator or manual call
     if has_request_context() and not request.endpoint.endswith(feature_name):
-        # We check if we're being called inside a function (manual call)
-        # by checking if the feature_name is NOT the name of the route.
-        # But a safer way is to just let it return the decorator if used with @
-        pass 
+        pass
 
     def decorator(f):
         from flask import wraps
         @wraps(f)
         def decorated_function(*args, **kwargs):
             result = perform_check()
-            if result: # If limit reached, return the redirect
+            if result:
                 return result
             return f(*args, **kwargs)
         return decorated_function
 
-    # LOGIC: If called manually like `limit_check = guard_access("...")`, 
-    # we return the redirect object immediately.
     if has_request_context():
-        # If the first argument is not a function (it's a string), 
-        # it means it's being called manually inside the route body.
         return perform_check()
 
     return decorator
@@ -145,9 +137,13 @@ def _handle_redirect(target_url):
 
 # --- LEGACY COMPATIBILITY HELPERS ---
 def check_invoice_limit(org):
+    """
+    FIXED: Returns True if the limit IS REACHED.
+    Used in invoices.py: if check_invoice_limit(org): return 403
+    """
     if not org: return False
     reached, _, _ = check_usage(org, "invoice_limit")
-    return not reached
+    return reached # Swapped from 'not reached' to fix the 403 error
 
 def has_feature(feature_name):
     return check_permission(feature_name)
