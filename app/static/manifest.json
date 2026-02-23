@@ -2,7 +2,7 @@
   "name": "QuikFlo Business Manager",
   "short_name": "QuikFlo",
   "description": "Business Management & Invoicing for Kano Markets",
-  "start_url": "/dashboard",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#4f46e5",
   "theme_color": "#4f46e5",
