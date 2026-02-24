@@ -8,7 +8,8 @@ rq
 psycopg2-binary
 python-dotenv
 email-validator
-Pillow
+pillow==10.2.0
+qrcode==7.4.2
 flask-cors
 flask-mail
 requests
@@ -19,5 +20,4 @@ gunicorn
 bcrypt
 flask-bcrypt
 pytz
-cloudinary
 cloudinary
