@@ -83,6 +83,7 @@
 
     #sig-canvas { width: 100%; height: 120px; touch-action: none; background: #fff; }
 
+    /* PDF/Print Specific Hiding */
     @media print {
         @page { size: 80mm auto; margin: 0; }
         .no-print, #offline-badge, .top-nav-bar, .sticky-actions-bar, .currency-selector { display: none !important; }
@@ -90,6 +91,8 @@
         .receipt-container { padding: 0; margin: 0; }
         body { background: white !important; }
     }
+    /* class for html2pdf to ignore */
+    .no-pdf { display: none !important; }
 </style>
 
 <div class="top-nav-bar no-print">
@@ -115,6 +118,7 @@
             <img id="main-logo" 
                  src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}" 
                  class="brand-logo-img"
+                 crossorigin="anonymous"
                  style="{% if not (logo_base64 or (organization and organization.logo_path)) %}display:none;{% endif %}">
             
             <h2 id="receipt-brand-name" style="margin: 0; font-size: 17px; font-weight: bold;">{{ (organization.name|upper) if organization else 'BUSINESS NAME' }}</h2>
@@ -221,7 +225,6 @@
     // --- UTILITY: CONVERT IMAGE TO BASE64 (Fixes PDF/Print Corruption) ---
     async function fixImageCorruption(imgId) {
         const img = document.getElementById(imgId);
-        // Guard: if no image or already base64, skip
         if (!img || !img.src || img.src.startsWith('data:')) return;
 
         return new Promise((resolve) => {
@@ -247,8 +250,6 @@
             };
 
             tempImg.onerror = () => resolve(null);
-            
-            // Add a timestamp to bust cache if initial load failed
             const separator = img.src.includes('?') ? '&' : '?';
             tempImg.src = img.src + separator + "t=" + new Date().getTime();
         });
@@ -263,12 +264,9 @@
         const logoEl = document.getElementById('main-logo');
         const cachedLogo = localStorage.getItem('cached_logo_base64');
         
-        // Priority 1: Use cached Base64 immediately to prevent corruption
         if (cachedLogo && logoEl) {
             logoEl.src = cachedLogo;
-        } 
-        // Priority 2: If online and no cache, convert it once
-        else if (logoEl && logoEl.src && !logoEl.src.startsWith('data:')) {
+        } else if (logoEl && logoEl.src && !logoEl.src.startsWith('data:')) {
             await fixImageCorruption('main-logo');
         }
 
@@ -381,21 +379,27 @@
 
     async function downloadPDF() {
         const btn = document.getElementById('pdfBtn');
+        const badge = document.getElementById('offline-badge');
+        
         btn.innerText = "GENERATING...";
         btn.disabled = true;
 
+        // Force-hide offline badge for capture
+        if(badge) badge.classList.add('no-pdf');
+
         const element = document.getElementById('receiptArea');
         const heightMm = element.offsetHeight * 0.264583;
+        
         const opt = {
             margin: 0,
             filename: `Receipt_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 1.0 },
             html2canvas: { 
-                scale: 4, 
+                scale: 3, // Reduced scale slightly to prevent memory/render issues with logos
                 useCORS: true, 
+                allowTaint: false,
                 letterRendering: true,
-                dpi: 300,
-                antialiasing: true
+                dpi: 300
             },
             jsPDF: { unit: 'mm', format: [80, heightMm + 10], orientation: 'portrait' }
         };
@@ -405,6 +409,7 @@
         } catch (e) {
             console.error(e);
         } finally {
+            if(badge) badge.classList.remove('no-pdf');
             btn.innerText = "SAVE PDF";
             btn.disabled = false;
         }
