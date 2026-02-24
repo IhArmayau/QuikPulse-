@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
 
 <style>
     @media print {
@@ -93,7 +94,7 @@
                             <span class="text-3xl font-black text-indigo-600 tracking-tighter" id="totalLabel">₦0.00</span>
                         </div>
                     </div>
-                    <button type="submit" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-1 transition-all uppercase tracking-widest text-xs">
+                    <button type="submit" id="submitBtn" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-1 transition-all uppercase tracking-widest text-xs">
                         Generate & Deploy
                     </button>
                 </div>
@@ -102,60 +103,29 @@
     </form>
 </div>
 
-<div id="printableInvoice" class="hidden font-sans">
-    <div style="display: flex; justify-content: space-between; align-items: start; border-bottom: 5px solid #4f46e5; padding-bottom: 30px; margin-bottom: 40px;">
-        <div style="display: flex; gap: 20px; align-items: center;">
-            <div style="width: 70px; height: 70px; background: #4f46e5; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 900; font-size: 28px;">QF</div>
-            <div>
-                <h1 style="font-size: 26px; font-weight: 900; color: #000; margin: 0; text-transform: uppercase; letter-spacing: -1px;">QuikFlo SaaS</h1>
-                <p style="font-size: 10px; font-weight: 900; color: #64748b; margin: 2px 0; text-transform: uppercase; letter-spacing: 1px;">Cloud Infrastructure & Managed Services</p>
-                <p style="font-size: 10px; color: #1e293b; margin-top: 5px; font-weight: 600;">📍 Kanti Kwari Tech Hub, Kano, Nigeria.</p>
-            </div>
-        </div>
-        <div style="text-align: right;">
-            <h2 style="font-size: 22px; font-weight: 900; margin: 0; color: #4f46e5; text-transform: uppercase;">Tax Invoice</h2>
-            <p style="font-family: monospace; font-size: 14px; font-weight: 900; margin: 5px 0;" id="p_inv_num"></p>
-            <p style="font-size: 11px; font-weight: 900; color: #94a3b8; text-transform: uppercase;">Issued: {{ now.strftime('%d %b %Y') }}</p>
-        </div>
-    </div>
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 50px;">
-        <div style="background: #f8fafc; padding: 25px; border-radius: 20px; border: 1px solid #e2e8f0;">
-            <p style="text-transform: uppercase; font-size: 9px; font-weight: 900; color: #94a3b8; margin-bottom: 10px; letter-spacing: 1px;">Bill To Account:</p>
-            <p style="font-size: 18px; font-weight: 900; margin: 0; color: #000;" id="p_cust_name"></p>
-            <p style="font-size: 12px; color: #4f46e5; font-weight: bold; margin: 4px 0;" id="p_cust_phone"></p>
-        </div>
-        <div style="text-align: right; padding: 25px;">
-            <p style="text-transform: uppercase; font-size: 9px; font-weight: 900; color: #94a3b8; margin-bottom: 10px; letter-spacing: 1px;">Service Point:</p>
-            <p style="font-size: 14px; font-weight: 900; margin: 0; color: #1e293b;">{{ current_user.branch.name or "Primary Cloud Cluster" }}</p>
-            <p style="font-size: 11px; color: #64748b; font-weight: bold; margin-top: 5px;">Ops Lead: {{ current_user.username }}</p>
-        </div>
-    </div>
-    <table style="width: 100%; border-collapse: collapse; margin-bottom: 50px;">
-        <thead>
-            <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
-                <th style="text-align: left; padding: 15px; font-size: 11px; text-transform: uppercase; font-weight: 900; color: #475569;">Description of Services</th>
-                <th style="text-align: right; padding: 15px; font-size: 11px; text-transform: uppercase; font-weight: 900; color: #475569;">Subtotal (NGN)</th>
-            </tr>
-        </thead>
-        <tbody id="p_items_body"></tbody>
-    </table>
-    <div style="display: flex; justify-content: space-between; align-items: end;">
-        <div style="text-align: center; border: 1px solid #e2e8f0; padding: 15px; border-radius: 20px;">
-            <div id="qrcode"></div>
-            <p style="font-size: 8px; color: #4f46e5; font-weight: 900; text-transform: uppercase; margin-top: 10px; letter-spacing: 1px;">Scan to Verify</p>
-        </div>
-        <div style="width: 300px; text-align: right; border-top: 4px solid #000; padding-top: 20px;">
-            <p style="font-size: 12px; font-weight: 900; color: #64748b; text-transform: uppercase; margin-bottom: 5px;">Total Payable Amount</p>
-            <p style="font-size: 36px; font-weight: 900; color: #4f46e5; letter-spacing: -1px; margin: 0;" id="p_total_final"></p>
-        </div>
-    </div>
-    <div style="margin-top: 100px; text-align: center; border-top: 1px dashed #cbd5e1; padding-top: 40px;">
-        <p style="font-size: 14px; font-weight: 900; color: #1e293b; margin: 0;">Thank you for your business!</p>
-        <p style="font-size: 10px; color: #94a3b8; margin-top: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;">QuikFlo SaaS • Automated Billing • Terms of Service Apply</p>
-    </div>
-</div>
+<div id="printableInvoice" class="hidden font-sans"></div>
 
 <script>
+    const db = new Dexie("QuikFloOffline");
+    db.version(1).stores({ outbox: '++id, type, data, timestamp' });
+
+    // Logo Caching Logic
+    document.addEventListener('DOMContentLoaded', () => {
+        const logoUrl = "{% if organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}";
+        if (logoUrl) {
+            const img = new Image();
+            img.crossOrigin = "Anonymous";
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                canvas.getContext('2d').drawImage(img, 0, 0);
+                localStorage.setItem('cached_logo_base64', canvas.toDataURL('image/png'));
+            };
+            img.src = logoUrl;
+        }
+    });
+
     function addRow() {
         const container = document.getElementById('itemsContainer');
         const rows = document.getElementsByClassName('item-row');
@@ -191,68 +161,88 @@
     }
 
     document.getElementById('invoiceForm').addEventListener('submit', async function(e) {
-        const custSelect = document.getElementById('customer_id');
-        const formattedTotal = "₦" + calculateTotal().toLocaleString(undefined, {minimumFractionDigits: 2});
-        
-        // 1. Fill Printable Template
-        document.getElementById('p_inv_num').innerText = "#" + document.getElementById('inv_num_val').value;
-        document.getElementById('p_cust_name').innerText = custSelect.options[custSelect.selectedIndex].getAttribute('data-name');
-        document.getElementById('p_cust_phone').innerText = "Account Ref: " + custSelect.options[custSelect.selectedIndex].getAttribute('data-phone');
-        document.getElementById('p_total_final').innerText = formattedTotal;
+        e.preventDefault();
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.innerText = "PROCESSING...";
+        submitBtn.disabled = true;
 
-        const pBody = document.getElementById('p_items_body');
-        pBody.innerHTML = '';
-        
-        const itemsForStorage = [];
+        const custSelect = document.getElementById('customer_id');
+        const invoiceNum = document.getElementById('inv_num_val').value;
+        const totalAmount = calculateTotal();
+
+        // 1. Map Clean Item Data for Receipt
+        const itemsList = [];
         document.querySelectorAll('.item-row').forEach(row => {
             const sel = row.querySelector('select');
             const q = row.querySelector('input[name="qty[]"]').value;
             const p = row.querySelector('input[name="price[]"]').value;
-            const prodId = sel.value;
-            
-            if(prodId) {
-                itemsForStorage.push({ product_id: prodId, qty: q, price: p });
+            if(sel.value) {
+                // IMPORTANT: Use data-name to avoid the "Item" or "Service/Product" fallback
+                const pName = sel.options[sel.selectedIndex].getAttribute('data-name');
+                itemsList.push({
+                    product_id: sel.value,
+                    product_name: pName, 
+                    qty: parseFloat(q),
+                    price: parseFloat(p),
+                    subtotal: (parseFloat(q) * parseFloat(p))
+                });
             }
-
-            pBody.innerHTML += `<tr>
-                <td style="padding: 20px 15px; font-size: 14px; border-bottom: 1px solid #f1f5f9; font-weight: 700;">${sel.options[sel.selectedIndex].getAttribute('data-name')} (${q} Seats)</td>
-                <td style="padding: 20px 15px; text-align: right; font-size: 16px; font-weight: 900; border-bottom: 1px solid #f1f5f9;">₦${(q*p).toLocaleString()}</td>
-            </tr>`;
         });
 
-        // 2. Generate QR
-        document.getElementById("qrcode").innerHTML = "";
-        new QRCode(document.getElementById("qrcode"), { 
-            text: "QF-PROVISION: " + document.getElementById('inv_num_val').value, 
-            width: 90, height: 90, colorDark : "#4f46e5" 
-        });
+        // 2. Prepare Receipt Object for LocalStorage
+        const receiptData = {
+            org_name: "{{ organization.name or 'QUIKPULSE HQ' }}", // From your Screenshot 1
+            invoice_number: invoiceNum,
+            customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
+            total: totalAmount,
+            tax_amount: 0,
+            items: itemsList,
+            date: new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
+            is_paid: true,
+            payment_method: 'Cash'
+        };
 
-        // 3. OFFLINE INTERCEPTOR
+        localStorage.setItem('last_pos_invoice', JSON.stringify(receiptData));
+
+        // 3. Connection-Aware Submission
         if (!navigator.onLine) {
-            e.preventDefault(); // Stop normal form post
-            
-            const offlineData = {
-                invoice_number: document.getElementById('inv_num_val').value,
-                customer_id: custSelect.value,
-                items: itemsForStorage,
-                total: calculateTotal()
-            };
-
-            await db.outbox.add({
-                type: 'invoice',
-                data: offlineData,
-                timestamp: Date.now()
-            });
-
-            if (window.updatePendingCount) await window.updatePendingCount();
-            
-            // Still trigger print for the customer even though we are offline
-            setTimeout(() => { window.print(); }, 500);
+            await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
             return;
         }
 
-        // 4. Online Mode: Let the form submit naturally after opening print window
-        setTimeout(() => { window.print(); }, 500);
+        try {
+            const formData = new FormData(this);
+            const response = await fetch(this.action, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                window.location.href = response.url;
+            } else {
+                // If server is 500ing, save offline
+                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+            }
+        } catch (err) {
+            await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+        }
     });
+
+    async function saveOffline(invNum, custId, items, total) {
+        await db.outbox.add({
+            type: 'invoice',
+            data: {
+                invoice_number: invNum,
+                customer_id: custId,
+                items: items,
+                total: total
+            },
+            timestamp: Date.now()
+        });
+        // Short delay to ensure localStorage is committed
+        setTimeout(() => {
+            window.location.href = "{{ url_for('invoices_bp.receipt', id=0) }}".replace('0', 'offline');
+        }, 200);
+    }
 </script>
 {% endblock %}

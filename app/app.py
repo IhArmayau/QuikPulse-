@@ -52,7 +52,11 @@ def create_app():
     @login_manager.user_loader
     def load_user(user_id):
         from app.models import User
-        return User.query.get(int(user_id))
+        # Wrapping user load in try/except for offline stability
+        try:
+            return User.query.get(int(user_id))
+        except:
+            return None
 
     # ===================== ERROR HANDLERS =====================
     @app.errorhandler(403)
@@ -72,16 +76,21 @@ def create_app():
             if current_user.organization:
                 current_user.organization.is_active = True
 
-        # Maintenance Mode Check
-        from app.models import SystemConfig
-        config = SystemConfig.query.first()
-        if config and config.maintenance_mode:
-            if request.endpoint and 'static' not in request.endpoint and 'auth_bp' not in request.endpoint:
-                is_founder = current_user.is_authenticated and (
-                    getattr(current_user, 'is_founder', False) or session.get('impersonator_id')
-                )
-                if not is_founder:
-                    return render_template('errors/maintenance.html'), 503
+        # Maintenance Mode Check with Offline Resilience
+        try:
+            from app.models import SystemConfig
+            config = SystemConfig.query.first()
+            if config and config.maintenance_mode:
+                if request.endpoint and 'static' not in request.endpoint and 'auth_bp' not in request.endpoint:
+                    is_founder = current_user.is_authenticated and (
+                        getattr(current_user, 'is_founder', False) or session.get('impersonator_id')
+                    )
+                    if not is_founder:
+                        return render_template('errors/maintenance.html'), 503
+        except Exception:
+            # If DB is unreachable (Offline), we bypass the maintenance check
+            # This allows the /invoices/receipt/offline route to load!
+            pass
 
     # 5. Register Blueprints
     from app.routes.auth import auth_bp
@@ -96,7 +105,7 @@ def create_app():
     from app.routes.branches import branches_bp
     from app.routes.users import users_bp
     from app.routes.storefront import storefront_bp
-    from app.routes.webhooks import webhook_bp  # <--- NEW: Paystack Webhook Blueprint
+    from app.routes.webhooks import webhook_bp 
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -110,7 +119,7 @@ def create_app():
     app.register_blueprint(branches_bp, url_prefix='/branches')
     app.register_blueprint(users_bp, url_prefix='/users')
     app.register_blueprint(storefront_bp)
-    app.register_blueprint(webhook_bp, url_prefix='/webhooks') # <--- Registered here
+    app.register_blueprint(webhook_bp, url_prefix='/webhooks')
 
     @app.route('/')
     def index():
@@ -126,20 +135,25 @@ def create_app():
         display_name = "QuikFlo"
         org = None
         pending_store_orders = 0
-        sys_config = SystemConfig.query.first()
+        sys_config = None
 
-        if current_user.is_authenticated:
-            if getattr(current_user, 'is_founder', False):
-                display_name = "Founder Ops"
-            else:
-                org = getattr(current_user, 'organization', None)
-                if org:
-                    display_name = org.name
-                    pending_store_orders = Invoice.query.filter_by(
-                        org_id=org.id,
-                        source='storefront',
-                        status='pending'
-                    ).count()
+        try:
+            sys_config = SystemConfig.query.first()
+            if current_user.is_authenticated:
+                if getattr(current_user, 'is_founder', False):
+                    display_name = "Founder Ops"
+                else:
+                    org = getattr(current_user, 'organization', None)
+                    if org:
+                        display_name = org.name
+                        pending_store_orders = Invoice.query.filter_by(
+                            org_id=org.id,
+                            source='storefront',
+                            status='pending'
+                        ).count()
+        except Exception:
+            # Silently handle offline state in UI
+            pass
 
         return {
             'now': datetime.now(timezone.utc),
@@ -153,7 +167,11 @@ def create_app():
 
     # 7. Infrastructure Auto-Check
     with app.app_context():
-        db.create_all()
+        try:
+            db.create_all()
+        except:
+            print("⚠️ Database connection failed. Running in offline-friendly mode.")
+            
         for folder_key in ['UPLOAD_FOLDER', 'LOGO_FOLDER', 'INVOICE_FOLDER', 'PRODUCT_FOLDER']:
             os.makedirs(app.config[folder_key], exist_ok=True)
 

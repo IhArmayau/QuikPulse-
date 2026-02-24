@@ -1,21 +1,19 @@
 import os
 import redis
-from dotenv import load_dotenv
 from datetime import timedelta
+from dotenv import load_dotenv
 
 load_dotenv()
 
 class Config:
     # --- Security ---
     SECRET_KEY = os.environ.get('SECRET_KEY', 'quikflo-industrial-secret-2026')
-
-    # --- Database ---
-    # Using v3 to ensure Render builds the absolute latest schema
-    db_url = os.environ.get('DATABASE_URL', 'sqlite:///quikflo_v3.db')
-    if db_url and db_url.startswith("postgres://"):
-        db_url = db_url.replace("postgres://", "postgresql://", 1)
-
-    SQLALCHEMY_DATABASE_URI = db_url
+    
+    # --- Database (Handle Render's 'postgres://' quirk) ---
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///quikflo_v3.db')
+    if SQLALCHEMY_DATABASE_URI.startswith("postgres://"):
+        SQLALCHEMY_DATABASE_URI = SQLALCHEMY_DATABASE_URI.replace("postgres://", "postgresql://", 1)
+    
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # --- Email Settings ---
@@ -26,22 +24,32 @@ class Config:
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
     MAIL_DEFAULT_SENDER = ('QuikFlo HQ', os.environ.get('MAIL_USERNAME'))
 
-    # --- Session Management (Render Free Tier Optimization) ---
+    # --- Session Management & Redis Optimization ---
     REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379')
-    try:
-        redis_client = redis.from_url(REDIS_URL, socket_timeout=2)
-        redis_client.ping()
-        SESSION_TYPE = 'redis'
-        SESSION_REDIS = redis_client
-    except Exception:
-        SESSION_TYPE = 'filesystem'
-        SESSION_REDIS = None
-        
     SESSION_PERMANENT = True
     PERMANENT_SESSION_LIFETIME = timedelta(days=30)
-    
-    # FIX FOR LOGIN LOOP:
-    SESSION_COOKIE_SECURE = False  # Change to False to fix the 200/Login loop
-    SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax' # Helps with cross-site cookie issues
     SESSION_USE_SIGNER = True
+    
+    # Cookie Security Settings
+    # SESSION_COOKIE_SECURE set to False to prevent login loops on non-HTTPS dev environments
+    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'False') == 'True'
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+
+    @staticmethod
+    def init_session(app_config):
+        """
+        Attempts to connect to Redis for session storage.
+        Falls back to filesystem if Redis is unavailable (useful for Render Free Tier).
+        """
+        try:
+            client = redis.from_url(app_config.REDIS_URL, socket_timeout=2)
+            client.ping()
+            app_config.SESSION_TYPE = 'redis'
+            app_config.SESSION_REDIS = client
+        except (redis.ConnectionError, redis.TimeoutError):
+            app_config.SESSION_TYPE = 'filesystem'
+            app_config.SESSION_REDIS = None
+
+# Initialize session logic
+Config.init_session(Config)

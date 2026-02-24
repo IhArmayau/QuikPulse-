@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -13,11 +12,9 @@
         #printableInvoice, #printableInvoice * { visibility: visible !important; }
         #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; display: block !important; border:none !important; z-index: 9999; }
     }
-
     /* Scrollbar Styling */
     .custom-scrollbar::-webkit-scrollbar { width: 6px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-
     /* Action Buttons */
     .action-btn { display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); border: 1.5px solid transparent; cursor: pointer; }
     .action-btn:active { transform: scale(0.92); }
@@ -25,7 +22,6 @@
     .btn-view:hover { background-color: #4f46e5; color: white; }
     .btn-delete { background-color: #fff1f2; color: #e11d48; }
     .btn-delete:hover { background-color: #e11d48; color: white; }
-
     /* Desktop Optimizations */
     @media (min-width: 1024px) {
         .desktop-table-container { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05); border-radius: 24px; }
@@ -33,16 +29,13 @@
         .modal-grid-layout { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; }
         .sticky-summary { position: sticky; top: 0; }
     }
-
     /* Search & Autocomplete */
     #customerSelectOptions { position: absolute; width: 100%; z-index: 100; background: white; border: 1px solid #f1f5f9; border-radius: 1rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); max-height: 200px; overflow-y: auto; }
     .search-opt { padding: 12px; cursor: pointer; font-size: 12px; font-weight: 700; border-bottom: 1px solid #f8fafc; }
     .search-opt:hover { background-color: #f5f3ff; color: #4f46e5; }
-
     /* Status Animations */
     .status-pulse { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; animation: pulse-green 2s infinite; margin-left: 12px; vertical-align: middle; }
     @keyframes pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-
     /* Receipt Styling */
     .swal2-popup { border-radius: 2rem !important; }
     .receipt-card { background: white; padding: 2.5rem 2rem; max-width: 450px; width: 100%; border: 1px solid #e2e8f0; }
@@ -101,17 +94,6 @@
         </form>
     </div>
 
-    <div id="offlineInvoicesContainer" class="hidden mb-8">
-        <div class="flex items-center gap-3 mb-4">
-            <span class="relative flex h-3 w-3">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-            </span>
-            <h3 class="text-[10px] font-black uppercase text-amber-600 tracking-[0.2em]">Pending Sync</h3>
-        </div>
-        <div id="offlineList" class="space-y-3"></div>
-    </div>
-
     <div class="hidden lg:block bg-white border border-slate-100 shadow-sm overflow-hidden mb-8 desktop-table-container">
         <table class="w-full text-left border-collapse min-w-[800px]">
             <thead>
@@ -145,7 +127,7 @@
                     </td>
                     <td class="px-8 py-7 text-right">
                         <div class="flex justify-end gap-3">
-                            <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn btn-view w-12 h-12 rounded-2xl" title="Open Ledger">
+                            <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn btn-view w-12 h-12 rounded-2xl">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </a>
                             <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" class="inline" onsubmit="confirmDelete(event, this)">
@@ -170,7 +152,7 @@
                 <p class="font-black text-indigo-900 text-[14px]">₦{{ "{:,.2f}".format(inv.total) }}</p>
             </div>
             <div class="flex gap-1.5">
-                <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn bg-slate-50 text-slate-600 w-9 h-9 rounded-xl flex items-center justify-center">👁️</a>
+                <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn bg-slate-50 text-slate-600 w-9 h-9 rounded-xl">👁️</a>
                 <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" onsubmit="confirmDelete(event, this)">
                     <button type="submit" class="action-btn btn-delete w-9 h-9 rounded-xl">🗑️</button>
                 </form>
@@ -294,7 +276,7 @@
 </div>
 
 <div id="quickClientModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-[150] flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-[2.5rem] shadow-2xl p-10 border border-slate-100">
+    <div class="bg-white w-full max-sm rounded-[2.5rem] shadow-2xl p-10 border border-slate-100">
         <h4 class="text-xl font-black uppercase mb-6 tracking-tighter text-slate-900">CRM Enrollment</h4>
         <div class="space-y-4 mb-8">
             <div>
@@ -313,56 +295,6 @@
     </div>
 </div>
 
-<div id="printableInvoice" class="hidden">
-    <div class="p-10 bg-white" style="width: 100%; max-width: 450px; margin: 0 auto; min-height: 600px;">
-        <div class="text-center mb-8">
-            {% if current_user.organization.logo_path %}
-            <img src="{{ current_user.organization.logo_path }}" id="off_logo" style="max-width: 100px; margin: 0 auto 1rem; display: block; mix-blend-mode: multiply;" crossorigin="anonymous">
-            {% endif %}
-            <h1 class="text-xl font-black uppercase tracking-tighter">{{ current_user.organization.name }}</h1>
-            <p class="text-[9px] font-bold text-slate-500 uppercase">{{ current_user.organization.phone or '' }}</p>
-            <p class="text-[9px] font-bold text-slate-500 uppercase">{{ current_user.organization.address or '' }}</p>
-            <div class="mt-1">
-                <span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase tracking-widest">Digital Offline Receipt</span>
-            </div>
-        </div>
-
-        <div class="flex justify-between items-end mb-8 pb-4 border-b border-dashed border-slate-200">
-            <div>
-                <p class="section-label">Bill To:</p>
-                <h2 class="value-text" id="off_cust_name">Walk-in Customer</h2>
-            </div>
-            <div class="text-right">
-                <p class="section-label">Invoice #</p>
-                <h2 class="value-text font-mono">OFFLINE-SYNC</h2>
-            </div>
-        </div>
-
-        <div id="off_items_list" class="space-y-4 mb-8"></div>
-
-        <div class="space-y-2 mb-8 border-t border-slate-50 pt-4">
-            <div class="flex justify-between items-center text-[10px] font-black uppercase text-slate-400">
-                <span>Tax ({{ current_user.organization.tax_rate or 0 }}%)</span>
-                <span id="off_tax_val">₦0.00</span>
-            </div>
-            <div class="flex justify-between items-center pt-2 mt-2 border-t border-slate-100">
-                <span class="section-label !text-slate-900 !mb-0">Total Amount</span>
-                <span class="text-xl font-black text-black" id="off_total_val">₦0.00</span>
-            </div>
-        </div>
-
-        <div class="mb-4">
-            <h3 class="section-label !text-slate-900 !mb-1">Terms & Conditions</h3>
-            <p class="text-[8px] font-bold text-slate-400 uppercase leading-tight">Goods sold in good condition are not returnable.</p>
-        </div>
-
-        <div class="text-center pt-6 mt-8 border-t border-slate-100">
-            <div id="offline_qrcode" class="flex justify-center mb-2" style="min-height: 100px; width: 100px; margin: 0 auto;"></div>
-            <p class="text-[7px] font-black text-slate-400 uppercase tracking-widest mt-2">Verified Offline Transaction</p>
-        </div>
-    </div>
-</div>
-
 <datalist id="productList">
     {% for p in products %}
     <option value="{{ p.name }}" data-id="{{ p.id }}" data-price="{{ p.price }}" data-stock="{{ p.stock_quantity }}">
@@ -374,7 +306,10 @@
 <script>
     const ORG_TAX_RATE = parseFloat("{{ current_user.organization.tax_rate or 0 }}");
 
-    function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+    function toggleModal(id) {
+        const modal = document.getElementById(id);
+        if(modal) modal.classList.toggle('hidden');
+    }
 
     async function generateRobustQR(container, text) {
         container.innerHTML = "";
@@ -401,84 +336,6 @@
                 }, 100);
             });
         }
-
-        await new Promise(r => setTimeout(r, 300));
-        const canvas = container.querySelector('canvas');
-        if (canvas) {
-            const img = document.createElement('img');
-            img.src = canvas.toDataURL("image/png");
-            img.style.width = "100px";
-            img.style.height = "100px";
-            img.style.margin = "0 auto";
-            container.innerHTML = '';
-            container.appendChild(img);
-        }
-    }
-
-    async function populateShadowTemplate(data) {
-        const shadow = document.getElementById('printableInvoice');
-        const qrContainer = document.getElementById("offline_qrcode");
-
-        shadow.classList.remove('hidden');
-        shadow.style.position = 'absolute';
-        shadow.style.left = '-9999px';
-        shadow.style.display = 'block';
-
-        const customerName = document.getElementById('custSearchInput').value || "Walk-in Customer";
-        document.getElementById('off_cust_name').innerText = customerName;
-
-        const listContainer = document.getElementById('off_items_list');
-        listContainer.innerHTML = '';
-        let subtotal = 0;
-
-        data.items.forEach(item => {
-            const rows = document.querySelectorAll('.line-item-row');
-            let pName = "Product";
-            rows.forEach(r => {
-                if(r.querySelector('.product-id-hidden').value == item.product_id)
-                    pName = r.querySelector('.product-search-input').value;
-            });
-            const lineTotal = item.qty * item.price;
-            subtotal += lineTotal;
-            listContainer.innerHTML += `
-                <div class="flex justify-between items-start text-[11px] font-black uppercase">
-                    <span class="flex-1">${pName} (X${item.qty})</span>
-                    <span class="ml-4">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-                </div>`;
-        });
-
-        const taxAmt = subtotal * (ORG_TAX_RATE / 100);
-        document.getElementById('off_tax_val').innerText = "₦" + taxAmt.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('off_total_val').innerText = "₦" + (subtotal + taxAmt).toLocaleString(undefined, {minimumFractionDigits: 2});
-
-        await generateRobustQR(qrContainer, "OFFLINE-VERIFY-" + Date.now());
-        return shadow;
-    }
-
-    async function downloadOfflineReceiptImage(invoiceData) {
-        try {
-            Swal.fire({ title: 'Capturing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
-            const shadow = await populateShadowTemplate(invoiceData);
-            await new Promise(r => setTimeout(r, 500));
-            const canvas = await html2canvas(shadow, { scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false });
-            shadow.classList.add('hidden');
-            const imageUri = canvas.toDataURL("image/png");
-            const blob = await (await fetch(imageUri)).blob();
-            const file = new File([blob], `Receipt.png`, { type: 'image/png' });
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Receipt' });
-                Swal.close();
-            } else {
-                const link = document.createElement('a');
-                link.download = `Receipt.png`;
-                link.href = imageUri;
-                link.click();
-                Swal.fire({ icon: 'success', title: 'Saved to Gallery' });
-            }
-        } catch (err) {
-            Swal.fire({ icon: 'error', title: 'Capture Failed' });
-        }
     }
 
     async function onFormSubmit(event) {
@@ -486,47 +343,64 @@
         const items = [];
         document.querySelectorAll('.line-item-row').forEach(row => {
             const pId = row.querySelector('.product-id-hidden').value;
+            const pName = row.querySelector('.product-search-input').value; // Capture product name!
             const qty = parseInt(row.querySelector('.qty-input').value);
             const price = parseFloat(row.querySelector('.price-input').value);
-            if (pId && qty > 0) items.push({ product_id: pId, qty: qty, price: price });
+            
+            if (pId && qty > 0) {
+                items.push({ 
+                    product_id: pId, 
+                    product_name: pName, 
+                    qty: qty, 
+                    price: price 
+                });
+            }
         });
 
         if (items.length === 0) return Swal.fire({ icon: 'warning', title: 'Cart Empty' });
 
         const activeBranchId = new URLSearchParams(window.location.search).get('branch_id');
         const invoiceData = {
+            customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
             customer_id: document.getElementById('selectedCustomerId').value || null,
             is_paid: document.getElementById('is_paid_input').value === "true",
             payment_method: document.getElementById('payment_method_input').value,
             branch_id: activeBranchId,
-            items: items
+            items: items,
+            date: new Date().toISOString()
         };
 
+        // OFFLINE LOGIC
         if (!navigator.onLine) {
-            if (typeof db !== 'undefined') {
+            if (typeof Dexie !== 'undefined') {
+                const db = new Dexie("QuikFloOffline");
+                db.version(1).stores({ outbox: '++id, type, data, timestamp' });
                 await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
             }
+            
             appendOfflineRowToTable(invoiceData);
+
             Swal.fire({
-                icon: 'info',
+                icon: 'success',
                 title: 'Offline Success',
                 text: 'Record saved to local sync log.',
-                showDenyButton: true,
-                confirmButtonText: '🖨️ Print',
-                denyButtonText: '📱 Share Image'
-            }).then(async (res) => {
+                showCancelButton: true,
+                confirmButtonText: '🖨️ Open Receipt',
+                cancelButtonText: 'Close',
+                confirmButtonColor: '#4f46e5'
+            }).then((res) => {
                 if (res.isConfirmed) {
-                    const shadow = await populateShadowTemplate(invoiceData);
-                    window.print();
-                    shadow.classList.add('hidden');
-                } else if (res.isDenied) {
-                    downloadOfflineReceiptImage(invoiceData);
+                    localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+                    // FIX: Full path including prefix
+                    window.location.href = "/invoices/receipt/0?offline=true";
+                } else {
+                    window.location.reload();
                 }
-                toggleModal('invoiceModal');
             });
             return;
         }
 
+        // ONLINE LOGIC
         Swal.fire({ title: 'Processing Sale...', didOpen: () => { Swal.showLoading(); }});
         try {
             const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
@@ -544,13 +418,7 @@
                 Swal.fire({
                     icon: 'success',
                     title: 'TRANSACTION RECORDED',
-                    html: `
-                        <div class="flex flex-col items-center">
-                            <p class="mb-4 text-[10px] font-black uppercase text-slate-500">Invoice <b>#${result.invoice_number}</b> complete</p>
-                            <div id="success_qr_container" class="p-4 bg-white border-2 border-slate-50 rounded-[2rem] mb-4"></div>
-                            <p class="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Scan to View Receipt</p>
-                        </div>
-                    `,
+                    html: `<div id="success_qr_container" class="flex flex-col items-center"></div>`,
                     showCancelButton: true,
                     confirmButtonText: '🖨️ Open Receipt',
                     cancelButtonText: 'Close',
@@ -560,9 +428,7 @@
                         generateRobustQR(qrContainer, receiptUrl);
                     }
                 }).then((choice) => {
-                    if (choice.isConfirmed) {
-                        window.open(receiptUrl, '_blank');
-                    }
+                    if (choice.isConfirmed) window.open(receiptUrl, '_blank');
                     window.location.reload();
                 });
             } else {
@@ -631,13 +497,6 @@
     async function saveQuickClient() {
         const name = document.getElementById('quickName').value;
         if (!name) return;
-        if (!navigator.onLine) {
-            if (typeof db !== 'undefined') {
-                await db.outbox.add({ type: 'customer', data: { name }, timestamp: Date.now() });
-            }
-            toggleModal('quickClientModal');
-            return;
-        }
         const res = await fetch("{{ url_for('customers_bp.add_api') }}", {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
