@@ -9,6 +9,7 @@ from ..utils.logger import log_activity
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 import re
+import secrets
 
 auth_bp = Blueprint('auth_bp', __name__)
 
@@ -16,7 +17,9 @@ def generate_slug(text):
     """Generate URL-friendly slug from text."""
     if not text:
         return ""
-    return re.sub(r'[\W_]+', '-', text.lower()).strip('-')
+    slug = re.sub(r'[\W_]+', '-', text.lower()).strip('-')
+    # Add a short random suffix to ensure slug uniqueness in SaaS context
+    return f"{slug}-{secrets.token_hex(3)}"
 
 # ==========================
 # AUTHENTICATION CORE
@@ -28,13 +31,13 @@ def login():
         return redirect(url_for('main_bp.dashboard'))
 
     next_page = request.args.get('next') or request.form.get('next')
-    
+
     if request.method == 'POST':
         identity = request.form.get('username', '').strip()
         password = request.form.get('password', '')
 
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) | 
+            (db.func.lower(User.username) == db.func.lower(identity)) |
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
@@ -49,23 +52,17 @@ def login():
 
             login_user(user, remember=True)
             session.permanent = True
-            
+
             log_activity("Authentication Success", target="Terminal Login")
             flash(f'Welcome back, Operator {user.username}.', 'success')
 
-            # --- NAVIGATION FIX ---
-            # Determine the redirect target
             target_url = next_page if next_page and next_page.startswith('/') else url_for('main_bp.dashboard')
-            
-            # Create a response object to inject HTMX headers
             response = make_response(redirect(target_url))
-            
-            # Force a full browser refresh to ensure sidebar/JS load correctly
             response.headers['HX-Redirect'] = target_url
             return response
 
         flash('Invalid Identity or Access Key.', 'danger')
-        
+
     return render_template('pages/login.html', next=next_page)
 
 @auth_bp.route('/logout')
@@ -73,19 +70,19 @@ def login():
 def logout():
     log_activity("Session Offline", target="Logout")
     flash('Operator session offline. Command Center locked.', 'success')
-    
+
     logout_user()
     session.clear()
-    
+
     response = make_response(redirect(url_for('auth_bp.login')))
     response.set_cookie('session', '', expires=0)
     response.set_cookie('remember_token', '', expires=0)
-    
+
     response.headers['HX-Redirect'] = url_for('auth_bp.login')
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
-    
+
     return response
 
 # ==========================
@@ -101,28 +98,41 @@ def register():
         username = request.form.get('username', '').strip()
         email = request.form.get('email', '').lower().strip()
         password = request.form.get('password')
-        business_name = request.form.get('business_name') or f"{username} Logistics"
+        business_name = request.form.get('business_name', '').strip() or f"{username} Logistics"
+        city = request.form.get('city', 'Kano').strip()
 
-        if User.query.filter_by(username=username).first():
+        # 1. Check if Username exists (Case-insensitive)
+        if User.query.filter(func.lower(User.username) == username.lower()).first():
             flash('This identity node already exists in the grid.', 'danger')
             return redirect(url_for('auth_bp.register'))
 
-        if User.query.filter_by(email=email).first():
+        # 2. Check if Email exists (Case-insensitive)
+        if User.query.filter(func.lower(User.email) == email.lower()).first():
             flash('This email is already associated with an account.', 'danger')
+            return redirect(url_for('auth_bp.register'))
+
+        # 3. Check if Organization Name exists (THE FIX)
+        existing_org = Organization.query.filter(func.lower(Organization.name) == business_name.lower()).first()
+        if existing_org:
+            flash(f'The business name "{business_name}" is already registered. Please choose another.', 'danger')
             return redirect(url_for('auth_bp.register'))
 
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
+            
+            # Create Organization
             new_org = Organization(
                 name=business_name,
                 slug=generate_slug(business_name),
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
-                plan_type="Starter"
+                plan_type="Starter",
+                city=city
             )
             db.session.add(new_org)
-            db.session.flush()
+            db.session.flush() # Secure org.id for the user object
 
+            # Create User
             trial_expiry = datetime.now(timezone.utc) + timedelta(days=15)
             new_user = User(
                 username=username,
@@ -145,7 +155,7 @@ def register():
         except Exception as e:
             db.session.rollback()
             current_app.logger.error(f"CRITICAL AUTH ERROR: {e}")
-            flash('Initialization failed. Database sync error.', 'danger')
+            flash('Initialization failed. Database integrity error.', 'danger')
 
     return render_template('pages/register.html')
 
@@ -157,7 +167,7 @@ def send_verification_email(user):
 
     msg = Message('QuikFlo: Account Activation Required', recipients=[user.email])
     msg.html = render_template('emails/verify_email.html', verify_url=verify_url, username=user.username)
-    
+
     try:
         mail.send(msg)
         return True
@@ -170,7 +180,7 @@ def resend_activation():
     if request.method == 'POST':
         email = request.form.get('email', '').lower().strip()
         user = User.query.filter(db.func.lower(User.email) == email).first()
-        
+
         if user and not user.is_verified:
             send_verification_email(user)
             flash(f'A new activation link has been dispatched to {email}.', 'success')
@@ -178,9 +188,9 @@ def resend_activation():
             flash('This account is already active. Please login.', 'info')
         else:
             flash('If that account exists and is unverified, a link has been sent.', 'info')
-        
+
         return redirect(url_for('auth_bp.login'))
-        
+
     return render_template('pages/resend_activation.html')
 
 @auth_bp.route('/verify-email/<token>')
@@ -217,7 +227,7 @@ def reset_request():
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(user.email, salt='password-reset-salt')
             reset_url = url_for('auth_bp.reset_token', token=token, _external=True)
-            
+
             msg = Message('QuikFlo: Security Override Protocol', recipients=[user.email])
             msg.body = f'To reset your QuikFlo access key, visit: {reset_url}'
             try:
