@@ -9,10 +9,10 @@
     .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
 
     /* SweetAlert Dark Mode Support */
-    .swal2-popup { 
-        border-radius: 2.5rem !important; 
-        padding: 2rem !important; 
-        font-family: inherit; 
+    .swal2-popup {
+        border-radius: 2.5rem !important;
+        padding: 2rem !important;
+        font-family: inherit;
     }
     .dark .swal2-popup {
         background: #0f172a !important;
@@ -21,9 +21,9 @@
     }
 </style>
 
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+{# Updated: Removed min-h-screen and bg-slate-50 for Sidebar Integration. Added pb-24 for mobile nav spacer. #}
+<div class="transition-colors duration-300 pb-24">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-        
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-8 mb-12">
             <div>
                 <h1 class="text-4xl md:text-5xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">
@@ -49,17 +49,14 @@
                 <p class="text-[10px] font-black uppercase text-indigo-300 mb-3 tracking-widest">Annual Revenue</p>
                 <h2 class="text-3xl xl:text-4xl font-black tracking-tight">₦{{ "{:,.0f}".format(financial_summary.annual_revenue) }}</h2>
             </div>
-
             <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all">
                 <p class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 mb-3 tracking-widest">Total Outflow</p>
                 <h2 class="text-3xl xl:text-4xl font-black text-slate-900 dark:text-white tracking-tight">₦{{ "{:,.0f}".format(financial_summary.annual_expenses) }}</h2>
             </div>
-
             <div class="bg-indigo-50 dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/50 p-8 rounded-[2.5rem] shadow-sm transition-all">
                 <p class="text-[10px] font-black uppercase text-indigo-400 mb-3 tracking-widest">Net Margin</p>
                 <h2 class="text-3xl xl:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">₦{{ "{:,.0f}".format(financial_summary.net_margin) }}</h2>
             </div>
-
             <div class="{% if current_user.organization.plan_name == 'Premium' %}bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/50 text-rose-600{% else %}bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400{% endif %} border p-8 rounded-[2.5rem] shadow-sm transition-all relative">
                 <p class="text-[10px] font-black uppercase mb-3 tracking-widest">Restock Capital</p>
                 {% if current_user.organization.plan_name == 'Premium' %}
@@ -71,7 +68,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
             <div class="lg:col-span-2 space-y-8">
                 <div class="bg-white dark:bg-slate-900 p-6 md:p-10 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm transition-all">
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
@@ -84,7 +80,6 @@
                         <canvas id="financialChart"></canvas>
                     </div>
                 </div>
-
                 <div class="space-y-6">
                     <div class="flex flex-col sm:flex-row justify-between items-center px-4 gap-4">
                         <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter">Workforce Efficiency</h3>
@@ -131,7 +126,6 @@
                     </div>
                 </div>
             </div>
-
             <div class="space-y-8">
                 <div class="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm h-fit transition-all">
                     <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter mb-1">Top Categories</h3>
@@ -140,7 +134,6 @@
                         <canvas id="categoryChart"></canvas>
                     </div>
                 </div>
-
                 <div class="bg-white dark:bg-slate-900 p-8 rounded-[3rem] border border-slate-200 dark:border-slate-800 shadow-sm transition-all">
                     <div class="flex items-center justify-between mb-8">
                         <h3 class="font-black text-slate-900 dark:text-white text-lg uppercase tracking-tighter italic">Low Stock</h3>
@@ -247,7 +240,6 @@
         const gridColor = isDark ? '#1e293b' : '#f1f5f9';
         const labelColor = isDark ? '#64748b' : '#94a3b8';
 
-        // Flash Messages
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -264,15 +256,12 @@
             {% endif %}
         {% endwith %}
 
-        const chartOptions = { 
-            responsive: true, 
-            maintainAspectRatio: false, 
-            plugins: { 
-                legend: { display: false } 
-            } 
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } }
         };
 
-        // Financial Chart
         const finCanvas = document.getElementById('financialChart');
         if (finCanvas) {
             if (window.biFinancialChart) window.biFinancialChart.destroy();
@@ -282,39 +271,38 @@
                 data: {
                     labels: [{% for s in monthly_stats %}"{{ s.month }}"{% if not loop.last %}, {% endif %}{% endfor %}],
                     datasets: [
-                        { 
-                            label: 'Revenue', 
-                            data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}], 
-                            backgroundColor: '#4f46e5', 
-                            borderRadius: 6, 
-                            barThickness: 'flex' 
+                        {
+                            label: 'Revenue',
+                            data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 6,
+                            barThickness: 'flex'
                         },
-                        { 
-                            label: 'Expenses', 
-                            data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}], 
-                            backgroundColor: isDark ? '#334155' : '#e2e8f0', 
-                            borderRadius: 6, 
-                            barThickness: 'flex' 
+                        {
+                            label: 'Expenses',
+                            data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                            backgroundColor: isDark ? '#334155' : '#e2e8f0',
+                            borderRadius: 6,
+                            barThickness: 'flex'
                         }
                     ]
                 },
                 options: {
                     ...chartOptions,
                     scales: {
-                        y: { 
-                            grid: { color: gridColor }, 
-                            ticks: { font: { size: 10, weight: '700' }, color: labelColor } 
+                        y: {
+                            grid: { color: gridColor },
+                            ticks: { font: { size: 10, weight: '700' }, color: labelColor }
                         },
-                        x: { 
-                            grid: { display: false }, 
-                            ticks: { font: { size: 10, weight: '700' }, color: labelColor } 
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10, weight: '700' }, color: labelColor }
                         }
                     }
                 }
             });
         }
 
-        // Category Chart
         const catCanvas = document.getElementById('categoryChart');
         if (catCanvas) {
             if (window.biCategoryChart) window.biCategoryChart.destroy();
@@ -333,17 +321,17 @@
                 },
                 options: {
                     ...chartOptions,
-                    plugins: { 
-                        legend: { 
-                            display: true, 
-                            position: 'bottom', 
-                            labels: { 
-                                usePointStyle: true, 
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
                                 color: labelColor,
                                 font: { size: 9, weight: '800' },
                                 padding: 20
-                            } 
-                        } 
+                            }
+                        }
                     }
                 }
             });

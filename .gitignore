@@ -6,3 +6,4 @@ flask_session/
 .DS_Store
 *.db
 dump.rdb
+flask_session/

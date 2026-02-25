@@ -2,8 +2,8 @@
 {% block content %}
 <script src="https://js.paystack.co/v1/inline.js"></script>
 
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 pb-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
+<div class="pb-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         
         {# --- HEADER SECTION --- #}
         <div class="text-center mb-12 md:mb-20">
@@ -16,27 +16,27 @@
 
             <div class="mt-8">
                 {% if current_user.subscription_end and not is_expired %}
-                <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-full shadow-sm">
-                    <span class="relative flex h-3 w-3">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                    </span>
-                    <span class="text-emerald-700 dark:text-emerald-400 font-black uppercase text-[11px] tracking-[0.2em]">
-                        Active: {{ current_user.plan.name if current_user.plan else 'Pro' }} • Expires {{ current_user.subscription_end.strftime('%d %b, %Y') }}
-                    </span>
-                </div>
+                    <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-full shadow-sm">
+                        <span class="relative flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                        </span>
+                        <span class="text-emerald-700 dark:text-emerald-400 font-black uppercase text-[11px] tracking-[0.2em]">
+                            Active: {{ current_user.plan.name if current_user.plan else 'Pro' }} • Expires {{ current_user.subscription_end.strftime('%d %b, %Y') }}
+                        </span>
+                    </div>
                 {% else %}
-                <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-full animate-pulse">
-                    <span class="text-rose-600 dark:text-rose-400 font-black uppercase text-[11px] tracking-[0.2em]">
-                        Subscription Inactive / Expired
-                    </span>
-                </div>
+                    <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-full animate-pulse">
+                        <span class="text-rose-600 dark:text-rose-400 font-black uppercase text-[11px] tracking-[0.2em]">
+                            Subscription Inactive / Expired
+                        </span>
+                    </div>
                 {% endif %}
             </div>
         </div>
 
         {# --- USAGE METRICS (NEUBRUTALISM STYLE) --- #}
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto mb-16 md:mb-24">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-16 md:mb-24">
             <div class="bg-white dark:bg-slate-900 border-4 border-slate-900 dark:border-slate-800 rounded-[2.5rem] p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] dark:shadow-[8px_8px_0px_0px_rgba(30,41,59,1)] transition-transform hover:-translate-y-1">
                 <div class="flex justify-between items-end mb-6">
                     <div>
@@ -83,13 +83,13 @@
 
                 <div class="relative flex flex-col h-full transition-all duration-500 
                     {% if is_business %}
-                        bg-slate-900 dark:bg-slate-900 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
+                        bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
                     {% elif is_premium %}
                         bg-white dark:bg-slate-900 rounded-[3rem] p-10 border-4 border-amber-400 shadow-xl
                     {% else %}
                         bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg
                     {% endif %}">
-                    
+
                     {# --- BADGES --- #}
                     {% if is_current and not is_expired %}
                         <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl">Active Plan</div>
@@ -144,7 +144,7 @@
                                 amount: {{ plan.price }},
                                 plan_id: {{ plan.id }},
                                 plan_name: '{{ plan.name }}'
-                            })"
+                            })" 
                             class="w-full text-center py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.25em] transition-all transform active:scale-95 shadow-xl
                             {% if is_business %}
                                 bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20
@@ -170,7 +170,8 @@
 <script>
 function initiatePaystack(data) {
     const koboAmount = data.amount * 100;
-
+    const isDark = document.documentElement.classList.contains('dark');
+    
     let handler = PaystackPop.setup({
         key: '{{ paystack_public_key }}',
         email: data.email,
@@ -191,9 +192,11 @@ function initiatePaystack(data) {
                 title: 'PAYMENT HALTED',
                 text: 'The secure checkout process was closed.',
                 confirmButtonColor: '#4f46e5',
-                customClass: { 
-                    popup: 'rounded-[2.5rem] dark:bg-slate-900 dark:text-white',
-                    title: 'font-black tracking-tighter'
+                background: isDark ? '#0f172a' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
+                customClass: {
+                    popup: 'rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800',
+                    title: 'font-black tracking-tighter uppercase'
                 }
             });
         }

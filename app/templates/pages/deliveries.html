@@ -14,13 +14,13 @@
         min-height: 400px !important;
         width: 100% !important;
         background: #cbd5e1 !important;
-        border-radius: 2rem;
+        border-radius: 2.5rem;
         display: block !important;
         position: relative;
         z-index: 10;
         overflow: hidden;
         border: 4px solid white;
-        box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
     }
 
     .dark #fleet-map-container {
@@ -31,7 +31,7 @@
     @media (min-width: 768px) { #fleet-map-container { height: 550px !important; } }
 
     .leaflet-container {
-        border-radius: 1.8rem;
+        border-radius: 2.2rem;
         height: 100% !important;
         width: 100% !important;
     }
@@ -41,7 +41,7 @@
     /* Custom UI Overlays */
     .contact-badge {
         display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9;
-        padding: 6px 12px; border-radius: 12px; font-size: 11px; font-weight: 800;
+        padding: 8px 14px; border-radius: 14px; font-size: 11px; font-weight: 800;
         color: #475569; border: 1px solid #e2e8f0; text-decoration: none;
     }
 
@@ -49,7 +49,7 @@
 
     .nav-btn {
         display: inline-flex; align-items: center; gap: 6px; background: var(--indigo-primary);
-        color: white !important; padding: 6px 12px; border-radius: 12px; font-size: 11px;
+        color: white !important; padding: 8px 14px; border-radius: 14px; font-size: 11px;
         font-weight: 800; text-transform: uppercase; text-decoration: none;
         box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.2);
     }
@@ -81,7 +81,6 @@
     }
 
     .dark .map-recenter-btn { background: #1e293b; color: white; }
-
     .map-fit-btn {
         position: absolute; bottom: 80px; right: 20px; z-index: 1000;
         background: var(--indigo-primary); color: white; border: none; padding: 12px; border-radius: 15px;
@@ -93,9 +92,9 @@
         .responsive-table thead { display: none; }
         .responsive-table tbody { display: grid; grid-template-columns: 1fr; gap: 1rem; }
         .delivery-row {
-            background: white !important; border-radius: 1.5rem !important;
+            background: white !important; border-radius: 2rem !important;
             border: 1px solid #e2e8f0 !important; display: flex; flex-direction: column;
-            padding: 1.25rem !important; margin-bottom: 0.5rem;
+            padding: 1.5rem !important; margin-bottom: 0.5rem;
         }
         .dark .delivery-row { background: #0f172a !important; border-color: #1e293b !important; }
         .delivery-row td { display: block; padding: 0.5rem 0 !important; width: 100%; border: none !important; }
@@ -106,20 +105,18 @@
         .dark .dispatch-wrapper { border-color: #334155; }
     }
 
-    .progress-bar-container { background: #f1f5f9; border-radius: 999px; height: 8px; width: 100%; overflow: hidden; }
+    .progress-bar-container { background: #f1f5f9; border-radius: 999px; height: 10px; width: 100%; overflow: hidden; }
     .dark .progress-bar-container { background: #1e293b; }
     .progress-bar-fill { height: 100%; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); }
     .btn-action { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
     .btn-action:active { transform: scale(0.95); }
-
-    /* Custom SweetAlert Dark Theme */
-    .swal2-popup.dark-swal { background: #0f172a !important; color: white !important; }
 </style>
 
-<div class="min-h-screen bg-[#f8fafc] dark:bg-slate-950 transition-colors duration-300 pb-20">
-    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+<div class="pb-24">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
         
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+        {# --- HEADER --- #}
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
             <div>
                 <span class="text-indigo-600 dark:text-indigo-400 font-bold text-xs uppercase tracking-[0.2em] mb-2 block">Fleet Command Center</span>
                 <h1 class="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase">Live Operations</h1>
@@ -127,7 +124,7 @@
             <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
                 <div class="relative w-full sm:w-72">
                     <input type="text" id="fleetSearch" onkeyup="filterFleet()" placeholder="Search Pilot or Order #"
-                        class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
+                           class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
                 </div>
                 <div class="flex gap-2 w-full sm:w-auto">
                     <button onclick="toggleMapMode()" id="map-toggle-btn" class="flex-1 sm:flex-none bg-slate-900 dark:bg-slate-800 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest btn-action">🛰️ Satellite</button>
@@ -136,6 +133,7 @@
             </div>
         </div>
 
+        {# --- AWAITING DISPATCH SECTION --- #}
         {% set unassigned = deliveries | selectattr('driver', 'none') | list %}
         {% if unassigned %}
         <div class="mb-12" x-data="{ dispatchView: 'grid' }">
@@ -175,12 +173,15 @@
         </div>
         {% endif %}
 
+        {# --- LIVE FLEET MAP --- #}
+        
         <div class="relative mb-12">
             <div id="fleet-map-container" class="shadow-2xl z-10 transition-all"></div>
             <button onclick="fitAllMarkers()" class="map-fit-btn btn-action" title="View All Pilots">🌍</button>
             <button onclick="initFleetMap()" class="map-recenter-btn btn-action" title="Force Reload Map">🔄</button>
         </div>
 
+        {# --- TRACKING TABLE --- #}
         <div class="bg-transparent lg:bg-white lg:dark:bg-slate-900 lg:rounded-[2.5rem] lg:border lg:border-slate-100 lg:dark:border-slate-800 lg:shadow-sm overflow-hidden transition-all">
             <table class="w-full text-left border-collapse responsive-table" id="deliveryTable">
                 <thead class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
@@ -268,17 +269,19 @@
     const routeColors = ['#6366f1', '#f59e0b', '#10b981', '#ec4899', '#8b5cf6'];
     const deliveryTokens = { {% for d in deliveries if d.driver %} "{{ d.id }}": "{{ d.tracking_token }}", {% endfor %} };
     const CSRF_TOKEN = "{{ csrf_token() if csrf_token else '' }}";
-    const IS_DARK = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDarkMode = () => document.documentElement.classList.contains('dark');
 
     // Custom Styled SweetAlert for Fleet Dashboard
     const FleetAlert = Swal.mixin({
         customClass: {
-            popup: 'rounded-[2.5rem] dark-swal',
-            title: 'font-black uppercase tracking-tighter',
-            confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2',
+            popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
+            title: 'font-black uppercase tracking-tighter text-slate-900 dark:text-white',
+            confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2 shadow-lg',
             cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
         },
-        buttonsStyling: false
+        buttonsStyling: false,
+        background: isDarkMode() ? '#0f172a' : '#ffffff',
+        color: isDarkMode() ? '#f8fafc' : '#0f172a'
     });
 
     /**
@@ -299,9 +302,8 @@
 
         const state = window.fleetLiveState;
         state.map = L.map('fleet-map-container', { zoomControl: false, attributionControl: false }).setView([12.0022, 8.5920], 13);
-        
         (state.isSatellite ? state.tiles.sat : state.tiles.std).addTo(state.map);
-        
+
         setTimeout(() => {
             if(state.map) {
                 state.map.invalidateSize();
@@ -413,9 +415,6 @@
         if(document.getElementById(`eta-${token}`)) document.getElementById(`eta-${token}`).innerText = data.eta_mins;
     }
 
-    /**
-     * BUSINESS LOGIC WRAPPERS
-     */
     function regenerateToken(id) {
         FleetAlert.fire({ title: 'Refresh Token?', text: "Invalidate previous tracking link?", icon: 'warning', showCancelButton: true })
         .then((res) => { if (res.isConfirmed) fetch(`/deliveries/regenerate_token/${id}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => location.reload()); });

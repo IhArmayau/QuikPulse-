@@ -2,9 +2,10 @@
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-    <div class="max-w-7xl mx-auto px-4 py-6 md:py-10">
+<div class="pb-20">
+    <div class="max-w-7xl mx-auto px-4 py-6">
         
+        {# --- HEADER SECTION --- #}
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-10">
             <div>
                 <h1 class="text-3xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">
@@ -38,12 +39,13 @@
             </div>
         </div>
 
+        {# --- METRICS GRID --- #}
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-10">
             <div class="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm group hover:border-indigo-200 dark:hover:border-indigo-900 transition-all">
                 <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Items in Shop</p>
                 <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">{{ total_items }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">SKUs</span></p>
             </div>
-            
+
             <a href="?filter=low_stock" class="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm group hover:border-amber-200 transition-all cursor-pointer">
                 <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Restock Alerts</p>
                 <p class="text-3xl font-black text-amber-600 tracking-tighter">{{ low_stock_count }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">Low</span></p>
@@ -78,8 +80,8 @@
             </div>
         </div>
 
+        {# --- TABLE SECTION --- #}
         <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] md:rounded-[3.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-            
             <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse min-w-[900px]">
                     <thead>
@@ -100,10 +102,9 @@
                                         {% if p.gallery and p.gallery[0] %}
                                             {% set img_url = p.gallery[0].image_path %}
                                             {% set display_url = img_url | replace('/upload/', '/upload/w_200,h_200,c_fill,g_auto,f_auto,q_auto/') if "cloudinary.com" in img_url else img_url %}
-                                            <img src="{{ display_url }}" alt="{{ p.name }}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 dark:border-slate-700 shadow-sm"
-                                                 onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ p.name|urlencode }}&background=6366f1&color=fff';">
+                                            <img src="{{ display_url }}" alt="{{ p.name }}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 dark:border-slate-700 shadow-sm" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ p.name|urlencode }}&background=6366f1&color=fff';">
                                             {% if p.gallery|length > 1 %}
-                                            <div class="absolute -top-2 -right-2 bg-indigo-600 text-white text-[8px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">+{{ p.gallery|length - 1 }}</div>
+                                                <div class="absolute -top-2 -right-2 bg-indigo-600 text-white text-[8px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">+{{ p.gallery|length - 1 }}</div>
                                             {% endif %}
                                         {% else %}
                                             <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-300"><i class="fas fa-image"></i></div>
@@ -158,6 +159,7 @@
                 </table>
             </div>
 
+            {# --- MOBILE CARDS --- #}
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
                 {% for p in products %}
                 <div class="p-6">
@@ -165,9 +167,9 @@
                         <div class="flex items-center gap-4">
                             <div class="h-14 w-14 bg-slate-100 dark:bg-slate-800 rounded-2xl overflow-hidden">
                                 {% if p.gallery and p.gallery[0] %}
-                                    <img src="{{ p.gallery[0].image_path }}" class="w-full h-full object-cover">
+                                <img src="{{ p.gallery[0].image_path }}" class="w-full h-full object-cover">
                                 {% else %}
-                                    <div class="w-full h-full flex items-center justify-center text-slate-300"><i class="fas fa-image"></i></div>
+                                <div class="w-full h-full flex items-center justify-center text-slate-300"><i class="fas fa-image"></i></div>
                                 {% endif %}
                             </div>
                             <div>
@@ -180,7 +182,6 @@
                             <p class="text-[8px] font-black text-slate-400 uppercase">In Stock</p>
                         </div>
                     </div>
-                    
                     <div class="grid grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl mb-4">
                         <div>
                             <p class="text-[8px] font-black text-slate-400 uppercase">Price</p>
@@ -193,7 +194,6 @@
                             </p>
                         </div>
                     </div>
-
                     <div class="flex gap-2">
                         <button onclick="openAdjustModal('{{ p.id }}', '{{ p.name }}')" class="flex-1 py-3 bg-slate-900 dark:bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest">Update Stock</button>
                         <button onclick="viewHistory('{{ p.id }}')" class="px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl text-[10px] font-black uppercase tracking-widest">History</button>
@@ -214,6 +214,7 @@
     </div>
 </div>
 
+{# --- MODALS --- #}
 <div id="productModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div class="p-6 md:p-8 border-b border-slate-50 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/20">
@@ -228,7 +229,6 @@
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Name</label>
                 <input type="text" name="name" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" required>
             </div>
-
             <div class="md:col-span-2">
                 <div class="flex items-center justify-between p-4 bg-indigo-50/50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100/50 dark:border-indigo-900/50">
                     <div>
@@ -241,27 +241,22 @@
                     </label>
                 </div>
             </div>
-
             <div class="md:col-span-1">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Category</label>
                 <input type="text" name="category" list="category-suggestions" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none">
             </div>
-
             <div class="md:col-span-1">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">SKU / Serial</label>
                 <input type="text" name="sku" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-mono font-bold dark:text-white outline-none uppercase" required>
             </div>
-
             <div class="md:col-span-1">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Cost Price (₦)</label>
                 <input type="number" step="0.01" name="cost_price" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold text-indigo-600 dark:text-indigo-400 outline-none" required>
             </div>
-
             <div class="md:col-span-1">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Selling Price (₦)</label>
                 <input type="number" step="0.01" name="price" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" required>
             </div>
-
             <div class="md:col-span-2">
                 <button type="submit" id="regBtn" class="w-full bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-lg hover:bg-slate-900 transition-all uppercase text-[11px] tracking-widest">Register Product</button>
             </div>
@@ -311,21 +306,21 @@
     .custom-scrollbar::-webkit-scrollbar { width: 4px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
     .swal2-popup { border-radius: 2rem !important; }
-    @media (prefers-color-scheme: dark) {
-        .swal2-popup { background: #0f172a !important; color: white !important; }
-        .swal2-title { color: white !important; }
-    }
 </style>
 
 <script>
+const isDarkMode = () => document.documentElement.classList.contains('dark');
+
 const QuikFloAlert = Swal.mixin({
     customClass: {
-        popup: 'rounded-[2rem] border-none shadow-2xl dark:bg-slate-900',
+        popup: 'rounded-[2rem] border-2 border-slate-100 dark:border-slate-800 shadow-2xl dark:bg-slate-900',
         title: 'font-black uppercase tracking-tighter text-slate-900 dark:text-white',
         confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2 shadow-lg',
         cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
     },
-    buttonsStyling: false
+    buttonsStyling: false,
+    background: isDarkMode() ? '#0f172a' : '#ffffff',
+    color: isDarkMode() ? '#f8fafc' : '#0f172a'
 });
 
 function toggleModal(id) {
@@ -340,6 +335,8 @@ function triggerPurgeModal(id, name) {
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Confirm Purge',
+        background: isDarkMode() ? '#0f172a' : '#ffffff',
+        color: isDarkMode() ? '#f8fafc' : '#0f172a'
     }).then((result) => {
         if (result.isConfirmed) {
             const form = document.createElement('form');
@@ -362,10 +359,12 @@ async function viewHistory(productId) {
     const content = document.getElementById('historyContent');
     content.innerHTML = '<p class="text-center font-bold text-slate-400 animate-pulse uppercase text-[10px] py-10">Fetching Audit Trail...</p>';
     toggleModal('historyModal');
+    
     try {
         const response = await fetch(`/inventory/api/logs/${productId}`);
         const data = await response.json();
         document.getElementById('historyProductName').innerText = data.product;
+        
         content.innerHTML = data.logs.map(log => `
             <div class="flex justify-between items-center py-5 border-b border-slate-50 dark:border-slate-800 last:border-0">
                 <div>
