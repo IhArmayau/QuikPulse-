@@ -6,37 +6,62 @@
 <style>
     @keyframes pulse-indigo { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); } }
     .animate-pulse-indigo { animation: pulse-indigo 2s infinite; }
-    .stat-card { background: white; border: 1px solid #f1f5f9; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-    .stat-card:hover { transform: translateY(-6px); box-shadow: 0 25px 30px -10px rgb(79 70 229 / 0.08); border-color: #e0e7ff; }
-    .dark .stat-card { background: #0f172a; border-color: #1e293b; }
-    .dark .stat-card:hover { border-color: #312e81; box-shadow: 0 25px 30px -10px rgb(0 0 0 / 0.5); }
+    
+    .stat-card { 
+        background: white; 
+        border: 1px solid #f1f5f9; 
+        transition: all 0.3s ease; 
+    }
+    .stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); border-color: #e0e7ff; }
+    
+    .dark .stat-card { background: #111827; border-color: #1f2937; }
+    .dark .stat-card:hover { border-color: #3730a3; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
+    
     .growth-badge { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
-    .select2-container--default .select2-selection--single { background-color: #f8fafc !important; border: 1px solid #f1f5f9 !important; border-radius: 1rem !important; height: 56px !important; padding: 12px !important; font-weight: 900 !important; font-size: 0.75rem !important; display: flex; align-items: center; }
-    .dark .select2-container--default .select2-selection--single { background-color: #1e293b !important; border: 1px solid #334155 !important; color: white !important; }
-    .select2-container--default .select2-selection--single .select2-selection__arrow { height: 56px !important; }
-    .select2-dropdown { border-radius: 1.5rem !important; border: 1px solid #f1f5f9 !important; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1) !important; overflow: hidden; z-index: 9999 !important; }
-    .dark .select2-dropdown { background-color: #0f172a !important; border-color: #334155 !important; }
-    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    
+    /* Select2 Customization for Production UI */
+    .select2-container--default .select2-selection--single { 
+        background-color: #f8fafc !important; 
+        border: 1px solid #e2e8f0 !important; 
+        border-radius: 0.75rem !important; 
+        height: 50px !important; 
+        display: flex; 
+        align-items: center;
+        font-weight: 600 !important;
+    }
+    .dark .select2-container--default .select2-selection--single { 
+        background-color: #1f2937 !important; 
+        border: 1px solid #374151 !important; 
+        color: white !important; 
+    }
+    .select2-container--default .select2-selection--single .select2-selection__rendered { color: inherit !important; padding-left: 15px !important; }
+    .select2-dropdown { border-radius: 1rem !important; border: 1px solid #e2e8f0 !important; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1) !important; z-index: 9999 !important; }
+    .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
+
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
-    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
-    .modal-container { max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
+    
+    .modal-container { max-height: 92vh; overflow-y: auto; }
 </style>
 
-<div class="space-y-10 pb-10" id="dashboard-root">
+<div class="max-w-[1600px] mx-auto space-y-6 md:space-y-10 pb-10 px-4 sm:px-6" id="dashboard-root">
+    
     {# STOREFRONT ORDER NOTIFICATION #}
     {% if pending_store_orders and pending_store_orders > 0 %}
-    <div class="relative overflow-hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-[2rem] p-6 mb-4 animate-pulse-indigo">
-        <div class="flex items-center justify-between gap-4">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-amber-100 dark:bg-amber-900/40 rounded-2xl flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-inner">
+    <div class="overflow-hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl md:rounded-[2rem] p-4 md:p-6 animate-pulse-indigo">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 text-center sm:text-left">
+                <div class="hidden sm:flex w-12 h-12 bg-amber-100 dark:bg-amber-900/40 rounded-xl items-center justify-center text-amber-600 dark:text-amber-400">
                     <i class="fas fa-shopping-bag fa-lg"></i>
                 </div>
                 <div>
-                    <h4 class="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-[0.2em]">New Action Required</h4>
-                    <p class="text-sm font-black text-slate-900 dark:text-slate-100 uppercase">You have <span class="text-amber-600">{{ pending_store_orders }}</span> Pending Web Orders</p>
+                    <h4 class="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest">Action Required</h4>
+                    <p class="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase">You have <span class="text-amber-600">{{ pending_store_orders }}</span> Pending Web Orders</p>
                 </div>
             </div>
-            <a href="{{ url_for('storefront.manage_orders') }}" class="bg-amber-600 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 transition-all shadow-lg shadow-amber-200 dark:shadow-none">
+            <a href="{{ url_for('storefront.manage_orders') }}" class="w-full sm:w-auto text-center bg-amber-600 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 transition-all shadow-md">
                 Process Now <i class="fas fa-arrow-right ml-2"></i>
             </a>
         </div>
@@ -51,29 +76,28 @@
         'alert': {'color': 'amber', 'icon': 'fa-exclamation-triangle', 'bg': 'bg-amber-50', 'dark_bg': 'dark:bg-amber-950/30', 'border': 'border-amber-600', 'text': 'text-amber-600', 'dark_text': 'dark:text-amber-400'}
     } %}
     {% set s = config.get(broadcast.category, config['update']) %}
-    <div id="broadcast-container-{{ broadcast.id }}" class="group relative overflow-hidden {{ s.bg }} {{ s.dark_bg }} border-l-4 {{ s.border }} rounded-r-[2rem] p-6 mb-8 shadow-sm transition-all duration-300">
-        <button onclick="dismissBroadcast('{{ broadcast.id }}')" class="absolute top-4 right-4 z-40 flex flex-col items-center justify-center w-12 h-12 bg-white/50 dark:bg-slate-900/50 hover:bg-rose-600 text-rose-600 hover:text-white rounded-2xl transition-all border border-rose-100 dark:border-rose-900/30 shadow-sm group/btn">
+    <div id="broadcast-container-{{ broadcast.id }}" class="group relative overflow-hidden {{ s.bg }} {{ s.dark_bg }} border-l-4 {{ s.border }} rounded-r-2xl md:rounded-r-[2rem] p-5 md:p-6 mb-8 transition-all duration-300">
+        <button onclick="dismissBroadcast('{{ broadcast.id }}')" class="absolute top-3 right-3 z-40 flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-white/80 dark:bg-slate-900/80 hover:bg-rose-600 text-rose-600 hover:text-white rounded-lg transition-all border border-rose-100 dark:border-rose-900/30">
             <i class="fas fa-times text-xs"></i>
-            <span class="text-[7px] font-black uppercase mt-0.5">Clear</span>
         </button>
-        <div class="flex items-start gap-5">
-            <div class="flex-shrink-0 {{ s.text }} {{ s.dark_text }} mt-1">
+        <div class="flex items-start gap-4">
+            <div class="hidden sm:block flex-shrink-0 {{ s.text }} {{ s.dark_text }} mt-1">
                 <i class="fas {{ s.icon }} fa-lg"></i>
             </div>
-            <div class="flex-1 pr-14">
-                <div class="flex items-center justify-between mb-2">
-                    <h3 class="text-[10px] font-black {{ s.text }} {{ s.dark_text }} uppercase tracking-[0.2em]">Founder {{ broadcast.category }}</h3>
-                    <span class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase mr-12">{{ broadcast.created_at.strftime('%d %b %Y') }}</span>
+            <div class="flex-1 pr-8">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-2">
+                    <h3 class="text-[10px] font-black {{ s.text }} {{ s.dark_text }} uppercase tracking-widest">Founder {{ broadcast.category }}</h3>
+                    <span class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">{{ broadcast.created_at.strftime('%d %b %Y') }}</span>
                 </div>
-                <p class="text-slate-800 dark:text-slate-200 text-sm font-bold leading-relaxed mb-4">{{ broadcast.content }}</p>
-                <div class="flex flex-wrap items-center gap-4">
+                <p class="text-slate-800 dark:text-slate-200 text-sm font-medium leading-relaxed mb-4">{{ broadcast.content }}</p>
+                <div class="flex flex-wrap items-center gap-3">
                     {% if broadcast.link %}
-                    <a href="{{ broadcast.link }}" class="inline-flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all">
-                        View Details <i class="fas fa-arrow-right"></i>
+                    <a href="{{ broadcast.link }}" class="inline-flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+                        Details <i class="fas fa-arrow-right"></i>
                     </a>
                     {% endif %}
-                    <a href="https://wa.me/2348065395103?text=Hi%20Quikflo%20Founder,%20I%20have%20a%20question%20about%20the%20{{ broadcast.category }}%20broadcast" target="_blank" class="inline-flex items-center gap-2 {{ s.bg }} {{ s.dark_bg }} border {{ s.border }} px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest {{ s.text }} {{ s.dark_text }} hover:opacity-80 transition-all">
-                        <i class="fab fa-whatsapp"></i> Chat Support
+                    <a href="https://wa.me/2348065395103?text=Hi%20Quikflo%20Founder" target="_blank" class="inline-flex items-center gap-2 {{ s.bg }} {{ s.dark_bg }} border {{ s.border }} px-4 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest {{ s.text }} {{ s.dark_text }}">
+                        <i class="fab fa-whatsapp"></i> Support
                     </a>
                 </div>
             </div>
@@ -82,92 +106,90 @@
     {% endif %}
 
     {# HEADER SECTION #}
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-        <div>
-            <h1 class="text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-none">
+    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+        <div class="w-full lg:w-auto">
+            <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-tight">
                 {{ current_user.organization.name }} <span class="text-indigo-600 dark:text-indigo-400">Pulse</span>
             </h1>
-            <p class="text-slate-500 dark:text-slate-400 font-bold mt-2 flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                Node: <span class="text-indigo-600 dark:text-indigo-400 font-black tracking-widest uppercase text-[10px]">{{ active_branch_name or 'Consolidated' }}</span>
-                <span class="text-slate-300 dark:text-slate-700 mx-2">|</span>
-                <span class="text-slate-400 dark:text-slate-500 text-[10px] font-black uppercase">{{ now.strftime('%A, %b %d %Y') }}</span>
-            </p>
+            <div class="flex flex-wrap items-center gap-y-2 text-slate-500 dark:text-slate-400 font-bold mt-2 text-[10px] uppercase tracking-wider">
+                <span class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Node: <span class="text-indigo-600 dark:text-indigo-400 font-black">{{ active_branch_name or 'Consolidated' }}</span>
+                </span>
+                <span class="mx-3 opacity-30">|</span>
+                <span>{{ now.strftime('%A, %b %d %Y') }}</span>
+            </div>
         </div>
-        <div class="flex flex-wrap gap-3">
-            <button id="syncLogBtn" 
-                x-show="pendingSyncCount > 0" 
+        <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <button id="syncLogBtn" x-show="pendingSyncCount > 0"
                 {% if not pending_sync_count or pending_sync_count == 0 %}style="display: none;"{% endif %}
-                @click="showSyncLog()" 
-                class="bg-amber-500 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg hover:bg-amber-600 transition-all relative" x-cloak>
-                📦 Sync Log
-                <span x-text="pendingSyncCount" class="absolute -top-2 -right-2 bg-white text-amber-600 w-5 h-5 rounded-full flex items-center justify-center text-[9px] border-2 border-amber-500">0</span>
+                @click="showSyncLog()"
+                class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative" x-cloak>
+                📦 Sync <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
             </button>
             {% if current_user.role == 'admin' %}
-            <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex items-center">
-                <select name="branch_id" onchange="this.form.submit()" class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm text-slate-700 dark:text-slate-200 px-5 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest focus:ring-4 focus:ring-indigo-50 dark:focus:ring-indigo-900 cursor-pointer outline-none">
-                    <option value="">Consolidated View</option>
+            <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
+                <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none">
+                    <option value="">All Branches</option>
                     {% for branch in available_branches %}
                     <option value="{{ branch.id }}" {% if active_branch_id == branch.id|string or active_branch_id == branch.id %}selected{% endif %}>{{ branch.name }}</option>
                     {% endfor %}
                 </select>
             </form>
-            <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">🎯 Set Goal</button>
+            <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest">🎯 Goal</button>
             {% endif %}
-            <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 dark:shadow-none hover:bg-slate-900 dark:hover:bg-indigo-500 hover:-translate-y-1 transition-all">+ Quick Sale</button>
+            <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-0.5 transition-all">+ Quick Sale</button>
         </div>
     </div>
 
     {# GROWTH & RUSH ENGINE ROW #}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="stat-card p-6 rounded-[2.5rem] flex items-center justify-between growth-badge text-white">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[2.5rem] flex items-center justify-between growth-badge text-white">
             <div>
-                <p class="text-[9px] font-black uppercase tracking-[0.3em] opacity-80 mb-1">Growth Credits</p>
-                <h2 class="text-3xl font-black tracking-tighter">{{ stats.total_credits }}</h2>
-                <p class="text-[8px] font-bold uppercase mt-1 opacity-70">Automated Marketing Power</p>
+                <p class="text-[9px] font-black uppercase tracking-widest opacity-80 mb-1">Growth Credits</p>
+                <h2 class="text-3xl md:text-4xl font-black tracking-tighter">{{ stats.total_credits }}</h2>
+                <p class="text-[8px] font-bold uppercase mt-1 opacity-70">Marketing Power Active</p>
             </div>
-            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
+            <div class="w-12 h-12 md:w-16 md:h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
                 <i class="fas fa-bolt fa-lg"></i>
             </div>
         </div>
-        <div class="stat-card p-6 rounded-[2.5rem] flex items-center justify-between bg-white dark:bg-slate-900 border-indigo-100 dark:border-slate-800">
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[2.5rem] flex items-center justify-between">
             <div>
-                <p class="text-[9px] font-black uppercase tracking-[0.3em] text-indigo-600 dark:text-indigo-400 mb-1">Storefront Traffic</p>
-                <h2 class="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">{{ total_clicks }} <span class="text-sm font-bold opacity-40">Clicks</span></h2>
+                <p class="text-[9px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-1">Storefront Traffic</p>
+                <h2 class="text-3xl md:text-4xl font-black tracking-tighter text-slate-900 dark:text-white">{{ total_clicks }} <span class="text-sm font-bold opacity-40">Clicks</span></h2>
                 <form id="resetTrafficForm" action="{{ url_for('main_bp.reset_traffic') }}" method="POST" class="hidden"></form>
                 <button type="button" onclick="confirmReset()" class="text-[8px] font-black uppercase mt-1 text-slate-400 hover:text-rose-500 transition-colors flex items-center gap-1">
-                    <i class="fas fa-redo-alt text-[7px]"></i> Reset Monthly Analytics
+                    <i class="fas fa-redo-alt text-[7px]"></i> Reset Monthly
                 </button>
             </div>
-            <div class="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+            <div class="w-12 h-12 md:w-16 md:h-16 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                 <i class="fas fa-globe fa-lg"></i>
             </div>
         </div>
     </div>
 
-    {# GROWTH HUB (DYNAMIC BUSINESS NAME) #}
-    <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-indigo-100 dark:border-slate-800 shadow-sm">
-        <div class="flex justify-between items-center mb-6">
+    {# GROWTH HUB #}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl md:rounded-[2.5rem] p-6 md:p-8 border border-slate-100 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <div>
-                <h3 class="font-black text-slate-900 dark:text-white text-lg uppercase tracking-tighter">{{ current_user.organization.name }} <span class="text-indigo-600 dark:text-indigo-400">Growth Hub</span></h3>
-                <p class="text-[9px] text-slate-400 font-bold uppercase">Daily Relationship Actions</p>
+                <h3 class="font-black text-slate-900 dark:text-white text-lg uppercase tracking-tight">{{ current_user.organization.name }} <span class="text-indigo-600 dark:text-indigo-400">Growth Hub</span></h3>
+                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Daily Relationship Actions</p>
             </div>
-            <div class="flex items-center gap-3">
-                <a href="{{ url_for('main_bp.growth_hub') }}" class="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-indigo-600 hover:text-white px-4 py-2 rounded-xl transition-all uppercase tracking-widest">
-                    <i class="fas fa-bullhorn mr-1"></i> Marketing Suite
-                </a>
-                <span class="text-[9px] font-black bg-indigo-600 text-white px-3 py-1 rounded-full uppercase">{{ growth_leads|length if growth_leads else 0 }} ACTIONS</span>
+            <div class="flex items-center gap-2">
+                <a href="{{ url_for('main_bp.growth_hub') }}" class="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-4 py-2 rounded-xl uppercase">Marketing Suite</a>
+                <span class="text-[9px] font-black bg-indigo-600 text-white px-3 py-1 rounded-full uppercase">{{ growth_leads|length if growth_leads else 0 }} Actions</span>
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {% for lead in growth_leads %}
-            <div class="p-5 rounded-[2rem] border border-slate-50 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between hover:border-indigo-200 transition-all">
+            <div class="p-5 rounded-2xl border border-slate-50 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between hover:border-indigo-200 transition-all">
                 <div>
                     <span class="text-[7px] font-black uppercase px-2 py-0.5 rounded bg-{{ lead.color }}-100 text-{{ lead.color }}-600 tracking-widest">{{ lead.reason }}</span>
                     <p class="font-black text-slate-900 dark:text-white text-xs mt-2 truncate">{{ lead.name }}</p>
                 </div>
-                <button onclick="sendNudge('{{ lead.phone }}', '{{ lead.message|urlencode }}')" class="mt-4 w-full py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-[8px] font-black uppercase text-center hover:bg-indigo-600 hover:text-white transition-all group">
-                    <i class="fas fa-comment-dots mr-1 text-indigo-500 group-hover:text-white"></i> Engage
+                <button onclick="sendNudge('{{ lead.phone }}', '{{ lead.message|urlencode }}')" class="mt-4 w-full py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-[8px] font-black uppercase hover:bg-indigo-600 hover:text-white transition-all">
+                    <i class="fas fa-comment-dots mr-1"></i> Engage
                 </button>
             </div>
             {% endfor %}
@@ -175,160 +197,144 @@
     </div>
 
     {# STATS GRID #}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="stat-card p-8 rounded-[3rem] bg-gradient-to-br from-white to-indigo-50/30 dark:from-slate-900 dark:to-slate-800/50">
-            <p class="text-[10px] font-black text-indigo-500 dark:text-indigo-400 uppercase tracking-[0.3em] mb-2">Total Revenue</p>
-            <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(total_revenue or 0) }}</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem]">
+            <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-2">Total Revenue</p>
+            <h2 class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(total_revenue or 0) }}</h2>
         </div>
         {% if progress %}
-        <div class="stat-card p-8 rounded-[3rem] bg-white dark:bg-slate-900 border-indigo-100 dark:border-indigo-950 cursor-pointer hover:border-indigo-400 transition-all" onclick="document.getElementById('goalModal').classList.remove('hidden')">
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem] cursor-pointer" onclick="document.getElementById('goalModal').classList.remove('hidden')">
             <div class="flex justify-between items-start mb-4">
-                <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Goal Status</p>
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Goal Status</p>
                 <span class="text-[10px] font-black text-indigo-600 dark:text-indigo-400">{{ progress.percent }}%</span>
             </div>
-            <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-3">
+            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-3">
                 <div class="h-full bg-indigo-600 rounded-full transition-all duration-1000" style="width: {{ progress.percent }}%"></div>
             </div>
-            <p class="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tighter">₦{{ "{:,.0f}".format(progress.remaining) }} left to target</p>
+            <p class="text-[8px] font-bold text-slate-500 uppercase">₦{{ "{:,.0f}".format(progress.remaining) }} left</p>
         </div>
         {% endif %}
-        <div class="stat-card p-8 rounded-[3rem] border-b-8 border-emerald-500">
-            <p class="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-[0.3em] mb-2">Collected Cash</p>
-            <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(collected_cash or 0) }}</h2>
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem] border-b-4 border-emerald-500">
+            <p class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-2">Collected Cash</p>
+            <h2 class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">₦{{ "{:,.0f}".format(collected_cash or 0) }}</h2>
         </div>
-        <div class="stat-card p-8 rounded-[3rem] border-b-8 border-rose-500">
-            <p class="text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase tracking-[0.3em] mb-2">Pending Debt</p>
-            <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(outstanding_debt or 0) }}</h2>
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem] border-b-4 border-rose-500">
+            <p class="text-[10px] font-black text-rose-600 uppercase tracking-widest mb-2">Pending Debt</p>
+            <h2 class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">₦{{ "{:,.0f}".format(outstanding_debt or 0) }}</h2>
         </div>
     </div>
 
     {# MAIN DATA GRID #}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-10 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm">
-            <div class="flex justify-between items-center mb-10">
-                <div>
-                    <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter">Revenue Pulse</h3>
-                    <p class="text-[10px] text-slate-400 dark:text-slate-500 font-black uppercase tracking-widest">7-Day Sales Performance</p>
-                </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 md:p-10 rounded-2xl md:rounded-[3rem] border border-slate-100 dark:border-slate-800">
+            <div class="mb-8">
+                <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tight">Revenue Pulse</h3>
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">7-Day Performance</p>
             </div>
-            <div class="h-[350px]"><canvas id="salesChart"></canvas></div>
+            <div class="h-[250px] md:h-[350px]"><canvas id="salesChart"></canvas></div>
         </div>
-        <div class="bg-slate-900 p-8 rounded-[3rem] text-white shadow-2xl border border-slate-800 flex flex-col">
+        
+        <div class="bg-slate-900 p-6 md:p-8 rounded-2xl md:rounded-[3rem] text-white flex flex-col">
             <div class="flex justify-between items-center mb-8">
-                <h3 class="font-black text-[10px] uppercase tracking-[0.3em] text-indigo-400">Inventory Forecast</h3>
-                <span class="p-2 bg-white/5 rounded-lg text-[9px] font-black text-slate-400">AI ESTIMATE</span>
+                <h3 class="font-black text-[10px] uppercase tracking-widest text-indigo-400">Inventory Forecast</h3>
+                <span class="px-2 py-1 bg-white/5 rounded text-[8px] font-black text-slate-400 uppercase">AI Estimate</span>
             </div>
-            <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4">
+            <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4 max-h-[400px]">
                 {% if not forecast_data %}
-                <div class="text-center py-20">
-                    <p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data</p>
-                </div>
+                <div class="text-center py-20"><p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data</p></div>
                 {% else %}
                 {% for item in forecast_data %}
-                <div class="bg-white/5 border border-white/5 p-5 rounded-2xl hover:bg-white/[0.08] transition-all">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-black tracking-tight uppercase">{{ item.product.name }}</span>
-                        <span class="text-[8px] font-black px-2 py-1 rounded-md uppercase {% if item.status == 'Critical' %}bg-rose-500/20 text-rose-400{% else %}bg-emerald-500/20 text-emerald-400{% endif %}">
-                            {{ item.status }}
-                        </span>
+                <div class="bg-white/5 border border-white/5 p-4 rounded-xl">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-[11px] font-black uppercase truncate pr-2">{{ item.product.name }}</span>
+                        <span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase {% if item.status == 'Critical' %}bg-rose-500/20 text-rose-400{% else %}bg-emerald-500/20 text-emerald-400{% endif %}">{{ item.status }}</span>
                     </div>
-                    <div class="flex items-end justify-between">
-                        <div>
-                            <p class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Next 7 Days</p>
-                            <p class="text-xl font-black tracking-tighter text-indigo-300">~ {{ item.predicted_need }} Units</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Stock</p>
-                            <p class="text-sm font-black text-white">{{ item.product.stock_quantity }}</p>
-                        </div>
+                    <div class="flex justify-between items-end">
+                        <div><p class="text-lg font-black text-indigo-300">~ {{ item.predicted_need }}</p><p class="text-[8px] text-slate-500 uppercase">Next 7 Days</p></div>
+                        <div class="text-right"><p class="text-xs font-black">{{ item.product.stock_quantity }}</p><p class="text-[8px] text-slate-500 uppercase">Stock</p></div>
                     </div>
                 </div>
                 {% endfor %}
                 {% endif %}
             </div>
-            <div class="mt-6 pt-6 border-t border-white/5">
-                <a href="{{ url_for('inventory_bp.list_inventory', filter='low_stock') }}" class="block w-full py-4 bg-white/5 hover:bg-white/10 rounded-xl text-[9px] font-black text-center uppercase tracking-widest transition-all">
-                    View Restock Report
-                </a>
-            </div>
+            <a href="{{ url_for('inventory_bp.list_inventory', filter='low_stock') }}" class="mt-6 block w-full py-4 bg-white/5 hover:bg-white/10 rounded-xl text-[9px] font-black text-center uppercase tracking-widest transition-all">Restock Report</a>
         </div>
     </div>
 
     {# BOTTOM GRID #}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
-            <div class="px-8 py-6 border-b border-slate-50 dark:border-slate-800 bg-rose-50/20 dark:bg-rose-950/10">
-                <span class="font-black text-rose-900 dark:text-rose-400 uppercase text-[10px] tracking-[0.2em]">Outstanding Debt</span>
-                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+        {# Debtors #}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl md:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 bg-rose-50/30 dark:bg-rose-950/10 flex justify-between items-center">
+                <span class="font-black text-rose-900 dark:text-rose-400 uppercase text-[10px] tracking-widest">Outstanding Debt</span>
+                <div class="w-2 h-2 rounded-full bg-rose-500"></div>
             </div>
-            <div class="p-6 space-y-3">
+            <div class="p-4 space-y-2">
                 {% if not debtor_list %}
-                <p class="text-center py-10 text-[10px] font-black text-slate-300 dark:text-slate-600 uppercase italic">Clean Ledger</p>
+                <p class="text-center py-10 text-[10px] font-black text-slate-300 uppercase italic">Clean Ledger</p>
                 {% else %}
                 {% for inv in debtor_list[:5] %}
-                <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
-                    <div class="text-left">
-                        <p class="font-black text-slate-800 dark:text-slate-200 text-xs tracking-tight">{{ inv.customer.name if inv.customer else 'Walk-in' }}</p>
-                        <p class="text-[10px] font-black text-rose-600 dark:text-rose-400 mt-0.5 uppercase tracking-widest">₦{{ "{:,.0f}".format(inv.total) }}</p>
+                <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                    <div class="truncate pr-2">
+                        <p class="font-black text-slate-800 dark:text-slate-200 text-xs truncate">{{ inv.customer.name if inv.customer else 'Walk-in' }}</p>
+                        <p class="text-[10px] font-black text-rose-600 mt-0.5">₦{{ "{:,.0f}".format(inv.total) }}</p>
                     </div>
-                    <span class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase">{{ inv.date.strftime('%d %b') }}</span>
+                    <span class="text-[8px] font-black text-slate-400 uppercase whitespace-nowrap">{{ inv.date.strftime('%d %b') }}</span>
                 </div>
                 {% endfor %}
                 {% endif %}
             </div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div class="px-8 py-6 border-b border-slate-50 dark:border-slate-800 bg-indigo-50/20 dark:bg-indigo-950/10">
-                <span class="font-black text-indigo-900 dark:text-indigo-400 uppercase text-[10px] tracking-[0.2em]">Hot Products</span>
+        {# Hot Products #}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl md:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-50 dark:border-slate-800 bg-indigo-50/30 dark:bg-indigo-950/10">
+                <span class="font-black text-indigo-900 dark:text-indigo-400 uppercase text-[10px] tracking-widest">Hot Products</span>
             </div>
-            <div class="p-6 space-y-3">
+            <div class="p-4 space-y-2">
                 {% if hot_products %}
                 {% for prod, sold in hot_products %}
-                <div class="flex items-center justify-between p-4 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/20 rounded-2xl transition-all">
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-xl bg-slate-900 dark:bg-slate-800 flex items-center justify-center font-black text-[10px] text-white uppercase">{{ prod.name[:1] }}</div>
-                        <p class="font-black text-slate-800 dark:text-slate-200 text-xs tracking-tight">{{ prod.name }}</p>
+                <div class="flex items-center justify-between p-3 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/20 rounded-xl transition-all">
+                    <div class="flex items-center gap-3 truncate">
+                        <div class="w-8 h-8 rounded-lg bg-slate-900 flex-shrink-0 flex items-center justify-center font-black text-[10px] text-white uppercase">{{ prod.name[:1] }}</div>
+                        <p class="font-black text-slate-800 dark:text-slate-200 text-xs truncate">{{ prod.name }}</p>
                     </div>
-                    <span class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-3 py-1 rounded-lg">{{ sold }} sold</span>
+                    <span class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-1 rounded-md whitespace-nowrap">{{ sold }} sold</span>
                 </div>
                 {% endfor %}
                 {% endif %}
             </div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm p-8 flex flex-col items-center justify-center">
-            <h3 class="font-black text-slate-900 dark:text-white text-[10px] uppercase tracking-[0.3em] mb-8">Delivery Status</h3>
-            <div class="h-[200px] w-full relative">
-                <canvas id="statusChart"></canvas>
-            </div>
-            <div class="mt-8 grid grid-cols-2 gap-4 w-full">
-                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
-                    <p class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase mb-1">Success Rate</p>
-                    <p class="text-sm font-black text-slate-900 dark:text-white">94.2%</p>
+        {# Delivery Stats #}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl md:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-6 flex flex-col items-center justify-center">
+            <h3 class="font-black text-slate-900 dark:text-white text-[10px] uppercase tracking-widest mb-6">Delivery Analytics</h3>
+            <div class="h-[180px] w-full relative"><canvas id="statusChart"></canvas></div>
+            <div class="mt-6 grid grid-cols-2 gap-3 w-full">
+                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                    <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Success</p>
+                    <p class="text-xs font-black text-slate-900 dark:text-white">94.2%</p>
                 </div>
-                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
-                    <p class="text-[8px] font-black text-slate-400 dark:text-slate-500 uppercase mb-1">Avg. Speed</p>
-                    <p class="text-sm font-black text-slate-900 dark:text-white">2.4h</p>
+                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                    <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Avg Speed</p>
+                    <p class="text-xs font-black text-slate-900 dark:text-white">2.4h</p>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-{# QUICK SALE MODAL #}
-<div id="quickSaleModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] p-8 md:p-10 shadow-2xl modal-container custom-scroll border dark:border-slate-800">
+{# MODALS - Refined for Mobile #}
+<div id="quickSaleModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl md:rounded-[2.5rem] p-6 md:p-10 shadow-2xl modal-container custom-scroll border dark:border-slate-800">
         <div class="flex justify-between items-center mb-6">
-            <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Quick <span class="text-indigo-600 dark:text-indigo-400">Sale</span></h3>
-            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="text-slate-300 dark:text-slate-600 hover:text-slate-900 dark:hover:text-white">
-                <i class="fas fa-times fa-lg"></i>
-            </button>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Quick <span class="text-indigo-600">Sale</span></h3>
+            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="p-2 text-slate-400 hover:text-rose-500"><i class="fas fa-times fa-lg"></i></button>
         </div>
-        <form id="quickSaleForm" class="space-y-6">
+        <form id="quickSaleForm" class="space-y-5">
             <input type="hidden" id="hiddenPrice">
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">Customer</label>
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Customer</label>
                 <select id="customerSearch" class="w-full">
                     <option value="" selected>Walk-in Customer</option>
                     {% for customer in customers %}
@@ -336,8 +342,8 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">Product</label>
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Product</label>
                 <select id="productSearch" class="w-full" required>
                     <option value="" disabled selected>Search Inventory...</option>
                     {% for product in products %}
@@ -345,59 +351,58 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="space-y-2">
-                <div class="flex justify-between px-1">
-                    <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest">Quantity</label>
-                    <span id="stockFeedback" class="text-[9px] font-black uppercase tracking-widest"></span>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label class="text-[10px] font-black uppercase text-slate-400 px-1">Qty</label>
+                    <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm font-bold outline-none dark:text-white">
                 </div>
-                <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
+                <div class="flex flex-col justify-end pb-1">
+                    <span id="stockFeedback" class="text-[9px] font-black uppercase text-center"></span>
+                </div>
             </div>
-            <div class="bg-indigo-50/50 dark:bg-indigo-950/20 p-6 rounded-3xl border border-indigo-100/50 dark:border-indigo-900/30">
-                <p class="text-[10px] font-black uppercase text-indigo-400 dark:text-indigo-500 tracking-widest mb-1">Total Due</p>
-                <h4 class="text-3xl font-black text-indigo-600 dark:text-indigo-400 tracking-tighter">₦<span id="totalValue">0</span></h4>
+            <div class="bg-indigo-50/50 dark:bg-indigo-950/20 p-5 rounded-2xl border border-indigo-100/50">
+                <p class="text-[9px] font-black uppercase text-indigo-400 tracking-widest mb-1">Total Due</p>
+                <h4 class="text-2xl font-black text-indigo-600 dark:text-indigo-400">₦<span id="totalValue">0</span></h4>
             </div>
             <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">Payment Method</label>
+                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Method</label>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="cursor-pointer">
                         <input type="radio" name="payment_method" value="Cash" class="hidden peer" checked>
-                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-center font-bold text-xs peer-checked:bg-emerald-600 peer-checked:text-white dark:text-slate-400 transition-all uppercase border border-transparent">💵 Cash</div>
+                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-emerald-600 peer-checked:text-white uppercase transition-all">💵 Cash</div>
                     </label>
                     <label class="cursor-pointer">
                         <input type="radio" name="payment_method" value="Transfer" class="hidden peer">
-                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-center font-bold text-xs peer-checked:bg-indigo-600 peer-checked:text-white dark:text-slate-400 transition-all uppercase border border-transparent">🏦 Transfer</div>
+                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-indigo-600 peer-checked:text-white uppercase transition-all">🏦 Bank</div>
                     </label>
                 </div>
             </div>
-            <div class="space-y-3 pt-2">
-                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-slate-900 transition-all">Confirm Sale</button>
-                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">Close</button>
+            <div class="pt-2 space-y-3">
+                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Confirm Sale</button>
+                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase">Cancel</button>
             </div>
         </form>
     </div>
 </div>
 
-{# GOAL MODAL #}
-<div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] p-10 shadow-2xl modal-container custom-scroll border dark:border-slate-800">
+<div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl md:rounded-[2.5rem] p-8 md:p-10 shadow-2xl border dark:border-slate-800">
         <div class="flex justify-between items-center mb-6">
-            <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Set Monthly <span class="text-indigo-600 dark:text-indigo-400">Goal</span></h3>
-            <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="text-slate-300 dark:text-slate-600 hover:text-slate-900 dark:hover:text-white">
-                <i class="fas fa-times fa-lg"></i>
-            </button>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Set <span class="text-indigo-600">Goal</span></h3>
+            <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400"><i class="fas fa-times fa-lg"></i></button>
         </div>
-        <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-6">
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">Target Amount (₦)</label>
-                <input type="number" name="target_amount" placeholder="e.g. 5000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
+        <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-5">
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Target Amount (₦)</label>
+                <input type="number" name="target_amount" placeholder="e.g. 5000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white">
             </div>
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest px-1">End Date</label>
-                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 text-xs font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-black uppercase text-slate-400 px-1">End Date</label>
+                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white">
             </div>
-            <div class="space-y-3 pt-2">
-                <button type="submit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-slate-900 transition-all">Activate Goal</button>
-                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">Close</button>
+            <div class="pt-4 space-y-3">
+                <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Activate Goal</button>
+                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase">Close</button>
             </div>
         </form>
     </div>
@@ -408,119 +413,59 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
+    /* ALL ORIGINAL LOGIC PRESERVED BELOW */
     window.salesChartInstance = null;
     window.statusChartInstance = null;
 
     async function sendNudge(phone, message) {
         if (!phone) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Ayyah!',
-                text: 'This customer has no phone number.',
-                background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
-                color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
-            });
+            Swal.fire({ icon: 'error', title: 'Oops!', text: 'No phone number for this customer.', background: document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff', color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000' });
             return;
         }
-
         Swal.fire({
             title: 'Growth Hub Engage',
-            text: 'Using 1 Growth Credit to engage this customer via WhatsApp. Proceed?',
+            text: 'Deduct 1 Growth Credit to message via WhatsApp?',
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Yes, Engage',
             confirmButtonColor: '#4f46e5',
-            cancelButtonColor: '#64748b',
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
+            background: document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff',
             color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
-                    const response = await fetch("{{ url_for('main_bp.deduct_credit') }}", {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' }
-                    });
-
-                    if (response.ok) {
-                        window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank');
-                        location.reload();
-                    } else {
-                        Swal.fire({ icon: 'warning', title: 'Insufficient Credits', text: 'Please top up your Growth Credits.' });
-                    }
-                } catch (e) {
-                    Swal.fire({ icon: 'error', title: 'Error', text: 'Network connection failed.' });
-                }
+                    const response = await fetch("{{ url_for('main_bp.deduct_credit') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+                    if (response.ok) { window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank'); location.reload(); }
+                    else { Swal.fire({ icon: 'warning', title: 'Insufficient Credits' }); }
+                } catch (e) { Swal.fire({ icon: 'error', title: 'Network Error' }); }
             }
         });
     }
 
     const OfflineManager = {
         save: async (payload, customerName) => {
-            await db.outbox.add({
-                type: 'invoice',
-                url: "{{ url_for('invoices_bp.create_api') }}",
-                data: payload,
-                customerName: customerName,
-                timestamp: new Date().getTime()
-            });
+            await db.outbox.add({ type: 'invoice', url: "{{ url_for('invoices_bp.create_api') }}", data: payload, customerName: customerName, timestamp: new Date().getTime() });
             if (typeof updatePendingCount === 'function') updatePendingCount();
         }
     };
 
     window.showSyncLog = async () => {
         const outbox = await db.outbox.toArray();
-        let listHtml = outbox.map((s) => `
-            <div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-800 rounded-xl mb-2 text-left">
-                <div>
-                    <p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName || s.type}</p>
-                    <p class="text-[9px] text-slate-400 uppercase">${new Date(s.timestamp).toLocaleTimeString()}</p>
-                </div>
-                <button onclick="deleteOfflineSale(${s.id})" class="text-rose-500"><i class="fas fa-trash"></i></button>
-            </div>`).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
-
-        Swal.fire({
-            title: 'OFFLINE OUTBOX',
-            html: `<div class="max-h-60 overflow-y-auto custom-scroll px-2">${listHtml}</div>`,
-            showConfirmButton: true,
-            confirmButtonText: 'Retry Sync Now',
-            confirmButtonColor: '#4f46e5'
-        }).then((res) => {
-            if(res.isConfirmed && typeof triggerManualSync === 'function') triggerManualSync();
-        });
+        let listHtml = outbox.map((s) => `<div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-800 rounded-xl mb-2 text-left"><div><p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName || s.type}</p><p class="text-[9px] text-slate-400 uppercase">${new Date(s.timestamp).toLocaleTimeString()}</p></div><button onclick="deleteOfflineSale(${s.id})" class="text-rose-500"><i class="fas fa-trash"></i></button></div>`).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
+        Swal.fire({ title: 'OFFLINE OUTBOX', html: `<div class="max-h-60 overflow-y-auto custom-scroll px-2">${listHtml}</div>`, showConfirmButton: true, confirmButtonText: 'Sync Now', confirmButtonColor: '#4f46e5' }).then((res) => { if(res.isConfirmed && typeof triggerManualSync === 'function') triggerManualSync(); });
     };
 
-    window.deleteOfflineSale = async (id) => {
-        await db.outbox.delete(id);
-        if (typeof updatePendingCount === 'function') updatePendingCount();
-        Swal.close();
-        showSyncLog();
-    };
+    window.deleteOfflineSale = async (id) => { await db.outbox.delete(id); if (typeof updatePendingCount === 'function') updatePendingCount(); Swal.close(); showSyncLog(); };
 
     function dismissBroadcast(id) {
         const container = document.getElementById("broadcast-container-" + id);
         if (!container) return;
         container.style.opacity = '0'; container.style.transform = 'translateX(20px)';
-        fetch(`/broadcast/dismiss/${id}`, { method: 'POST' })
-        .then(res => { if (res.ok) setTimeout(() => container.remove(), 300); });
+        fetch(`/broadcast/dismiss/${id}`, { method: 'POST' }).then(res => { if (res.ok) setTimeout(() => container.remove(), 300); });
     }
 
     function confirmReset() {
-        Swal.fire({
-            title: 'RESET TRAFFIC?',
-            text: "This will wipe your storefront click data for the month. This cannot be undone.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#4f46e5',
-            confirmButtonText: 'YES, RESET',
-            cancelButtonText: 'CANCEL',
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
-            color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                document.getElementById('resetTrafficForm').submit();
-            }
-        });
+        Swal.fire({ title: 'RESET TRAFFIC?', text: "Wipe monthly storefront click data?", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'YES', background: document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff', color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000' }).then((result) => { if (result.isConfirmed) { document.getElementById('resetTrafficForm').submit(); } });
     }
 
     function updateCalculation() {
@@ -530,29 +475,15 @@
         const feedback = document.getElementById('stockFeedback');
         const totalDisplay = document.getElementById('totalValue');
         const submitBtn = document.getElementById('submitSale');
-
         if (!select || !select.value) return;
         const selectedOption = select.options[select.selectedIndex];
-        if (!selectedOption) return;
-
         const availableStock = parseInt(selectedOption.getAttribute('data-stock') || 0);
         const unitPrice = parseFloat(selectedOption.getAttribute('data-price') || 0);
         const requestedQty = parseInt(qtyInput.value || 0);
-
         priceInput.value = unitPrice;
         totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
-
-        if (requestedQty > availableStock) {
-            feedback.innerText = `Insufficient Stock!`;
-            feedback.className = "text-[9px] font-black uppercase text-rose-500";
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-50');
-        } else {
-            feedback.innerText = "Stock OK ✅";
-            feedback.className = "text-[9px] font-black uppercase text-emerald-500";
-            submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-50');
-        }
+        if (requestedQty > availableStock) { feedback.innerText = `Stock Low!`; feedback.className = "text-[9px] font-black uppercase text-rose-500"; submitBtn.disabled = true; submitBtn.classList.add('opacity-50'); }
+        else { feedback.innerText = "Stock OK ✅"; feedback.className = "text-[9px] font-black uppercase text-emerald-500"; submitBtn.disabled = false; submitBtn.classList.remove('opacity-50'); }
     }
 
     async function handleQuickSaleSubmit() {
@@ -568,17 +499,11 @@
         const urlParams = new URLSearchParams(window.location.search);
         const branchId = urlParams.get('branch_id');
 
-        if (!productId || isNaN(qty) || qty <= 0) {
-            Swal.fire({ icon: 'warning', title: 'Invalid Sale', text: 'Select product/qty.' }); return;
-        }
+        if (!productId || isNaN(qty) || qty <= 0) { Swal.fire({ icon: 'warning', title: 'Invalid Sale' }); return; }
 
         const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
 
-        if (!navigator.onLine) {
-            await OfflineManager.save(payload, customerName);
-            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync log.' }).then(() => location.reload());
-            return;
-        }
+        if (!navigator.onLine) { await OfflineManager.save(payload, customerName); Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync.' }).then(() => location.reload()); return; }
 
         Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
         try {
@@ -586,7 +511,7 @@
             const result = await response.json();
             if (response.ok) {
                 const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
-                let swalConfig = { icon: 'success', title: 'SALE COMPLETE', html: `Invoice <b>${result.invoice_number}</b> recorded.`, showCancelButton: true, confirmButtonText: '🖨️ Print Receipt', cancelButtonText: 'Done', confirmButtonColor: '#4f46e5' };
+                let swalConfig = { icon: 'success', title: 'SALE COMPLETE', html: `Invoice <b>${result.invoice_number}</b> saved.`, showCancelButton: true, confirmButtonText: '🖨️ Receipt', cancelButtonText: 'Done', confirmButtonColor: '#4f46e5' };
                 if (sanitizedPhone.length >= 7 && customerId) { swalConfig.showDenyButton = true; swalConfig.denyButtonText = '🟢 WhatsApp'; swalConfig.denyButtonColor = '#10b981'; }
                 Swal.fire(swalConfig).then((choice) => {
                     if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
@@ -597,25 +522,18 @@
                     window.location.reload();
                 });
             } else { throw new Error(result.error || "Failed"); }
-        } catch (err) {
-            await OfflineManager.save(payload, customerName);
-            Swal.fire({ icon: 'error', title: 'Error', text: 'Network failed. Saved to sync log.' }).then(() => location.reload());
-        }
+        } catch (err) { await OfflineManager.save(payload, customerName); Swal.fire({ icon: 'error', title: 'Error', text: 'Saved to sync log.' }).then(() => location.reload()); }
     }
 
     function initDashboard() {
-        // Clear existing instances
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
-
-        // Re-init Select2 logic
         if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
         if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
 
-        $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Search Inventory..." }).on('select2:select', updateCalculation);
+        $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
         $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
-        // Force browser to wait until layout is painted for charts
         requestAnimationFrame(() => {
             const salesEl = document.getElementById('salesChart');
             const statusEl = document.getElementById('statusChart');
@@ -625,30 +543,31 @@
             if (salesEl && salesEl.offsetParent !== null) {
                 const ctx = salesEl.getContext('2d');
                 const grad = ctx.createLinearGradient(0, 0, 0, 400);
-                grad.addColorStop(0, 'rgba(79, 70, 229, 0.2)'); 
+                grad.addColorStop(0, 'rgba(79, 70, 229, 0.2)');
                 grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
 
                 window.salesChartInstance = new Chart(ctx, {
                     type: 'line',
                     data: {
                         labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
-                        datasets: [{ 
-                            data: {{ chart_data | tojson | safe if chart_data else [] }}, 
-                            borderColor: '#4f46e5', 
-                            backgroundColor: grad, 
-                            fill: true, 
-                            tension: 0.4, 
-                            borderWidth: 4, 
-                            pointRadius: 0 
+                        datasets: [{
+                            data: {{ chart_data | tojson | safe if chart_data else [] }},
+                            borderColor: '#4f46e5',
+                            backgroundColor: grad,
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 4,
+                            pointRadius: 2,
+                            pointBackgroundColor: '#4f46e5'
                         }]
                     },
                     options: {
-                        responsive: true, 
+                        responsive: true,
                         maintainAspectRatio: false,
                         plugins: { legend: { display: false } },
                         scales: {
-                            y: { grid: { display: false }, ticks: { color: chartLabelColor } },
-                            x: { grid: { display: false }, ticks: { color: chartLabelColor } }
+                            y: { grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' }, ticks: { color: chartLabelColor, font: { size: 10 } } },
+                            x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 10 } } }
                         }
                     }
                 });
@@ -659,34 +578,20 @@
                     type: 'doughnut',
                     data: {
                         labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
-                        datasets: [{ 
-                            data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}], 
-                            backgroundColor: ['#4f46e5', '#0f172a', '#6366f1', '#94a3b8'], 
-                            borderWidth: 8, 
-                            borderColor: isDarkMode ? '#0f172a' : '#ffffff' 
+                        datasets: [{
+                            data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
+                            backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8'],
+                            borderWidth: 5,
+                            borderColor: isDarkMode ? '#111827' : '#ffffff'
                         }]
                     },
-                    options: { 
-                        responsive: true, 
-                        maintainAspectRatio: false, 
-                        cutout: '75%', 
-                        plugins: { legend: { display: false } } 
-                    }
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
                 });
             }
         });
     }
 
-    document.addEventListener('htmx:load', function(evt) {
-        if (document.getElementById('dashboard-root')) {
-            initDashboard();
-        }
-    });
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initDashboard);
-    } else {
-        initDashboard();
-    }
+    document.addEventListener('htmx:load', function(evt) { if (document.getElementById('dashboard-root')) { initDashboard(); } });
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initDashboard); } else { initDashboard(); }
 </script>
 {% endblock %}

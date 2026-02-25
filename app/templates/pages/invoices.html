@@ -5,201 +5,211 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
-    /* Printing Logic */
+    /* Professional Layout Overrides */
     @media print {
         body { visibility: hidden; background: white; }
         .no-print { display: none !important; }
         #printableInvoice, #printableInvoice * { visibility: visible !important; }
         #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; display: block !important; border:none !important; z-index: 9999; }
     }
-    /* Scrollbar Styling */
-    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-    /* Action Buttons */
-    .action-btn { display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); border: 1.5px solid transparent; cursor: pointer; }
-    .action-btn:active { transform: scale(0.92); }
-    .btn-view { background-color: #f8fafc; color: #4f46e5; border-color: #f1f5f9; }
-    .btn-view:hover { background-color: #4f46e5; color: white; }
-    .btn-delete { background-color: #fff1f2; color: #e11d48; }
-    .btn-delete:hover { background-color: #e11d48; color: white; }
-    /* Desktop Optimizations */
-    @media (min-width: 1024px) {
-        .desktop-table-container { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05); border-radius: 24px; }
-        .invoice-row:hover { background-color: #f8fafc !important; }
-        .modal-grid-layout { display: grid; grid-template-columns: 1fr 350px; gap: 2rem; }
-        .sticky-summary { position: sticky; top: 0; }
+    
+    .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+    
+    .status-pulse { 
+        width: 8px; height: 8px; background: #22c55e; border-radius: 50%; 
+        display: inline-block; animation: pulse-green 2s infinite; 
+        margin-left: 10px; vertical-align: middle; 
     }
-    /* Search & Autocomplete */
-    #customerSelectOptions { position: absolute; width: 100%; z-index: 100; background: white; border: 1px solid #f1f5f9; border-radius: 1rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); max-height: 200px; overflow-y: auto; }
-    .search-opt { padding: 12px; cursor: pointer; font-size: 12px; font-weight: 700; border-bottom: 1px solid #f8fafc; }
-    .search-opt:hover { background-color: #f5f3ff; color: #4f46e5; }
-    /* Status Animations */
-    .status-pulse { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; display: inline-block; animation: pulse-green 2s infinite; margin-left: 12px; vertical-align: middle; }
-    @keyframes pulse-green { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-    /* Receipt Styling */
-    .swal2-popup { border-radius: 2rem !important; }
-    .receipt-card { background: white; padding: 2.5rem 2rem; max-width: 450px; width: 100%; border: 1px solid #e2e8f0; }
-    .section-label { font-size: 8px; font-weight: 900; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
-    .value-text { font-size: 11px; font-weight: 900; color: #000000; text-transform: uppercase; }
+    @keyframes pulse-green { 
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } 
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } 
+    }
+
+    /* Dark Mode specific tweaks for SweetAlert and Autocomplete */
+    .swal2-popup.dark-swal { background: #0f172a !important; color: #f8fafc !important; }
+    .dark #customerSelectOptions { background: #1e293b; border-color: #334155; }
+    .dark .search-opt { border-color: #334155; color: #cbd5e1; }
+    .dark .search-opt:hover { background: #334155; color: #818cf8; }
 </style>
 
-<div class="max-w-7xl mx-auto px-4 lg:px-8 py-8 lg:py-12 no-print">
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12 border-b border-slate-100 pb-8">
-        <div>
-            <span class="text-indigo-600 text-[10px] font-black uppercase tracking-[0.3em] mb-2 block">Enterprise Dashboard</span>
-            <h1 class="text-4xl lg:text-5xl font-black text-slate-900 tracking-tight uppercase">
-                {{ current_user.organization.name }}<span class="status-pulse"></span>
-            </h1>
-            <div class="flex flex-wrap gap-6 mt-4">
-                <a href="{{ url_for('invoices_bp.daily_summary', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest hover:text-indigo-600 transition-colors">
-                    <span class="p-2 bg-slate-50 rounded-lg group-hover:bg-indigo-50">📈</span> Daily Report
-                </a>
-                <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest hover:text-emerald-600 transition-colors">
-                    <span class="p-2 bg-slate-50 rounded-lg group-hover:bg-emerald-50">📊</span> Export CSV
-                </a>
-                <a href="{{ url_for('invoices_bp.debtors', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest hover:text-rose-600 transition-colors">
-                    <span class="p-2 bg-slate-50 rounded-lg group-hover:bg-rose-50">💸</span> Debtors List
-                </a>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 lg:px-8 py-8 lg:py-12 no-print">
+        
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
+            <div>
+                <span class="text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase tracking-[0.3em] mb-2 block">Enterprise Ledger</span>
+                <h1 class="text-3xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
+                    {{ current_user.organization.name }}<span class="status-pulse"></span>
+                </h1>
+                <div class="flex flex-wrap gap-4 md:gap-6 mt-6">
+                    <a href="{{ url_for('invoices_bp.daily_summary', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-indigo-600 transition-colors">
+                        <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-indigo-50">📈</span> Daily
+                    </a>
+                    <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-emerald-600 transition-colors">
+                        <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-emerald-50">📊</span> Export
+                    </a>
+                    <a href="{{ url_for('invoices_bp.debtors', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-colors">
+                        <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-rose-50">💸</span> Debtors
+                    </a>
+                </div>
             </div>
-        </div>
 
-        <div class="flex flex-col md:flex-row gap-4 w-full lg:w-auto">
-            {% if current_user.role == 'admin' %}
-            <form method="GET" action="{{ url_for('invoices_bp.invoices') }}" class="relative group">
-                <select name="branch_id" onchange="this.form.submit()" class="w-full md:w-56 bg-white border border-slate-200 rounded-2xl px-5 py-4 text-[11px] font-black uppercase tracking-widest outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer shadow-sm group-hover:border-indigo-200 transition-all">
-                    <option value="">All Branches</option>
-                    {% for b in available_branches %}
-                    <option value="{{ b.id }}" {% if active_branch_id == b.id %}selected{% endif %}>{{ b.name }}</option>
-                    {% endfor %}
+            <div class="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+                {% if current_user.role == 'admin' %}
+                <form method="GET" action="{{ url_for('invoices_bp.invoices') }}" class="relative group flex-1">
+                    <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-4 text-[11px] font-black uppercase tracking-widest outline-none focus:ring-2 focus:ring-indigo-500 dark:text-slate-200 appearance-none cursor-pointer shadow-sm transition-all">
+                        <option value="">All Branches</option>
+                        {% for b in available_branches %}
+                        <option value="{{ b.id }}" {% if active_branch_id == b.id %}selected{% endif %}>📍 {{ b.name }}</option>
+                        {% endfor %}
+                    </select>
                 </select>
                 <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
                 </div>
-            </form>
-            {% endif %}
-            <button onclick="toggleModal('invoiceModal')" class="bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:shadow-indigo-200 hover:-translate-y-0.5 transition-all flex justify-center items-center gap-3 uppercase text-[11px] tracking-widest">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                New Transaction
-            </button>
-        </div>
-    </div>
-
-    <div class="mb-10">
-        <form action="{{ url_for('invoices_bp.invoices') }}" method="GET" class="relative max-w-2xl">
-            {% if active_branch_id %}<input type="hidden" name="branch_id" value="{{ active_branch_id }}">{% endif %}
-            <input type="text" name="search" value="{{ request.args.get('search', '') }}" placeholder="Search by Invoice # or Customer..." class="w-full bg-white border border-slate-200 rounded-2xl py-5 px-8 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none shadow-sm transition-all placeholder:text-slate-300">
-            <button type="submit" class="absolute right-6 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
-            </button>
-        </form>
-    </div>
-
-    <div class="hidden lg:block bg-white border border-slate-100 shadow-sm overflow-hidden mb-8 desktop-table-container">
-        <table class="w-full text-left border-collapse min-w-[800px]">
-            <thead>
-                <tr class="bg-slate-50/50 border-b border-slate-100">
-                    <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Transaction ID</th>
-                    <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Client Details</th>
-                    <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Financial Summary</th>
-                    <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Management</th>
-                </tr>
-            </thead>
-            <tbody id="invoiceTableBody" class="divide-y divide-slate-50">
-                {% for inv in invoices %}
-                <tr class="invoice-row transition-all group">
-                    <td class="px-8 py-7">
-                        <p class="font-mono font-black text-indigo-600 text-sm">#{{ inv.invoice_number }}</p>
-                        <p class="text-[9px] text-slate-400 font-black uppercase mt-1 tracking-tighter">{{ inv.date.strftime('%d %B, %Y') }}</p>
-                    </td>
-                    <td class="px-8 py-7">
-                        <div class="font-black text-slate-900 uppercase text-sm tracking-tight">{{ inv.customer.name if inv.customer else "Walk-in Customer" }}</div>
-                        <div class="flex items-center gap-2 mt-1.5">
-                            <span class="text-[9px] text-slate-400 font-bold uppercase">{{ inv.payment_method }}</span>
-                            <span class="w-1 h-1 bg-slate-200 rounded-full"></span>
-                            <span class="text-[9px] text-slate-400 font-bold uppercase">{{ inv.branch.name if inv.branch else 'Global Store' }}</span>
-                        </div>
-                    </td>
-                    <td class="px-8 py-7">
-                        <p class="font-black text-slate-900 text-xl tracking-tighter">₦{{ "{:,.2f}".format(inv.total) }}</p>
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase mt-2 {{ 'bg-emerald-50 text-emerald-600' if inv.status == 'Paid' else 'bg-rose-50 text-rose-600' }}">
-                            {{ inv.status }}
-                        </span>
-                    </td>
-                    <td class="px-8 py-7 text-right">
-                        <div class="flex justify-end gap-3">
-                            <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn btn-view w-12 h-12 rounded-2xl">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            </a>
-                            <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" class="inline" onsubmit="confirmDelete(event, this)">
-                                <button type="submit" class="action-btn btn-delete w-12 h-12 rounded-2xl">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <div id="mobileInvoiceList" class="lg:hidden space-y-3 mb-6">
-        {% for inv in invoices %}
-        <div class="bg-white p-4 rounded-[1.5rem] border border-slate-100 shadow-sm flex items-center justify-between">
-            <div>
-                <p class="font-mono font-black text-indigo-600 text-[10px]">#{{ inv.invoice_number[-6:] }}</p>
-                <div class="font-black text-slate-900 uppercase text-[12px]">{{ inv.customer.name if inv.customer else "Walk-in" }}</div>
-                <p class="font-black text-indigo-900 text-[14px]">₦{{ "{:,.2f}".format(inv.total) }}</p>
-            </div>
-            <div class="flex gap-1.5">
-                <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="action-btn bg-slate-50 text-slate-600 w-9 h-9 rounded-xl">👁️</a>
-                <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" onsubmit="confirmDelete(event, this)">
-                    <button type="submit" class="action-btn btn-delete w-9 h-9 rounded-xl">🗑️</button>
                 </form>
+                {% endif %}
+                <button onclick="toggleModal('invoiceModal')" class="flex-1 lg:flex-none bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-0.5 transition-all flex justify-center items-center gap-3 uppercase text-[11px] tracking-widest">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                    New Transaction
+                </button>
             </div>
         </div>
-        {% endfor %}
-    </div>
 
-    <div class="flex justify-center items-center gap-2 mt-12">
-        {% if pagination.has_prev %}
-        <a href="?page={{ pagination.prev_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white border border-slate-100 rounded-xl text-[10px] font-black text-slate-400 uppercase hover:text-indigo-600 transition-colors">Previous</a>
-        {% endif %}
-        {% for page_num in pagination.iter_pages() %}
-        {% if page_num %}
-        <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-12 h-12 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg shadow-indigo-100{% else %}bg-white text-slate-400 border border-slate-100 hover:border-indigo-200{% endif %}">
-            {{ page_num }}
-        </a>
-        {% endif %}
-        {% endfor %}
-        {% if pagination.has_next %}
-        <a href="?page={{ pagination.next_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white border border-slate-100 rounded-xl text-[10px] font-black text-slate-400 uppercase hover:text-indigo-600 transition-colors">Next</a>
-        {% endif %}
+        <div class="mb-10">
+            <form action="{{ url_for('invoices_bp.invoices') }}" method="GET" class="relative max-w-2xl">
+                {% if active_branch_id %}<input type="hidden" name="branch_id" value="{{ active_branch_id }}">{% endif %}
+                <input type="text" name="search" value="{{ request.args.get('search', '') }}" placeholder="Search Invoice # or Customer..." class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-5 px-8 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none shadow-sm transition-all placeholder:text-slate-400 dark:text-white">
+                <button type="submit" class="absolute right-6 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                </button>
+            </form>
+        </div>
+
+        <div class="hidden lg:block bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[2.5rem] shadow-sm overflow-hidden mb-8 transition-all">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest">Transaction ID</th>
+                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest">Client Details</th>
+                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest">Financial Summary</th>
+                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest text-right">Management</th>
+                    </tr>
+                </thead>
+                <tbody id="invoiceTableBody" class="divide-y divide-slate-50 dark:divide-slate-800">
+                    {% for inv in invoices %}
+                    <tr class="hover:bg-indigo-50/10 transition-all group">
+                        <td class="px-8 py-7">
+                            <p class="font-mono font-black text-indigo-600 dark:text-indigo-400 text-sm">#{{ inv.invoice_number }}</p>
+                            <p class="text-[9px] text-slate-400 font-black uppercase mt-1 tracking-tighter">{{ inv.date.strftime('%d %B, %Y') }}</p>
+                        </td>
+                        <td class="px-8 py-7">
+                            <div class="font-black text-slate-900 dark:text-white uppercase text-sm tracking-tight">{{ inv.customer.name if inv.customer else "Walk-in Customer" }}</div>
+                            <div class="flex items-center gap-2 mt-1.5">
+                                <span class="text-[9px] text-slate-500 font-bold uppercase">{{ inv.payment_method }}</span>
+                                <span class="w-1 h-1 bg-slate-200 dark:bg-slate-700 rounded-full"></span>
+                                <span class="text-[9px] text-slate-500 font-bold uppercase">{{ inv.branch.name if inv.branch else 'Global Store' }}</span>
+                            </div>
+                        </td>
+                        <td class="px-8 py-7">
+                            <p class="font-black text-slate-900 dark:text-white text-xl tracking-tighter">₦{{ "{:,.2f}".format(inv.total) }}</p>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[8px] font-black uppercase mt-2 {{ 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400' if inv.status == 'Paid' else 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400' }}">
+                                {{ inv.status }}
+                            </span>
+                        </td>
+                        <td class="px-8 py-7 text-right">
+                            <div class="flex justify-end gap-3">
+                                <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white transition-all">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </a>
+                                <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" class="inline" onsubmit="confirmDelete(event, this)">
+                                    <button type="submit" class="w-11 h-11 flex items-center justify-center rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 hover:bg-rose-600 hover:text-white transition-all">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="lg:hidden space-y-4 mb-8">
+            {% for inv in invoices %}
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-[2rem] border border-slate-100 dark:border-slate-800 shadow-sm transition-all active:scale-[0.98]">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <p class="font-mono font-black text-indigo-600 dark:text-indigo-400 text-[10px] mb-1">#{{ inv.invoice_number[-6:] }}</p>
+                        <h3 class="font-black text-slate-900 dark:text-white uppercase text-[13px] tracking-tight">{{ inv.customer.name if inv.customer else "Walk-in" }}</h3>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-[8px] font-black uppercase {{ 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400' if inv.status == 'Paid' else 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400' }}">
+                        {{ inv.status }}
+                    </span>
+                </div>
+                <div class="flex items-end justify-between pt-4 border-t border-slate-50 dark:border-slate-800">
+                    <div>
+                        <p class="text-[9px] font-black text-slate-400 uppercase mb-1">Total Amount</p>
+                        <p class="text-xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.2f}".format(inv.total) }}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="{{ url_for('invoices_bp.view_invoice', id=inv.id) }}" class="h-10 w-10 flex items-center justify-center bg-slate-50 dark:bg-slate-800 rounded-xl text-indigo-600">👁️</a>
+                        <form action="{{ url_for('invoices_bp.delete_invoice', id=inv.id) }}" method="POST" onsubmit="confirmDelete(event, this)">
+                            <button type="submit" class="h-10 w-10 flex items-center justify-center bg-rose-50 dark:bg-rose-900/20 rounded-xl text-rose-500">🗑️</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="flex flex-wrap justify-center items-center gap-2 mt-12">
+            {% if pagination.has_prev %}
+            <a href="?page={{ pagination.prev_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl text-[10px] font-black text-slate-500 uppercase hover:text-indigo-600">Prev</a>
+            {% endif %}
+            
+            <div class="flex gap-2">
+                {% for page_num in pagination.iter_pages() %}
+                {% if page_num %}
+                <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg{% else %}bg-white dark:bg-slate-900 text-slate-400 border border-slate-100 dark:border-slate-800{% endif %}">
+                    {{ page_num }}
+                </a>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            {% if pagination.has_next %}
+            <a href="?page={{ pagination.next_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="px-6 py-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl text-[10px] font-black text-slate-500 uppercase hover:text-indigo-600">Next</a>
+            {% endif %}
+        </div>
     </div>
 </div>
 
 <div id="invoiceModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-4xl lg:rounded-[3rem] rounded-[2rem] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-        <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-5xl lg:rounded-[3rem] rounded-[2rem] shadow-2xl overflow-hidden max-h-[95vh] flex flex-col transition-all">
+        
+        <div class="p-6 lg:p-10 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
             <div>
-                <h3 class="text-2xl font-black text-slate-900 uppercase tracking-tighter">Terminal Transaction</h3>
-                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Session Active &bull; New Invoice</p>
+                <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Terminal Transaction</h3>
+                <p class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Live POS Interface &bull; {{ current_user.username }}</p>
             </div>
-            <button onclick="toggleModal('invoiceModal')" class="w-10 h-10 flex items-center justify-center bg-white rounded-full shadow-sm text-slate-400 hover:text-rose-500 transition-colors">✕</button>
+            <button onclick="toggleModal('invoiceModal')" class="w-12 h-12 flex items-center justify-center bg-slate-50 dark:bg-slate-800 rounded-full text-slate-400 hover:text-rose-500 transition-all">✕</button>
         </div>
 
-        <form id="invoiceForm" onsubmit="onFormSubmit(event)" class="p-8 overflow-y-auto custom-scrollbar">
-            <div class="modal-grid-layout">
-                <div class="space-y-8">
-                    <div class="grid grid-cols-2 gap-6">
+        <form id="invoiceForm" onsubmit="onFormSubmit(event)" class="overflow-y-auto custom-scrollbar">
+            <div class="flex flex-col lg:flex-row">
+                <div class="flex-1 p-6 lg:p-10 space-y-10 border-r border-slate-50 dark:border-slate-800">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="relative">
                             <div class="flex justify-between items-center mb-2">
-                                <label class="text-[10px] font-black uppercase text-slate-400">Customer</label>
-                                <button type="button" onclick="toggleModal('quickClientModal')" class="text-[10px] font-black text-indigo-600 uppercase hover:underline">+ Register</button>
+                                <label class="text-[10px] font-black uppercase text-slate-400">Customer Selection</label>
+                                <button type="button" onclick="toggleModal('quickClientModal')" class="text-[10px] font-black text-indigo-600 uppercase hover:underline">+ New Client</button>
                             </div>
-                            <input type="text" id="custSearchInput" placeholder="Search CRM..." onkeyup="filterCRM()" class="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl p-4 text-xs font-bold outline-none transition-all">
+                            <input type="text" id="custSearchInput" placeholder="Walk-in or Search CRM..." onkeyup="filterCRM()" class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-500 rounded-2xl p-4 text-xs font-bold dark:text-white outline-none transition-all">
                             <input type="hidden" name="customer_id" id="selectedCustomerId">
-                            <div id="customerSelectOptions" class="hidden custom-scrollbar">
+                            <div id="customerSelectOptions" class="hidden custom-scrollbar max-h-48 overflow-y-auto rounded-2xl shadow-xl mt-1 absolute w-full z-50">
                                 <div class="search-opt" onclick="selectCRM('', 'Standard Walk-in')">Standard Walk-in</div>
                                 {% for c in customers %}
                                 <div class="search-opt" onclick="selectCRM('{{ c.id }}', '{{ c.name }}')">{{ c.name }}</div>
@@ -207,65 +217,65 @@
                             </div>
                         </div>
 
-                        <div id="payment_method_container">
-                            <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Payment Gateway</label>
-                            <select id="payment_method_select" onchange="document.getElementById('payment_method_input').value = this.value" class="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl p-4 text-xs font-bold outline-none transition-all appearance-none">
+                        <div>
+                            <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Payment Method</label>
+                            <select id="payment_method_select" onchange="document.getElementById('payment_method_input').value = this.value" class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-500 rounded-2xl p-4 text-xs font-bold dark:text-white outline-none appearance-none">
                                 <option value="Cash">Cash Currency</option>
                                 <option value="Transfer">Bank Transfer</option>
-                                <option value="POS">Point of Sale (Card)</option>
+                                <option value="POS">Point of Sale (POS)</option>
                             </select>
                         </div>
                     </div>
 
                     <div>
                         <div class="flex justify-between items-center mb-4">
-                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Line Items</h4>
-                            <button type="button" onclick="addRow()" class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-lg text-[9px] font-black uppercase hover:bg-indigo-600 hover:text-white transition-all">+ Add Product</button>
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Inventory Items</h4>
+                            <button type="button" onclick="addRow()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-[9px] font-black uppercase shadow-lg shadow-indigo-100 dark:shadow-none hover:bg-slate-900 transition-all">+ Add Item</button>
                         </div>
                         <div id="lineItemsContainer" class="space-y-4">
-                            <div class="grid grid-cols-12 gap-4 items-center bg-slate-50/50 p-4 rounded-2xl line-item-row border border-slate-100">
-                                <div class="col-span-12 lg:col-span-6">
-                                    <input type="text" list="productList" onchange="updateRowPrice(this)" class="product-search-input w-full bg-white border border-slate-100 rounded-xl text-xs font-bold p-3 outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Product name...">
+                            <div class="grid grid-cols-12 gap-3 items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 line-item-row">
+                                <div class="col-span-12 md:col-span-6">
+                                    <input type="text" list="productList" onchange="updateRowPrice(this)" class="product-search-input w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl text-xs font-bold p-3 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" placeholder="Type product name...">
                                     <input type="hidden" name="product_id[]" class="product-id-hidden">
                                 </div>
-                                <div class="col-span-4 lg:col-span-2">
-                                    <input type="number" name="qty[]" oninput="calculateGrandTotal()" value="1" min="1" class="qty-input w-full bg-white border border-slate-100 rounded-xl text-xs font-black p-3 text-center outline-none focus:ring-2 focus:ring-indigo-500">
+                                <div class="col-span-4 md:col-span-2">
+                                    <input type="number" name="qty[]" oninput="calculateGrandTotal()" value="1" min="1" class="qty-input w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl text-xs font-black p-3 text-center dark:text-white">
                                 </div>
-                                <div class="col-span-6 lg:col-span-3">
-                                    <div class="relative">
-                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">₦</span>
-                                        <input type="number" name="price[]" oninput="calculateGrandTotal()" step="0.01" class="price-input w-full bg-white border border-slate-100 rounded-xl text-xs font-black p-3 pl-7 text-right outline-none focus:ring-2 focus:ring-indigo-500">
-                                    </div>
+                                <div class="col-span-6 md:col-span-3 relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">₦</span>
+                                    <input type="number" name="price[]" oninput="calculateGrandTotal()" step="0.01" class="price-input w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl text-xs font-black p-3 pl-7 text-right dark:text-white">
                                 </div>
-                                <div class="col-span-2 lg:col-span-1 text-right">
-                                    <button type="button" onclick="removeRow(this)" class="w-8 h-8 flex items-center justify-center bg-white text-rose-400 rounded-lg hover:bg-rose-500 hover:text-white transition-all">✕</button>
+                                <div class="col-span-2 md:col-span-1 text-right">
+                                    <button type="button" onclick="removeRow(this)" class="w-9 h-9 flex items-center justify-center bg-white dark:bg-slate-800 text-rose-400 rounded-xl hover:bg-rose-500 hover:text-white transition-all shadow-sm">✕</button>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-slate-50 rounded-[2rem] p-8 flex flex-col justify-between h-full sticky-summary">
+                <div class="w-full lg:w-[350px] bg-slate-50 dark:bg-slate-900/50 p-8 lg:p-10 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-slate-100 dark:border-slate-800">
                     <div>
-                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-6">Order Checkout</p>
-                        <div class="space-y-4 mb-8">
-                            <div class="flex justify-between items-center text-slate-500">
-                                <span class="text-[11px] font-bold uppercase">Tax Config</span>
-                                <span class="text-[11px] font-black">{{ current_user.organization.tax_rate or 0 }}%</span>
+                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-8 text-center lg:text-left">Order Summary</p>
+                        <div class="space-y-6 mb-10">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[11px] font-bold uppercase text-slate-500">Tax Config</span>
+                                <span class="text-[11px] font-black text-slate-900 dark:text-white">{{ current_user.organization.tax_rate or 0 }}%</span>
                             </div>
-                            <div class="border-t border-slate-200 pt-4 flex justify-between items-center">
-                                <span class="text-[11px] font-black uppercase text-slate-900">Amount Due</span>
-                                <span id="modal_grand_total" class="text-3xl font-black text-indigo-600 tracking-tighter">₦0.00</span>
+                            <div class="border-t border-slate-200 dark:border-slate-800 pt-6">
+                                <span class="text-[10px] font-black uppercase text-slate-400 block mb-1">Grand Total Due</span>
+                                <span id="modal_grand_total" class="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tighter">₦0.00</span>
                             </div>
                         </div>
-                        <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block">Transaction Status</label>
-                        <div class="flex bg-white p-1.5 rounded-2xl border border-slate-200 mb-8">
-                            <button type="button" onclick="setPaid(true)" id="paidBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg transition-all">Complete</button>
-                            <button type="button" onclick="setPaid(false)" id="debtBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50">Debt</button>
+
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block">Transaction State</label>
+                        <div class="flex bg-white dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 mb-10">
+                            <button type="button" onclick="setPaid(true)" id="paidBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg transition-all">Cleared</button>
+                            <button type="button" onclick="setPaid(false)" id="debtBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50 dark:hover:bg-slate-700">Debt</button>
                         </div>
                     </div>
-                    <button type="submit" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black uppercase text-[11px] tracking-[0.2em] shadow-2xl hover:bg-indigo-600 transition-all active:scale-95">
-                        Post Transaction
+                    
+                    <button type="submit" class="w-full bg-slate-900 dark:bg-indigo-600 text-white py-5 rounded-2xl font-black uppercase text-[11px] tracking-[0.2em] shadow-2xl hover:bg-indigo-700 transition-all active:scale-95">
+                        Confirm & Print
                     </button>
                 </div>
             </div>
@@ -275,22 +285,22 @@
     </div>
 </div>
 
-<div id="quickClientModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-[150] flex items-center justify-center p-4">
-    <div class="bg-white w-full max-sm rounded-[2.5rem] shadow-2xl p-10 border border-slate-100">
-        <h4 class="text-xl font-black uppercase mb-6 tracking-tighter text-slate-900">CRM Enrollment</h4>
-        <div class="space-y-4 mb-8">
+<div id="quickClientModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[150] flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-[2.5rem] shadow-2xl p-10 border border-slate-100 dark:border-slate-800">
+        <h4 class="text-xl font-black uppercase mb-8 tracking-tighter text-slate-900 dark:text-white">CRM Enrollment</h4>
+        <div class="space-y-5 mb-10">
             <div>
-                <label class="text-[9px] font-black uppercase text-slate-400 mb-1 block">Legal Name</label>
-                <input type="text" id="quickName" placeholder="e.g. John Doe" class="w-full bg-slate-50 border-none rounded-xl p-4 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+                <label class="text-[9px] font-black uppercase text-slate-400 mb-1 block">Full Legal Name</label>
+                <input type="text" id="quickName" placeholder="John Doe" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl p-4 text-xs font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
             <div>
-                <label class="text-[9px] font-black uppercase text-slate-400 mb-1 block">Contact Number</label>
-                <input type="tel" id="quickPhone" placeholder="+234..." class="w-full bg-slate-50 border-none rounded-xl p-4 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+                <label class="text-[9px] font-black uppercase text-slate-400 mb-1 block">Contact Identifier</label>
+                <input type="tel" id="quickPhone" placeholder="+234..." class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl p-4 text-xs font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-            <button type="button" onclick="saveQuickClient()" class="bg-indigo-600 text-white py-4 rounded-xl text-[10px] font-black uppercase shadow-lg shadow-indigo-100">Save</button>
-            <button type="button" onclick="toggleModal('quickClientModal')" class="bg-slate-100 text-slate-400 py-4 rounded-xl text-[10px] font-black uppercase hover:bg-slate-200">Close</button>
+            <button type="button" onclick="saveQuickClient()" class="bg-indigo-600 text-white py-4 rounded-xl text-[10px] font-black uppercase shadow-lg">Enlist</button>
+            <button type="button" onclick="toggleModal('quickClientModal')" class="bg-slate-100 dark:bg-slate-800 text-slate-400 py-4 rounded-xl text-[10px] font-black uppercase">Dismiss</button>
         </div>
     </div>
 </div>
@@ -305,6 +315,17 @@
 
 <script>
     const ORG_TAX_RATE = parseFloat("{{ current_user.organization.tax_rate or 0 }}");
+    const IS_DARK_MODE = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+    const QuikFloAlert = Swal.mixin({
+        customClass: {
+            popup: 'rounded-[2.5rem] dark-swal',
+            title: 'font-black uppercase tracking-tighter',
+            confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2 shadow-lg',
+            cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
+        },
+        buttonsStyling: false
+    });
 
     function toggleModal(id) {
         const modal = document.getElementById(id);
@@ -313,136 +334,24 @@
 
     async function generateRobustQR(container, text) {
         container.innerHTML = "";
-        const tryRender = () => {
-            if (typeof QRCode !== 'undefined') {
-                new QRCode(container, {
-                    text: text,
-                    width: 120,
-                    height: 120,
-                    correctLevel: QRCode.CorrectLevel.H
-                });
-                return true;
-            }
-            return false;
-        };
-
-        if (!tryRender()) {
-            await new Promise(resolve => {
-                const interval = setInterval(() => {
-                    if (tryRender()) {
-                        clearInterval(interval);
-                        resolve();
-                    }
-                }, 100);
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(container, {
+                text: text,
+                width: 140,
+                height: 140,
+                colorDark: IS_DARK_MODE ? "#ffffff" : "#000000",
+                colorLight: "rgba(0,0,0,0)",
+                correctLevel: QRCode.CorrectLevel.H
             });
-        }
-    }
-
-    async function onFormSubmit(event) {
-        event.preventDefault();
-        const items = [];
-        document.querySelectorAll('.line-item-row').forEach(row => {
-            const pId = row.querySelector('.product-id-hidden').value;
-            const pName = row.querySelector('.product-search-input').value; // Capture product name!
-            const qty = parseInt(row.querySelector('.qty-input').value);
-            const price = parseFloat(row.querySelector('.price-input').value);
-            
-            if (pId && qty > 0) {
-                items.push({ 
-                    product_id: pId, 
-                    product_name: pName, 
-                    qty: qty, 
-                    price: price 
-                });
-            }
-        });
-
-        if (items.length === 0) return Swal.fire({ icon: 'warning', title: 'Cart Empty' });
-
-        const activeBranchId = new URLSearchParams(window.location.search).get('branch_id');
-        const invoiceData = {
-            customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
-            customer_id: document.getElementById('selectedCustomerId').value || null,
-            is_paid: document.getElementById('is_paid_input').value === "true",
-            payment_method: document.getElementById('payment_method_input').value,
-            branch_id: activeBranchId,
-            items: items,
-            date: new Date().toISOString()
-        };
-
-        // OFFLINE LOGIC
-        if (!navigator.onLine) {
-            if (typeof Dexie !== 'undefined') {
-                const db = new Dexie("QuikFloOffline");
-                db.version(1).stores({ outbox: '++id, type, data, timestamp' });
-                await db.outbox.add({ type: 'invoice', data: invoiceData, timestamp: Date.now() });
-            }
-            
-            appendOfflineRowToTable(invoiceData);
-
-            Swal.fire({
-                icon: 'success',
-                title: 'Offline Success',
-                text: 'Record saved to local sync log.',
-                showCancelButton: true,
-                confirmButtonText: '🖨️ Open Receipt',
-                cancelButtonText: 'Close',
-                confirmButtonColor: '#4f46e5'
-            }).then((res) => {
-                if (res.isConfirmed) {
-                    localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
-                    // FIX: Full path including prefix
-                    window.location.href = "/invoices/receipt/0?offline=true";
-                } else {
-                    window.location.reload();
-                }
-            });
-            return;
-        }
-
-        // ONLINE LOGIC
-        Swal.fire({ title: 'Processing Sale...', didOpen: () => { Swal.showLoading(); }});
-        try {
-            const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(invoiceData)
-            });
-
-            const result = await response.json();
-
-            if (response.ok) {
-                const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
-                toggleModal('invoiceModal');
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'TRANSACTION RECORDED',
-                    html: `<div id="success_qr_container" class="flex flex-col items-center"></div>`,
-                    showCancelButton: true,
-                    confirmButtonText: '🖨️ Open Receipt',
-                    cancelButtonText: 'Close',
-                    confirmButtonColor: '#4f46e5',
-                    didOpen: () => {
-                        const qrContainer = document.getElementById('success_qr_container');
-                        generateRobustQR(qrContainer, receiptUrl);
-                    }
-                }).then((choice) => {
-                    if (choice.isConfirmed) window.open(receiptUrl, '_blank');
-                    window.location.reload();
-                });
-            } else {
-                throw new Error(result.message || "Server rejected transaction.");
-            }
-        } catch (err) {
-            Swal.fire({ icon: 'error', title: 'Sync Failure', text: err.message });
         }
     }
 
     function calculateGrandTotal() {
         let subtotal = 0;
         document.querySelectorAll('.line-item-row').forEach(row => {
-            subtotal += (parseFloat(row.querySelector('.qty-input').value) || 0) * (parseFloat(row.querySelector('.price-input').value) || 0);
+            const q = parseFloat(row.querySelector('.qty-input').value) || 0;
+            const p = parseFloat(row.querySelector('.price-input').value) || 0;
+            subtotal += q * p;
         });
         const total = subtotal * (1 + (ORG_TAX_RATE / 100));
         document.getElementById('modal_grand_total').innerText = "₦" + total.toLocaleString(undefined, { minimumFractionDigits: 2 });
@@ -475,14 +384,14 @@
 
     function setPaid(status) {
         document.getElementById('is_paid_input').value = status;
-        document.getElementById('paidBtn').className = status ? "flex-1 py-4 rounded-xl bg-emerald-500 text-white shadow-lg" : "flex-1 py-4 text-slate-400";
-        document.getElementById('debtBtn').className = !status ? "flex-1 py-4 rounded-xl bg-rose-500 text-white shadow-lg" : "flex-1 py-4 text-slate-400";
+        document.getElementById('paidBtn').className = status ? "flex-1 py-4 rounded-xl bg-emerald-500 text-white shadow-lg font-black uppercase text-[10px]" : "flex-1 py-4 text-slate-400 font-black uppercase text-[10px]";
+        document.getElementById('debtBtn').className = !status ? "flex-1 py-4 rounded-xl bg-rose-500 text-white shadow-lg font-black uppercase text-[10px]" : "flex-1 py-4 text-slate-400 font-black uppercase text-[10px]";
     }
 
     function filterCRM() {
         const input = document.getElementById('custSearchInput').value.toUpperCase();
         const opts = document.getElementById('customerSelectOptions');
-        opts.classList.remove('hidden');
+        opts.classList.toggle('hidden', input === "");
         Array.from(opts.getElementsByClassName('search-opt')).forEach(opt => {
             opt.style.display = opt.textContent.toUpperCase().includes(input) ? "" : "none";
         });
@@ -492,6 +401,80 @@
         document.getElementById('selectedCustomerId').value = id;
         document.getElementById('custSearchInput').value = name;
         document.getElementById('customerSelectOptions').classList.add('hidden');
+    }
+
+    async function onFormSubmit(event) {
+        event.preventDefault();
+        const items = [];
+        document.querySelectorAll('.line-item-row').forEach(row => {
+            const pId = row.querySelector('.product-id-hidden').value;
+            const pName = row.querySelector('.product-search-input').value;
+            const qty = parseInt(row.querySelector('.qty-input').value);
+            const price = parseFloat(row.querySelector('.price-input').value);
+            if (pId && qty > 0) items.push({ product_id: pId, product_name: pName, qty, price });
+        });
+
+        if (items.length === 0) return QuikFloAlert.fire({ icon: 'warning', title: 'Empty Cart' });
+
+        const activeBranchId = new URLSearchParams(window.location.search).get('branch_id');
+        const invoiceData = {
+            customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
+            customer_id: document.getElementById('selectedCustomerId').value || null,
+            is_paid: document.getElementById('is_paid_input').value === "true",
+            payment_method: document.getElementById('payment_method_input').value,
+            branch_id: activeBranchId,
+            items: items,
+            date: new Date().toISOString()
+        };
+
+        if (!navigator.onLine) {
+            appendOfflineRowToTable(invoiceData);
+            QuikFloAlert.fire({ icon: 'info', title: 'Offline Mode', text: 'Transaction cached for sync.' });
+            return;
+        }
+
+        QuikFloAlert.fire({ title: 'Syncing...', didOpen: () => { Swal.showLoading(); }});
+
+        try {
+            const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(invoiceData)
+            });
+
+            const result = await response.json();
+            if (response.ok) {
+                const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
+                toggleModal('invoiceModal');
+                QuikFloAlert.fire({
+                    icon: 'success',
+                    title: 'TRANSACTION SAVED',
+                    html: `<div id="success_qr_container" class="flex flex-col items-center my-6"></div>`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Print Receipt',
+                    didOpen: () => generateRobustQR(document.getElementById('success_qr_container'), receiptUrl)
+                }).then((choice) => {
+                    if (choice.isConfirmed) window.open(receiptUrl, '_blank');
+                    window.location.reload();
+                });
+            } else {
+                throw new Error(result.message || "Sync rejected.");
+            }
+        } catch (err) {
+            QuikFloAlert.fire({ icon: 'error', title: 'Network Error', text: err.message });
+        }
+    }
+
+    function confirmDelete(e, f) {
+        e.preventDefault();
+        QuikFloAlert.fire({
+            title: 'Delete Invoice?',
+            text: 'This action is irreversible.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Yes, Delete'
+        }).then(res => { if(res.isConfirmed) f.submit(); });
     }
 
     async function saveQuickClient() {
@@ -505,26 +488,15 @@
         if (res.ok) window.location.reload();
     }
 
-    function confirmDelete(e, f) {
-        e.preventDefault();
-        Swal.fire({
-            title: 'Delete Invoice?',
-            text: 'This action cannot be undone.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#e11d48'
-        }).then(res => { if(res.isConfirmed) f.submit(); });
-    }
-
     function appendOfflineRowToTable(data) {
         const desktopTable = document.getElementById('invoiceTableBody');
         const sub = data.items.reduce((sum, i) => sum + (i.qty * i.price), 0);
         const total = sub * (1 + (ORG_TAX_RATE / 100));
         const row = `
-            <tr class="bg-amber-50/50">
+            <tr class="bg-amber-50/30 dark:bg-amber-900/10">
                 <td class="px-8 py-7 font-mono font-black text-amber-600">#OFFLINE</td>
-                <td class="px-8 py-7 font-black uppercase text-xs">Pending Sync</td>
-                <td class="px-8 py-7 font-black text-xl">₦${total.toLocaleString()}</td>
+                <td class="px-8 py-7 font-black uppercase text-xs dark:text-slate-300">Pending Local Sync</td>
+                <td class="px-8 py-7 font-black text-xl dark:text-white">₦${total.toLocaleString()}</td>
                 <td class="px-8 py-7 text-right italic text-slate-400">Cached</td>
             </tr>`;
         if (desktopTable) desktopTable.insertAdjacentHTML('afterbegin', row);

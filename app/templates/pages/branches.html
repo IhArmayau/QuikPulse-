@@ -2,145 +2,152 @@
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<div class="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-10">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-        <div>
-            <h1 class="text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">Store <span class="text-indigo-600">Outlets</span></h1>
-            <p class="text-slate-500 font-bold italic mt-2 text-sm md:text-base uppercase tracking-widest">Network Command Center</p>
-        </div>
-        <div class="flex flex-wrap gap-3 w-full md:w-auto">
-            <a href="{{ url_for('branches_bp.branch_reports') }}" class="flex-1 md:flex-none bg-slate-900 text-white px-8 py-4 rounded-2xl md:rounded-[2rem] font-black text-[10px] uppercase tracking-widest shadow-xl hover:bg-black transition-all flex items-center justify-center gap-3">
-                📈 View Intelligence
-            </a>
-            <button onclick="toggleModal('add-branch-modal')" class="flex-1 md:flex-none bg-indigo-600 text-white px-8 py-4 rounded-2xl md:rounded-[2rem] font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-3">
-                🏪 Register New Shop
-            </button>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-10">
-        <div class="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-6 rounded-[2rem] md:rounded-[2.5rem] flex items-center gap-6 shadow-sm">
-            <div class="w-14 h-14 md:w-16 md:h-16 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl md:rounded-3xl flex items-center justify-center text-xl md:text-2xl">🏬</div>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 pb-12">
+    <div class="max-w-[1600px] mx-auto px-4 md:px-8 py-8 md:py-12">
+        
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8 mb-12">
             <div>
-                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Active Presence</p>
-                <p class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white">{{ branches|length }} Outlets</p>
+                <h1 class="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">
+                    Store <span class="text-indigo-600 dark:text-indigo-400">Outlets</span>
+                </h1>
+                <p class="text-slate-500 dark:text-slate-400 font-bold italic mt-3 text-xs md:text-sm uppercase tracking-[0.2em]">
+                    Network Command Center • {{ current_user.organization.name }}
+                </p>
             </div>
-        </div>
-        <div class="bg-indigo-600 p-6 rounded-[2rem] md:rounded-[2.5rem] flex items-center gap-6 shadow-xl shadow-indigo-100">
-            <div class="w-14 h-14 md:w-16 md:h-16 bg-white/10 rounded-2xl md:rounded-3xl flex items-center justify-center text-xl md:text-2xl text-white">💰</div>
-            <div>
-                <p class="text-[9px] font-black text-indigo-200 uppercase tracking-widest">Network Revenue (Total)</p>
-                {% set total_org_rev = branches|sum(attribute='total_revenue') %}
-                <p class="text-2xl md:text-3xl font-black text-white uppercase tracking-tighter">₦{{ "{:,.0f}".format(total_org_rev) }}</p>
-            </div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 md:hidden">
-        {% for item in branches %}
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-slate-100 dark:border-slate-700 shadow-sm relative overflow-hidden">
-            <div class="absolute top-0 left-0 w-2 h-full bg-indigo-500"></div>
-            <div class="flex flex-col gap-2 mb-4">
-                <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight hover:text-indigo-600 transition-colors">
-                    {{ item.obj.name }}
+            <div class="flex flex-wrap gap-4 w-full lg:w-auto">
+                <a href="{{ url_for('branches_bp.branch_reports') }}" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-8 py-4 rounded-2xl md:rounded-[1.8rem] font-black text-[11px] uppercase tracking-widest shadow-sm hover:shadow-lg transition-all flex items-center justify-center gap-3">
+                    📈 Intelligence
                 </a>
-                <span class="text-xs font-bold text-slate-500 italic"> 📍 {{ item.obj.location }}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 mb-4">
-                <div class="bg-slate-50 dark:bg-slate-900 p-3 rounded-xl text-center">
-                    <p class="text-[8px] font-black text-slate-400 uppercase">Staff</p>
-                    <p class="text-sm font-black text-slate-800 dark:text-slate-200">{{ item.staff_count }}</p>
-                </div>
-                <div class="bg-slate-50 dark:bg-slate-900 p-3 rounded-xl text-center">
-                    <p class="text-[8px] font-black text-slate-400 uppercase">Revenue</p>
-                    <p class="text-sm font-black text-emerald-600">₦{{ "{:,.0f}".format(item.total_revenue) }}</p>
-                </div>
-            </div>
-            <div class="flex justify-between items-center pt-4 border-t border-slate-50 dark:border-slate-700">
-                <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-[10px] font-black text-indigo-600 uppercase tracking-widest">Manage Outlet →</a>
-                <button type="button" onclick="confirmDelete('{{ item.obj.id }}', '{{ item.obj.name }}')" class="bg-rose-50 text-rose-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest">Close</button>
-                <form id="delete-form-{{ item.obj.id }}" action="{{ url_for('branches_bp.delete_branch', branch_id=item.obj.id) }}" method="POST" class="hidden"></form>
+                <button onclick="toggleModal('add-branch-modal')" class="flex-1 lg:flex-none bg-indigo-600 text-white px-8 py-4 rounded-2xl md:rounded-[1.8rem] font-black text-[11px] uppercase tracking-widest shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-3">
+                    🏪 Register Shop
+                </button>
             </div>
         </div>
-        {% else %}
-        <div class="text-center py-20 bg-white dark:bg-slate-800 rounded-[2rem] border border-dashed border-slate-200 dark:border-slate-700">
-            <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px]">No shops found in system</p>
-        </div>
-        {% endfor %}
-    </div>
 
-    <div class="hidden md:block overflow-x-auto bg-white dark:bg-slate-800 rounded-[3rem] border border-slate-100 dark:border-slate-700 shadow-sm p-8">
-        <table class="w-full text-left border-separate border-spacing-y-3">
-            <thead>
-                <tr class="text-slate-400">
-                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em]">Shop Detail</th>
-                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em]">Performance Data</th>
-                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em]">Resource Load</th>
-                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-right">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in branches %}
-                <tr class="group hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-all">
-                    <td class="px-6 py-6 bg-white dark:bg-slate-800 border-y border-l border-slate-50 dark:border-slate-700 rounded-l-3xl">
-                        <div class="flex items-center gap-4">
-                            <div class="w-2 h-2 bg-indigo-500 rounded-full shadow-lg shadow-indigo-200"></div>
-                            <div>
-                                <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-lg font-black text-slate-900 dark:text-white tracking-tighter uppercase block hover:text-indigo-600 transition-colors">
-                                    {{ item.obj.name }}
-                                </a>
-                                <span class="text-[10px] font-bold text-slate-400 italic">📍 {{ item.obj.location }}</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[2.5rem] flex items-center gap-8 shadow-sm transition-all hover:shadow-md">
+                <div class="w-16 h-16 md:w-20 md:h-20 bg-indigo-50 dark:bg-indigo-500/10 rounded-3xl flex items-center justify-center text-3xl shadow-inner">🏬</div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Active Presence</p>
+                    <p class="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tighter">{{ branches|length }} Outlets</p>
+                </div>
+            </div>
+            <div class="bg-slate-900 dark:bg-indigo-950 p-8 rounded-[2.5rem] flex items-center gap-8 shadow-2xl relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16 blur-3xl transition-transform group-hover:scale-110"></div>
+                <div class="w-16 h-16 md:w-20 md:h-20 bg-white/10 rounded-3xl flex items-center justify-center text-3xl text-white shadow-lg">💰</div>
+                <div>
+                    <p class="text-[10px] font-black text-indigo-300 uppercase tracking-[0.2em] mb-1">Network Revenue</p>
+                    {% set total_org_rev = branches|sum(attribute='total_revenue') %}
+                    <p class="text-3xl md:text-4xl font-black text-white uppercase tracking-tighter">₦{{ "{:,.0f}".format(total_org_rev) }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 md:hidden">
+            {% for item in branches %}
+            <div class="bg-white dark:bg-slate-900 p-6 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm relative overflow-hidden transition-all active:scale-[0.98]">
+                <div class="absolute top-0 left-0 w-2 h-full bg-indigo-600"></div>
+                <div class="flex flex-col gap-2 mb-5">
+                    <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                        {{ item.obj.name }}
+                    </a>
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 italic">📍 {{ item.obj.location }}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl text-center">
+                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Resources</p>
+                        <p class="text-sm font-black text-slate-800 dark:text-slate-200">{{ item.staff_count }} Staff</p>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl text-center">
+                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Yield</p>
+                        <p class="text-sm font-black text-emerald-600 dark:text-emerald-400">₦{{ "{:,.0f}".format(item.total_revenue) }}</p>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center pt-5 border-t border-slate-50 dark:border-slate-800">
+                    <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-[11px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.15em]">Admin Details →</a>
+                    <button onclick="confirmDelete('{{ item.obj.id }}', '{{ item.obj.name }}')" class="bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest">Close</button>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center py-24 bg-white dark:bg-slate-900 rounded-[2.5rem] border-2 border-dashed border-slate-200 dark:border-slate-800">
+                <p class="text-slate-400 dark:text-slate-600 font-bold uppercase tracking-widest text-xs italic">No active outlets found in ecosystem</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="hidden md:block overflow-x-auto bg-white dark:bg-slate-900 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm p-10 transition-all">
+            <table class="w-full text-left border-separate border-spacing-y-4">
+                <thead>
+                    <tr class="text-slate-400 dark:text-slate-500">
+                        <th class="px-8 py-4 text-[11px] font-black uppercase tracking-[0.25em]">Outlet Entity</th>
+                        <th class="px-8 py-4 text-[11px] font-black uppercase tracking-[0.25em]">Yield Tracking</th>
+                        <th class="px-8 py-4 text-[11px] font-black uppercase tracking-[0.25em]">Resource Load</th>
+                        <th class="px-8 py-4 text-[11px] font-black uppercase tracking-[0.25em] text-right">Operations</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in branches %}
+                    <tr class="group">
+                        <td class="px-8 py-8 bg-slate-50/50 dark:bg-slate-800/30 border-y border-l border-slate-100 dark:border-slate-800 rounded-l-[2rem] transition-colors group-hover:bg-slate-100/50 dark:group-hover:bg-slate-800/60">
+                            <div class="flex items-center gap-5">
+                                <div class="w-3 h-3 bg-indigo-500 rounded-full shadow-[0_0_12px_rgba(79,70,229,0.5)]"></div>
+                                <div>
+                                    <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="text-lg font-black text-slate-900 dark:text-white tracking-tighter uppercase block hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                                        {{ item.obj.name }}
+                                    </a>
+                                    <span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 italic mt-1 block">📍 {{ item.obj.location }}</span>
+                                </div>
                             </div>
-                        </div>
-                    </td>
-                    <td class="px-6 py-6 bg-white dark:bg-slate-800 border-y border-slate-50 dark:border-slate-700">
-                        <div class="flex flex-col">
-                            <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.total_revenue) }}</span>
-                            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{{ item.sales_count }} Invoices Issued</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-6 bg-white dark:bg-slate-800 border-y border-slate-50 dark:border-slate-700">
-                        <span class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest">
-                            {{ item.staff_count }} Staff Assigned
-                        </span>
-                    </td>
-                    <td class="px-6 py-6 bg-white dark:bg-slate-800 border-y border-r border-slate-50 dark:border-slate-700 rounded-r-3xl text-right">
-                        <div class="flex items-center justify-end gap-2">
-                            <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="p-2.5 bg-slate-50 dark:bg-slate-900 text-slate-400 hover:text-indigo-600 rounded-xl transition-all" title="View Detail">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                            </a>
-                            <button onclick="confirmDelete('{{ item.obj.id }}', '{{ item.obj.name }}')" class="text-slate-300 hover:text-rose-500 transition-colors p-2.5">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                        </td>
+                        <td class="px-8 py-8 bg-slate-50/50 dark:bg-slate-800/30 border-y border-slate-100 dark:border-slate-800 transition-colors group-hover:bg-slate-100/50 dark:group-hover:bg-slate-800/60">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.total_revenue) }}</span>
+                                <span class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">{{ item.sales_count }} Active Invoices</span>
+                            </div>
+                        </td>
+                        <td class="px-8 py-8 bg-slate-50/50 dark:bg-slate-800/30 border-y border-slate-100 dark:border-slate-800 transition-colors group-hover:bg-slate-100/50 dark:group-hover:bg-slate-800/60">
+                            <span class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest">
+                                {{ item.staff_count }} Personnel Assigned
+                            </span>
+                        </td>
+                        <td class="px-8 py-8 bg-slate-50/50 dark:bg-slate-800/30 border-y border-r border-slate-100 dark:border-slate-800 rounded-r-[2rem] text-right transition-colors group-hover:bg-slate-100/50 dark:group-hover:bg-slate-800/60">
+                            <div class="flex items-center justify-end gap-3">
+                                <a href="{{ url_for('branches_bp.branch_detail', branch_id=item.obj.id) }}" class="p-3 bg-white dark:bg-slate-900 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl transition-all shadow-sm" title="View Detail">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </a>
+                                <button onclick="confirmDelete('{{ item.obj.id }}', '{{ item.obj.name }}')" class="p-3 bg-white dark:bg-slate-900 text-slate-300 hover:text-rose-500 rounded-xl transition-all shadow-sm">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                </button>
+                                <form id="delete-form-{{ item.obj.id }}" action="{{ url_for('branches_bp.delete_branch', branch_id=item.obj.id) }}" method="POST" class="hidden"></form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-<div id="add-branch-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-md hidden z-[2000] flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden">
-        <div class="p-8 md:p-10">
-            <div class="flex justify-between items-center mb-8">
-                <h3 class="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tighter uppercase">Register Shop</h3>
-                <button onclick="toggleModal('add-branch-modal')" class="text-slate-400 hover:text-slate-900 transition-colors text-2xl">&times;</button>
+<div id="add-branch-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-xl hidden z-[2000] flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-[3rem] shadow-2xl overflow-hidden border border-white/10 relative">
+        <div class="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
+        <div class="p-8 md:p-12">
+            <div class="flex justify-between items-center mb-10">
+                <h3 class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tighter uppercase">Onboard Shop</h3>
+                <button onclick="toggleModal('add-branch-modal')" class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors text-3xl font-light">&times;</button>
             </div>
-            <form id="add-branch-form" action="{{ url_for('branches_bp.add_branch') }}" method="POST" class="space-y-4 md:space-y-6">
-                <div>
-                    <label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Shop Identifier Name</label>
-                    <input type="text" name="name" required placeholder="e.g. Kano Central Hub" class="w-full bg-slate-50 dark:bg-slate-900 border-none rounded-xl px-6 py-4 text-sm font-bold focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition-all">
+            <form id="add-branch-form" action="{{ url_for('branches_bp.add_branch') }}" method="POST" class="space-y-6">
+                <div class="space-y-2">
+                    <label class="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Shop Name / Identifier</label>
+                    <input type="text" name="name" required placeholder="e.g. Kano Central Hub" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl px-6 py-5 text-sm font-bold focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition-all shadow-inner">
                 </div>
-                <div>
-                    <label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Physical Location</label>
-                    <input type="text" name="location" required placeholder="Street address or unit number" class="w-full bg-slate-50 dark:bg-slate-900 border-none rounded-xl px-6 py-4 text-sm font-bold focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition-all">
+                <div class="space-y-2">
+                    <label class="block text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Geographic Location</label>
+                    <input type="text" name="location" required placeholder="Full physical address" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl px-6 py-5 text-sm font-bold focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition-all shadow-inner">
                 </div>
-                <button type="submit" id="submit-btn" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all mt-4 flex items-center justify-center">
-                    <span>Onboard Shop</span>
+                <button type="submit" id="submit-btn" class="w-full bg-indigo-600 text-white py-6 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-2xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 transition-all mt-6 flex items-center justify-center">
+                    <span>Finalize Onboarding</span>
                 </button>
             </form>
         </div>
@@ -152,20 +159,20 @@
         document.getElementById(id).classList.toggle('hidden');
     }
 
-    // SWEETALERT DELETE CONFIRMATION
     function confirmDelete(branchId, branchName) {
+        const isDark = document.documentElement.classList.contains('dark');
         Swal.fire({
-            title: 'Decommission Outlet?',
-            text: `Permanently remove ${branchName}? This action cannot be undone.`,
+            title: 'DECOMMISSION OUTLET?',
+            text: `Permanently remove ${branchName}? All associated telemetry data will be archived.`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#64748b',
-            confirmButtonText: 'Yes, Close Shop',
-            cancelButtonText: 'Cancel',
-            background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#fff',
-            color: document.documentElement.classList.contains('dark') ? '#fff' : '#000',
-            borderRadius: '2rem'
+            confirmButtonText: 'YES, CLOSE OUTLET',
+            cancelButtonText: 'CANCEL',
+            background: isDark ? '#0f172a' : '#fff',
+            color: isDark ? '#fff' : '#000',
+            borderRadius: '2.5rem'
         }).then((result) => {
             if (result.isConfirmed) {
                 document.getElementById(`delete-form-${branchId}`).submit();
@@ -173,15 +180,13 @@
         });
     }
 
-    // PRODUCTION OFFLINE INTERCEPTOR
+    // OFFLINE LOGIC & SYNC INTERCEPTOR
     document.getElementById('add-branch-form').addEventListener('submit', async function(e) {
         const submitBtn = document.getElementById('submit-btn');
-        
         if (!navigator.onLine) {
             e.preventDefault();
             const formData = new FormData(this);
             const data = Object.fromEntries(formData.entries());
-
             try {
                 await db.outbox.add({
                     type: 'branch_add',
@@ -189,28 +194,32 @@
                     data: data,
                     timestamp: Date.now()
                 });
-
                 if (window.updatePendingCount) await updatePendingCount();
-
                 toggleModal('add-branch-modal');
-                
                 Swal.fire({
-                    title: 'Offline Mode',
-                    text: 'Branch registration queued and will sync when online.',
+                    title: 'OFFLINE QUEUE',
+                    text: 'Outlet registration saved locally and will sync when connection returns.',
                     icon: 'info',
                     confirmButtonColor: '#4f46e5',
-                    borderRadius: '2rem'
+                    borderRadius: '2.5rem'
                 });
-                
                 this.reset();
             } catch (err) {
-                console.error("Offline save failed", err);
+                console.error("Critical: Local store failure", err);
             }
         } else {
-            // Online Visual Feedback
             submitBtn.disabled = true;
-            submitBtn.innerHTML = '<svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>';
+            submitBtn.innerHTML = '<svg class="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>';
         }
     });
 </script>
+
+<style>
+    /* Custom spacing for tables with borders */
+    .border-spacing-y-4 { border-collapse: separate; border-spacing: 0 1rem; }
+    /* Smoother scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    .dark ::-webkit-scrollbar-thumb { background: #1e293b; }
+</style>
 {% endblock %}

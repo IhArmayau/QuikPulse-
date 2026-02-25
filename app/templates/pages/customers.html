@@ -1,25 +1,22 @@
-{% extends "base.html" %}                                                     
+{% extends "base.html" %}
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<div class="max-w-7xl mx-auto px-4 py-10"
-     x-data="{
+<div x-data="{ 
         localCustomers: [],
         confirmPurge(customerId, customerName) {
             Swal.fire({
                 title: 'PURGE CLIENT NODE?',
-                text: 'Account ' + customerName + ' and all associated history will be permanently erased from the enterprise ledger.',
+                text: 'Account ' + customerName + ' and all history will be permanently erased.',
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#4f46e5',
                 cancelButtonColor: '#f43f5e',
                 confirmButtonText: 'CONFIRM DELETION',
                 cancelButtonText: 'ABORT',
-                background: '#ffffff',
-                borderRadius: '2rem',
+                background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
+                color: document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a',
                 customClass: {
-                    title: 'text-2xl font-black uppercase tracking-tighter text-slate-900',
-                    htmlContainer: 'font-bold text-slate-500 text-[12px] uppercase tracking-tight',
+                    popup: 'rounded-[2rem] border-2 border-slate-100 dark:border-slate-800',
+                    title: 'text-xl font-black uppercase tracking-tighter',
                     confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest',
                     cancelButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
                 }
@@ -30,30 +27,27 @@
             })
         },
         async openDirectSms(customerId, customerName) {
+            const isDark = document.documentElement.classList.contains('dark');
             const { value: text } = await Swal.fire({
                 title: 'DIRECT MESSAGE: ' + customerName.toUpperCase(),
                 input: 'textarea',
                 inputLabel: 'Use {name} to personalize automatically',
-                inputPlaceholder: 'Hello {name}, your order from {{ current_user.organization.name }} is ready...',
+                inputPlaceholder: 'Hello {name}, your order is ready...',
                 showCancelButton: true,
                 confirmButtonColor: '#4f46e5',
-                confirmButtonText: 'DISPATCH SMS',
-                cancelButtonText: 'CANCEL',
-                background: '#ffffff',
+                background: isDark ? '#0f172a' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
                 customClass: {
-                    title: 'text-xl font-black uppercase tracking-tighter text-slate-900',
-                    input: 'rounded-2xl border-slate-200 font-bold text-slate-600 text-sm focus:ring-indigo-500',
-                    confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest',
-                    cancelButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
+                    popup: 'rounded-[2rem] border-2 border-slate-100 dark:border-slate-800',
+                    input: 'rounded-2xl border-slate-200 dark:bg-slate-800 dark:border-slate-700 font-bold text-sm',
+                    confirmButton: 'rounded-xl font-black px-6 py-3 uppercase text-[10px] tracking-widest'
                 },
                 footer: '<span class=\'font-black text-[9px] uppercase tracking-widest text-slate-400\'>Standard rate: 1 Growth Credit per message</span>'
             })
 
             if (text) {
-                // Using standard form-data for Flask compatibility
                 let formData = new URLSearchParams();
                 formData.append('message', text);
-
                 fetch(`/customers/message/${customerId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -61,216 +55,202 @@
                 })
                 .then(response => response.json())
                 .then(data => {
-                    if (data.status === 'success') {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'DISPATCHED',
-                            text: data.message,
-                            timer: 2000,
-                            showConfirmButton: false,
-                            customClass: { title: 'font-black uppercase tracking-widest text-[14px]' }
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'FAILED',
-                            text: data.error,
-                            customClass: { title: 'font-black uppercase tracking-widest text-[14px]' }
-                        });
-                    }
-                })
-                .catch(err => {
-                    Swal.fire('Error', 'Could not connect to the server.', 'error');
+                    Swal.fire({
+                        icon: data.status === 'success' ? 'success' : 'error',
+                        title: data.status === 'success' ? 'DISPATCHED' : 'FAILED',
+                        text: data.message || data.error,
+                        timer: 2000,
+                        showConfirmButton: false,
+                        background: isDark ? '#0f172a' : '#ffffff',
+                        color: isDark ? '#f8fafc' : '#0f172a'
+                    });
                 });
             }
         }
-     }"
-     x-init="localCustomers = await db.outbox.where('type').equals('customer').toArray()">
+    }" 
+    x-init="localCustomers = await db.outbox.where('type').equals('customer').toArray()">
 
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-        <div class="flex items-center gap-5">
-            <div class="h-16 w-16 bg-indigo-600 rounded-[1.5rem] flex items-center justify-center shadow-2xl shadow-indigo-100 overflow-hidden">
-                <span class="text-2xl font-black text-white uppercase">{{ current_user.organization.name[0] }}</span>
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
+        <div class="flex items-center gap-4 sm:gap-6">
+            <div class="h-14 w-14 sm:h-20 sm:w-20 bg-indigo-600 dark:bg-indigo-500 rounded-[1.5rem] sm:rounded-[2rem] flex items-center justify-center shadow-2xl shadow-indigo-200 dark:shadow-none transition-transform hover:scale-105">
+                <span class="text-2xl sm:text-4xl font-black text-white uppercase">{{ current_user.organization.name[0] }}</span>
             </div>
-            <div>                                                                             
-                <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-                    {{ current_user.organization.name.split(' ')[0] }} <span class="text-indigo-600">Ledger</span>
+            <div>
+                <h1 class="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">
+                    {{ current_user.organization.name.split(' ')[0] }} <span class="text-indigo-600 dark:text-indigo-400">Ledger</span>
                 </h1>
-                <p class="text-slate-500 font-bold italic text-sm uppercase tracking-widest text-[10px] mt-2">
-                    Enterprise Client Directory for {{ current_user.organization.name }}
+                <p class="text-slate-500 dark:text-slate-400 font-bold text-[9px] sm:text-[11px] uppercase tracking-[0.2em] mt-2">
+                    Enterprise Directory • {{ current_user.organization.name }}
                 </p>
             </div>
         </div>
-        <a href="{{ url_for('customers_bp.add_customer') }}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-indigo-100 transition-all flex items-center gap-2 text-[10px] tracking-widest uppercase">
-            <span class="text-lg">+</span> Provision Account
+        <a href="{{ url_for('customers_bp.add_customer') }}" class="inline-flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-4 rounded-2xl font-black shadow-lg shadow-indigo-200 dark:shadow-none transition-all text-[11px] tracking-widest uppercase group">
+            <span class="text-xl group-hover:rotate-90 transition-transform">+</span> Provision Account
         </a>
     </div>
 
-    {% if request.args.get('offline_notice') %}
-    <div class="mb-6 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex items-center gap-4 animate-bounce">
-        <div class="h-8 w-8 bg-amber-500 rounded-full flex items-center justify-center text-white text-xs">📍</div>
-        <p class="text-[10px] font-black text-amber-700 uppercase tracking-widest">Client cached locally. Syncing once network stabilizes.</p>
-    </div>                                                                        
-    {% endif %}
-
-    <div class="mb-8 max-w-2xl">
-        <form method="GET" action="{{ url_for('customers_bp.customers') }}" class="flex gap-3">
-            <div class="relative flex-1">
-                <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="lg:col-span-2">
+            <form method="GET" action="{{ url_for('customers_bp.customers') }}" class="relative group">
+                <span class="absolute inset-y-0 left-0 pl-5 flex items-center text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </span>
-                <input type="text" name="search" placeholder="Search by company name or billing email..." value="{{ search_query or '' }}"
-                       class="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-50 focus:border-indigo-500 outline-none transition-all font-bold text-slate-600 text-xs shadow-sm">
-            </div>
-            <button type="submit" class="bg-slate-900 text-white px-8 py-3 rounded-2xl font-black hover:bg-slate-800 transition-all text-[10px] uppercase tracking-widest">
-                Execute
-            </button>
-        </form>
+                <input type="text" name="search" placeholder="Search enterprise nodes..." value="{{ search_query or '' }}" 
+                       class="w-full pl-14 pr-32 py-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-bold text-slate-700 dark:text-slate-200 text-sm shadow-sm">
+                <button type="submit" class="absolute right-3 top-3 bottom-3 bg-slate-900 dark:bg-indigo-600 text-white px-6 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:opacity-90 transition-all">
+                    Execute
+                </button>
+            </form>
+        </div>
+        {% if request.args.get('offline_notice') %}
+        <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/50 p-4 rounded-3xl flex items-center gap-4">
+            <div class="flex-shrink-0 h-10 w-10 bg-amber-500 rounded-full flex items-center justify-center text-white animate-pulse">📍</div>
+            <p class="text-[10px] font-black text-amber-700 dark:text-amber-400 uppercase tracking-widest leading-tight">Local Cache Active. Syncing via edge protocol...</p>
+        </div>
+        {% endif %}
     </div>
 
-    <div class="bg-white rounded-[3rem] shadow-sm border border-slate-100 overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] sm:rounded-[3.5rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 overflow-hidden">
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left border-collapse">
-                <thead>                                                                           
-                    <tr class="bg-slate-50/50 border-b border-slate-100">
-                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Client Account</th>
-                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Classification</th>
-                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest">Financial Status</th>
-                        <th class="px-8 py-6 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                <thead>
+                    <tr class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                        <th class="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Client Account</th>
+                        <th class="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Classification</th>
+                        <th class="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Financials</th>
+                        <th class="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-right">Control</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-50">
+                <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
                     <template x-for="item in localCustomers" :key="item.id">
-                        <tr class="bg-amber-50/20 animate-pulse border-l-4 border-amber-400">
-                            <td class="px-8 py-6">                                                            
+                        <tr class="bg-amber-50/10 dark:bg-amber-900/5 animate-pulse border-l-4 border-amber-400">
+                            <td class="px-8 py-6">
                                 <div class="flex items-center">
-                                    <div class="h-12 w-12 bg-amber-500 rounded-2xl flex items-center justify-center text-white font-black text-lg">
-                                        <span x-text="item.data.name[0].toUpperCase()"></span>                                                                                                  
-                                    </div>
+                                    <div class="h-12 w-12 bg-amber-500 rounded-2xl flex items-center justify-center text-white font-black text-lg" x-text="item.data.name[0].toUpperCase()"></div>
                                     <div class="ml-4">
-                                        <div class="text-sm font-black text-slate-900 uppercase tracking-tighter" x-text="item.data.name"></div>
-                                        <div class="text-[9px] font-bold text-amber-600 uppercase tracking-widest">Pending Synchronization</div>
+                                        <div class="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-tighter" x-text="item.data.name"></div>
+                                        <div class="text-[9px] font-bold text-amber-600 uppercase tracking-widest">Pending Sync</div>
                                     </div>
                                 </div>
                             </td>
                             <td class="px-8 py-6">
-                                <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border bg-white text-slate-400 border-slate-200" x-text="item.data.mode"></span>
+                                <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border border-slate-200 dark:border-slate-700 text-slate-400" x-text="item.data.mode"></span>
                             </td>
-                            <td class="px-8 py-6">                                                            
-                                <span class="text-[10px] font-black text-amber-600 uppercase tracking-tight">Syncing...</span>
-                            </td>                                                                         
-                            <td class="px-8 py-6 text-right">
-                                <div class="h-2 w-24 bg-slate-100 rounded-full overflow-hidden ml-auto">
-                                    <div class="bg-amber-400 h-full animate-progress" style="width: 50%"></div>
+                            <td class="px-8 py-6">
+                                <div class="h-1.5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="bg-amber-400 h-full animate-progress" style="width: 60%"></div>
                                 </div>
+                            </td>
+                            <td class="px-8 py-6 text-right">
+                                <span class="text-[9px] font-black text-amber-500 uppercase">Encrypting...</span>
                             </td>
                         </tr>
                     </template>
-                                                                                                  
+
                     {% for customer in customers %}
-                    <tr class="hover:bg-indigo-50/20 transition-all group">                           
+                    <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 transition-all group">
                         <td class="px-8 py-6">
                             <div class="flex items-center">
-                                <div class="h-12 w-12 flex-shrink-0 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg group-hover:bg-indigo-600 transition-colors">
+                                <div class="h-12 w-12 flex-shrink-0 bg-slate-900 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg group-hover:bg-indigo-600 transition-colors">
                                     {{ customer.name[0] | upper }}
                                 </div>
                                 <div class="ml-4">
-                                    <div class="text-sm font-black text-slate-900 uppercase tracking-tighter">{{ customer.name }}</div>                                                         
-                                    <div class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{{ customer.phone }}</div>
+                                    <div class="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tighter">{{ customer.name }}</div>
+                                    <div class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">{{ customer.phone }}</div>
                                 </div>
-                            </div>                                                                    
+                            </div>
                         </td>
-                        <td class="px-8 py-6">                                                            
+                        <td class="px-8 py-6">
                             {% set mode = customer.mode | lower if customer.mode else 'retail' %}
-                            <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border
-                                {% if mode == 'corporate' %} bg-rose-50 text-rose-600 border-rose-100
-                                {% elif mode == 'guest' %} bg-slate-100 text-slate-500 border-slate-200                                                                                     
-                                {% else %} bg-emerald-50 text-emerald-600 border-emerald-100 {% endif %}">
+                            <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border 
+                                {% if mode == 'corporate' %} bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-900/50
+                                {% elif mode == 'guest' %} bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700
+                                {% else %} bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/50 {% endif %}">
                                 {{ mode }}
                             </span>
                         </td>
                         <td class="px-8 py-6">
                             <div class="flex flex-col">
-                                <span class="text-sm font-black text-slate-900">₦{{ "{:,.2f}".format(customer.total_spent) }}</span>
-                                <span class="text-[8px] font-black uppercase tracking-tight text-slate-400">Lifetime Spent</span>
+                                <span class="text-sm font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(customer.total_spent) }}</span>
+                                <span class="text-[8px] font-black uppercase tracking-tight text-slate-400">Total Volume</span>
                             </div>
                         </td>
                         <td class="px-8 py-6 text-right">
-                            <div class="flex justify-end items-center gap-4">
-                                <button type="button" @click="openDirectSms('{{ customer.id }}', '{{ customer.name }}')"
-                                   class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all">
-                                    Message
+                            <div class="flex justify-end items-center gap-3">
+                                <button @click="openDirectSms('{{ customer.id }}', '{{ customer.name }}')" class="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-600 hover:text-white transition-all">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
                                 </button>
-                                
-                                <a href="{{ url_for('customers_bp.customer_profile', id=customer.id) }}" class="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
+                                <a href="{{ url_for('customers_bp.customer_profile', id=customer.id) }}" class="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-indigo-600 transition-all">
                                     Ledger
                                 </a>
-                                
-                                <a href="{{ url_for('customers_bp.edit_customer', id=customer.id) }}" class="text-[9px] font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest">
-                                    Settings
-                                </a>
-                                
-                                <form id="purge-form-{{ customer.id }}" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST" class="inline">
-                                    <button type="button" @click="confirmPurge('{{ customer.id }}', '{{ customer.name }}')"
-                                            class="text-[9px] font-black text-slate-300 hover:text-rose-600 uppercase tracking-widest transition-colors">
-                                        Purge
+                                <div class="relative group/menu">
+                                    <button class="p-2 text-slate-300 hover:text-slate-600 dark:hover:text-slate-100">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"></path></svg>
                                     </button>
-                                </form>
+                                    <div class="absolute right-0 bottom-full mb-2 w-40 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 opacity-0 invisible group-hover/menu:opacity-100 group-hover/menu:visible transition-all z-50 overflow-hidden">
+                                        <a href="{{ url_for('customers_bp.edit_customer', id=customer.id) }}" class="block px-4 py-3 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Settings</a>
+                                        <form id="purge-form-{{ customer.id }}" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST">
+                                            <button type="button" @click="confirmPurge('{{ customer.id }}', '{{ customer.name }}')" class="w-full text-left px-4 py-3 text-[10px] font-black uppercase text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30">Purge Node</button>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
-                        </td>                                                                     
-                    </tr>
-                    {% else %}
-                    <tr x-show="localCustomers.length === 0">
-                        <td colspan="4" class="px-8 py-24 text-center">
-                            <h3 class="text-lg font-black text-slate-900 uppercase">No Client Nodes Found</h3>
-                            <p class="text-slate-500 font-medium mt-2">Begin provisioning enterprise accounts for {{ current_user.organization.name }}.</p>
                         </td>
                     </tr>
-                    {% endfor %}                                                              
+                    {% endfor %}
                 </tbody>
             </table>
-        </div>                                                                    
+        </div>
+
+        <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {% for customer in customers %}
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="h-12 w-12 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-black text-lg">
+                            {{ customer.name[0] | upper }}
+                        </div>
+                        <div>
+                            <h3 class="font-black text-slate-900 dark:text-white uppercase tracking-tighter">{{ customer.name }}</h3>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{{ customer.phone }}</p>
+                        </div>
+                    </div>
+                    {% set mode = customer.mode | lower if customer.mode else 'retail' %}
+                    <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border 
+                        {% if mode == 'corporate' %} bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-950/30 dark:text-rose-400
+                        {% else %} bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 {% endif %}">
+                        {{ mode }}
+                    </span>
+                </div>
+                <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl mb-4">
+                    <div>
+                        <p class="text-[8px] font-black text-slate-400 uppercase">Volume</p>
+                        <p class="text-sm font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(customer.total_spent) }}</p>
+                    </div>
+                    <a href="{{ url_for('customers_bp.customer_profile', id=customer.id) }}" class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase underline tracking-widest">View Ledger</a>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button @click="openDirectSms('{{ customer.id }}', '{{ customer.name }}')" class="py-3 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest">Message</button>
+                    <button @click="confirmPurge('{{ customer.id }}', '{{ customer.name }}')" class="py-3 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 rounded-xl text-[10px] font-black uppercase tracking-widest">Purge</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not customers %}
+        <div x-show="localCustomers.length === 0" class="px-8 py-20 text-center">
+            <div class="inline-flex h-20 w-20 bg-slate-50 dark:bg-slate-800 rounded-full items-center justify-center mb-6">
+                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+            </div>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">No Client Nodes Found</h3>
+            <p class="text-slate-500 dark:text-slate-400 text-xs font-bold mt-2 uppercase tracking-widest">Zero entries detected in the current ledger sector.</p>
+        </div>
+        {% endif %}
     </div>
 </div>
 
 <style>
-    @keyframes progress {                                                             
-        0% { transform: translateX(-100%); }
-        100% { transform: translateX(100%); }                                     
-    }
-    .animate-progress {
-        animation: progress 2s infinite linear;
-    }
-    .swal2-popup {                                                                    
-        border-radius: 2.5rem !important;
-        padding: 2.5rem !important;                                                   
-        font-family: 'Plus Jakarta Sans', sans-serif !important;
-    }                                                                         
+    @keyframes progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    .animate-progress { animation: progress 2s infinite linear; }
 </style>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {                        
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}                                                                 
-                {% for category, message in messages %}
-                Swal.fire({                                                                       
-                    toast: true,
-                    position: 'top-end',                                                          
-                    icon: '{{ "success" if category == "success" else "error" }}',
-                    title: '{{ message }}',
-                    showConfirmButton: false,
-                    timer: 3500,                                                                  
-                    timerProgressBar: true,
-                    background: '#ffffff',
-                    customClass: {
-                        title: 'text-[11px] font-black uppercase tracking-widest text-slate-800'
-                    }                                                                         
-                });
-                {% endfor %}                                                              
-            {% endif %}
-        {% endwith %}
-    });
-</script>                                                                     
 {% endblock %}
