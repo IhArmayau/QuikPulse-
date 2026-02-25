@@ -39,7 +39,6 @@
     }
     .dark .search-opt { border-color: rgba(255,255,255,0.05); color: #cbd5e1; }
     .search-opt:hover { background: #6366f1; color: white !important; }
-
     #customerSelectOptions {
         background: white;
         border: 2px solid #6366f1;
@@ -49,7 +48,6 @@
 
 <div class="pb-24">
     <div class="max-w-7xl mx-auto px-4 lg:px-8 py-4 no-print">
-        
         {# --- HEADER SECTION --- #}
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
             <div>
@@ -188,11 +186,11 @@
             {% endif %}
             <div class="flex gap-2">
                 {% for page_num in pagination.iter_pages() %}
-                    {% if page_num %}
-                    <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg{% else %}bg-white dark:bg-slate-900 text-slate-400 border border-slate-100 dark:border-slate-800{% endif %}">
-                        {{ page_num }}
-                    </a>
-                    {% endif %}
+                {% if page_num %}
+                <a href="?page={{ page_num }}&search={{ request.args.get('search', '') }}&branch_id={{ active_branch_id or '' }}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[10px] font-black transition-all {% if pagination.page == page_num %}bg-indigo-600 text-white shadow-lg{% else %}bg-white dark:bg-slate-900 text-slate-400 border border-slate-100 dark:border-slate-800{% endif %}">
+                    {{ page_num }}
+                </a>
+                {% endif %}
                 {% endfor %}
             </div>
             {% if pagination.has_next %}
@@ -212,7 +210,7 @@
             </div>
             <button onclick="toggleModal('invoiceModal')" class="w-12 h-12 flex items-center justify-center bg-slate-50 dark:bg-slate-800 rounded-full text-slate-400 hover:text-rose-500 transition-all">✕</button>
         </div>
-        
+
         <form id="invoiceForm" onsubmit="onFormSubmit(event)" class="overflow-y-auto custom-scrollbar">
             <div class="flex flex-col lg:flex-row">
                 {# --- POS Left Panel: Items & Client --- #}
@@ -291,7 +289,6 @@
                             <button type="button" onclick="setPaid(false)" id="debtBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase text-slate-400 transition-all hover:bg-slate-50 dark:hover:bg-slate-700">Debt</button>
                         </div>
                     </div>
-
                     <button type="submit" class="w-full bg-slate-900 dark:bg-indigo-600 text-white py-5 rounded-2xl font-black uppercase text-[11px] tracking-[0.2em] shadow-2xl hover:bg-indigo-700 transition-all active:scale-95">
                         Confirm & Print
                     </button>
@@ -450,7 +447,20 @@
 
         if (!navigator.onLine) {
             appendOfflineRowToTable(invoiceData);
-            QuikFloAlert.fire({ icon: 'info', title: 'Offline Mode', text: 'Transaction cached for sync.' });
+            localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+            toggleModal('invoiceModal');
+
+            QuikFloAlert.fire({ 
+                icon: 'info', 
+                title: 'OFFLINE SUCCESS', 
+                text: 'Transaction cached for sync.',
+                showCancelButton: true,
+                confirmButtonText: 'Print Receipt',
+                cancelButtonText: 'Close'
+            }).then((choice) => {
+                if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank");
+                window.location.reload();
+            });
             return;
         }
 

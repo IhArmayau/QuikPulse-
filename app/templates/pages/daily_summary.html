@@ -1,59 +1,84 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-12">
-    <div class="text-center mb-12">
-        <p class="text-[10px] font-black text-indigo-500 uppercase tracking-[0.3em] mb-2">Daily Performance Report</p>
-        <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">{{ summary.date }}</h1>
+
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+    <div class="text-center mb-8 md:mb-14">
+        <p class="text-[10px] md:text-xs font-black text-indigo-500 uppercase tracking-[0.3em] mb-3">
+            Daily Performance Report
+        </p>
+        <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-slate-900 tracking-tighter uppercase leading-tight">
+            {{ summary.date }}
+        </h1>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm text-center">
-            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Total Sales</p>
-            <p class="text-3xl font-black text-slate-900">₦{{ "{:,.2f}".format(summary.revenue) }}</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-8 mb-10 md:mb-14">
+        <div class="bg-white p-6 md:p-8 rounded-[2rem] md:rounded-[2.5rem] border border-slate-100 shadow-sm text-center transform transition-all hover:-translate-y-1 hover:shadow-md">
+            <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Total Sales</p>
+            <p class="text-2xl md:text-3xl font-black text-slate-900">₦{{ "{:,.2f}".format(summary.revenue) }}</p>
         </div>
 
-        <div class="bg-emerald-600 p-8 rounded-[2.5rem] shadow-xl shadow-emerald-100 text-center relative overflow-hidden">
+        <div class="bg-emerald-600 p-6 md:p-8 rounded-[2rem] md:rounded-[2.5rem] shadow-xl shadow-emerald-100 text-center relative overflow-hidden transform transition-all hover:-translate-y-1 sm:col-span-2 md:col-span-1">
             <div class="relative z-10">
-                <p class="text-[9px] font-black text-emerald-100 uppercase tracking-widest mb-2">Net Profit</p>
-                <p class="text-3xl font-black text-white">₦{{ "{:,.2f}".format(summary.profit) }}</p>
+                <p class="text-[9px] md:text-[10px] font-black text-emerald-100 uppercase tracking-widest mb-2">Net Profit</p>
+                <p class="text-2xl md:text-3xl font-black text-white">₦{{ "{:,.2f}".format(summary.profit) }}</p>
             </div>
+            <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
         </div>
 
-        <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm text-center">
-            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Profit Margin</p>
-            <p class="text-3xl font-black text-indigo-600">{{ summary.margin }}%</p>
+        <div class="bg-white p-6 md:p-8 rounded-[2rem] md:rounded-[2.5rem] border border-slate-100 shadow-sm text-center transform transition-all hover:-translate-y-1 hover:shadow-md">
+            <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Profit Margin</p>
+            <p class="text-2xl md:text-3xl font-black text-indigo-600">{{ summary.margin }}%</p>
         </div>
     </div>
 
-    <div class="bg-slate-900 rounded-[3rem] p-10 text-white shadow-2xl">
-        <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-8 border-b border-slate-800 pb-4">Activity Breakdown</h3>
-        
-        <div class="space-y-6">
-            <div class="flex justify-between items-center">
-                <span class="text-sm font-bold text-slate-400">Transactions Processed</span>
-                <span class="text-xl font-black">{{ summary.sales_count }}</span>
+    <div class="bg-slate-900 rounded-[2.5rem] md:rounded-[3rem] p-6 md:p-12 text-white shadow-2xl relative overflow-hidden">
+        <h3 class="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-8 border-b border-slate-800 pb-5">
+            Activity Breakdown
+        </h3>
+
+        <div class="space-y-6 md:space-y-8">
+            <div class="flex justify-between items-center group">
+                <span class="text-xs md:text-sm font-bold text-slate-400 group-hover:text-slate-200 transition-colors">Transactions Processed</span>
+                <span class="text-lg md:text-xl font-black">{{ summary.sales_count }}</span>
             </div>
-            <div class="flex justify-between items-center">
-                <span class="text-sm font-bold text-slate-400">Total Units Moved</span>
-                <span class="text-xl font-black">{{ summary.items_sold }}</span>
+            
+            <div class="flex justify-between items-center group">
+                <span class="text-xs md:text-sm font-bold text-slate-400 group-hover:text-slate-200 transition-colors">Total Units Moved</span>
+                <span class="text-lg md:text-xl font-black">{{ summary.items_sold }}</span>
             </div>
-            <div class="flex justify-between items-center border-t border-slate-800 pt-6">
-                <span class="text-sm font-bold text-slate-400">Estimated Stock Value Sold (Cost)</span>
-                <span class="text-xl font-black text-rose-400">₦{{ "{:,.2f}".format(summary.cost) }}</span>
+            
+            <div class="flex justify-between items-center border-t border-slate-800 pt-6 group">
+                <span class="text-xs md:text-sm font-bold text-slate-400 group-hover:text-slate-200 transition-colors">Estimated Stock Value Sold (Cost)</span>
+                <span class="text-lg md:text-xl font-black text-rose-400">₦{{ "{:,.2f}".format(summary.cost) }}</span>
             </div>
         </div>
 
-        <div class="mt-12 bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
-            <p class="text-[10px] italic text-slate-400 leading-relaxed text-center uppercase font-bold tracking-widest">
+        <div class="mt-10 md:mt-14 bg-slate-800/40 p-5 md:p-6 rounded-2xl border border-slate-700/50">
+            <p class="text-[9px] md:text-[10px] italic text-slate-400 leading-relaxed text-center uppercase font-bold tracking-widest">
                 "Profit is calculated as (Retail Price - Purchase Cost) for every item sold today."
             </p>
         </div>
     </div>
-    
-    <div class="mt-8 text-center no-print">
-        <button onclick="window.print()" class="text-[10px] font-black uppercase text-slate-400 hover:text-indigo-600 transition-colors">
-            🖨️ Export Daily Financials
+
+    <div class="mt-8 md:mt-12 text-center no-print">
+        <button onclick="window.print()" class="group inline-flex items-center gap-2 px-6 py-3 rounded-full hover:bg-slate-100 transition-all duration-300">
+            <span class="text-[10px] font-black uppercase text-slate-400 group-hover:text-indigo-600 tracking-widest">
+                🖨️ Export Daily Financials
+            </span>
         </button>
     </div>
 </div>
+
+<style>
+    /* Ensure shadows and backgrounds render correctly when printing to PDF */
+    @media print {
+        body { background: white !important; }
+        .no-print { display: none !important; }
+        .shadow-2xl, .shadow-xl, .shadow-sm { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+        .bg-slate-900 { background-color: #0f172a !important; -webkit-print-color-adjust: exact; }
+        .bg-emerald-600 { background-color: #059669 !important; -webkit-print-color-adjust: exact; }
+        .text-white { color: white !important; -webkit-print-color-adjust: exact; }
+    }
+</style>
+
 {% endblock %}
