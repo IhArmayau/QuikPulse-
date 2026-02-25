@@ -345,6 +345,58 @@
         color: isDarkMode() ? '#f8fafc' : '#0f172a'
     });
 
+    /**
+     * OFFLINE SYNC LOGIC
+     */
+    async function syncOfflineTransactions() {
+        const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
+        if (queue.length === 0) return;
+
+        console.log(`Attempting to sync ${queue.length} offline transactions...`);
+        
+        // We sync one by one to ensure database integrity
+        const remainingQueue = [];
+        let successCount = 0;
+
+        for (const invoiceData of queue) {
+            try {
+                const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(invoiceData)
+                });
+
+                if (response.ok) {
+                    successCount++;
+                } else {
+                    remainingQueue.push(invoiceData);
+                }
+            } catch (err) {
+                remainingQueue.push(invoiceData);
+            }
+        }
+
+        localStorage.setItem('pos_sync_queue', JSON.stringify(remainingQueue));
+
+        if (successCount > 0) {
+            QuikFloAlert.fire({
+                icon: 'success',
+                title: 'SYNC COMPLETED',
+                text: `${successCount} offline transactions were uploaded successfully.`,
+                timer: 3000,
+                showConfirmButton: false
+            }).then(() => window.location.reload());
+        }
+    }
+
+    // Listen for network restoration
+    window.addEventListener('online', syncOfflineTransactions);
+
+    // Initial check on load
+    window.addEventListener('load', () => {
+        if (navigator.onLine) syncOfflineTransactions();
+    });
+
     function toggleModal(id) {
         const modal = document.getElementById(id);
         if(modal) modal.classList.toggle('hidden');
@@ -447,13 +499,18 @@
 
         if (!navigator.onLine) {
             appendOfflineRowToTable(invoiceData);
-            localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+            
+            // Queue system
+            const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
+            queue.push(invoiceData);
+            localStorage.setItem('pos_sync_queue', JSON.stringify(queue));
+            
             toggleModal('invoiceModal');
 
             QuikFloAlert.fire({ 
                 icon: 'info', 
                 title: 'OFFLINE SUCCESS', 
-                text: 'Transaction cached for sync.',
+                text: 'Transaction cached. It will sync automatically when internet returns.',
                 showCancelButton: true,
                 confirmButtonText: 'Print Receipt',
                 cancelButtonText: 'Close'
