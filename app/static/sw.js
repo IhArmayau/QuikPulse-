@@ -1,9 +1,9 @@
-/* QuikFlo Service Worker v2.6.3
-   Features: HTMX Caching, Dexie Outbox, Offline Receipt Support, PWA Ready */
-
+/* QuikFlo Service Worker v2.6.9
+   Final Unified Version: HTMX Partial Support + Corrected Icon Paths
+*/
 importScripts("https://cdn.jsdelivr.net/npm/dexie@4.0.1/dist/dexie.js");
 
-const CACHE_NAME = "quikflo-v2.6.3"; // Incremented version
+const CACHE_NAME = "quikflo-v2.6.9";
 const OFFLINE_URL = "/offline-shell";
 
 const ASSETS_TO_CACHE = [
@@ -13,24 +13,19 @@ const ASSETS_TO_CACHE = [
     "/invoices",
     "/inventory",
     "/analytics",
-    "/invoices/receipt/offline", // <--- ADDED: Route for the offline receipt shell
     "/static/js/tailwind.js",
     "/static/js/alpine.js",
     "/static/js/dexie.js",
-    "/static/js/signature_pad.js", // Ensure this exists in your static/js folder
-    "/static/js/html2pdf.bundle.min.js", // <--- ADDED: Critical for saving PDF offline
     "/static/css/input.css",
     "/static/manifest.json",
-    "/static/img/icon-192x192.png",
+    "/static/img/icon-192.png",
     "/static/img/icon-512x512.png",
     "https://unpkg.com/htmx.org@1.9.10",
-    "https://unpkg.com/dexie@latest/dist/dexie.js", // Added for receipt.html
     "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js",
     "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js",
     "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
 ];
 
-// Database init remains the same
 const db = new Dexie("QuikFlo_Offline");
 db.version(4).stores({
     outbox: "++id, type, action, url, data, timestamp",
@@ -48,7 +43,7 @@ self.addEventListener("install", event => {
             Promise.allSettled(
                 ASSETS_TO_CACHE.map(url => 
                     cache.add(new Request(url, { cache: "reload" })).catch(err => 
-                        console.warn(`[SW] Pre-cache skip: ${url}`, err)
+                        console.warn(`[SW] Pre-cache skip: ${url}`)
                     )
                 )
             )
@@ -75,34 +70,46 @@ self.addEventListener("fetch", event => {
     const isHtmx = event.request.headers.get("HX-Request") === "true";
     const isNavigation = event.request.mode === "navigate" || isHtmx;
 
-    // Handle Static Assets (Optimized caching)
+    // 1. Static Assets & Fonts (Cache-First)
     if (
-        (url.origin === self.location.origin && (url.pathname.includes("/static/") || url.pathname.includes("/uploads/"))) ||
-        url.host.includes("fonts.googleapis.com") ||
-        url.host.includes("fonts.gstatic.com") ||
-        url.host.includes("unpkg.com") || // <--- ADDED: Cache Dexie from unpkg
-        url.host.includes("cdnjs.cloudflare.com") // <--- ADDED: Cache QR and PDF libs
+        (url.origin === self.location.origin && (url.pathname.includes('/static/') || url.pathname.includes('/uploads/'))) ||
+        url.host.includes('fonts.googleapis.com') ||
+        url.host.includes('fonts.gstatic.com')
     ) {
         event.respondWith(
             caches.match(event.request).then(cached => {
-                const fetched = fetch(event.request).then(response => {
-                    if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(event.request, response.clone()));
+                return cached || fetch(event.request).then(response => {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
                     return response;
-                }).catch(() => null);
-                return cached || fetched;
+                });
             })
         );
         return;
     }
 
+    // 2. Navigation & API (Network-First with Fallbacks)
     event.respondWith((async () => {
         try {
             const networkResponse = await fetch(event.request, { credentials: "include" });
 
-            if (networkResponse.redirected && networkResponse.url.includes("/login") && isNavigation) {
-                return caches.match(OFFLINE_URL);
+            if (networkResponse.redirected && networkResponse.url.includes("/login")) {
+                if (isNavigation) return caches.match(OFFLINE_URL);
             }
 
+            // Cache 3rd party script CDNs
+            if (networkResponse.ok && (url.host.includes("unpkg.com") || url.host.includes("cdnjs.cloudflare.com"))) {
+                const cache = await caches.open(CACHE_NAME);
+                cache.put(event.request, networkResponse.clone());
+            }
+
+            // Save Full Navigation pages in Cache API
+            if (event.request.mode === "navigate" && networkResponse.ok) {
+                const cache = await caches.open(CACHE_NAME);
+                cache.put(event.request, networkResponse.clone());
+            }
+
+            // Save HTMX partials in Dexie
             if (isHtmx && networkResponse.ok) {
                 const text = await networkResponse.clone().text();
                 await db.pages.put({ url: event.request.url, content: text });
@@ -110,18 +117,13 @@ self.addEventListener("fetch", event => {
 
             return networkResponse;
         } catch (err) {
-            // Check cache for the requested URL
-            const cachedResponse = await caches.match(event.request);
-            if (cachedResponse) return cachedResponse;
-
-            // SPECIAL CASE: Redirect any receipt view request to the offline shell when disconnected
-            if (isNavigation && url.pathname.includes("/receipt/")) {
-                return caches.match("/invoices/receipt/offline");
-            }
+            const cached = await caches.match(event.request);
+            if (cached) return cached;
 
             if (isNavigation) {
                 const page = await db.pages.get(event.request.url);
-                return page ? new Response(page.content, { headers: { "Content-Type": "text/html; charset=utf-8" } }) : caches.match(OFFLINE_URL);
+                if (page) return new Response(page.content, { headers: { "Content-Type": "text/html" } });
+                return caches.match(OFFLINE_URL);
             }
 
             return new Response("Offline Mode", { status: 503 });
@@ -129,47 +131,43 @@ self.addEventListener("fetch", event => {
     })());
 });
 
-// Process Outbox (Your existing sync logic)
 async function processOutbox() {
     const pending = await db.outbox.toArray();
     if (!pending.length) return;
-    
+
     broadcast({ type: "SYNC_START", count: pending.length });
-    
+
     for (const item of pending) {
         try {
-            // Optimized endpoint logic
-            let endpoint = item.url || (item.type === "invoice" ? "/invoices/add_invoice" : "/customers/add_api");
-            
+            let endpoint = item.url || (item.type === "invoice" ? "/invoices/create_api" : "/customers/add_api");
+            if (item.type === "signature") endpoint = `/invoices/save_signature/${item.data.invoice_id}`;
+
             const res = await fetch(endpoint, {
                 method: "POST",
-                headers: { 
-                    "Content-Type": "application/json", 
-                    "X-Requested-With": "XMLHttpRequest" 
-                },
+                headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
                 body: JSON.stringify(item.data),
                 credentials: "include"
             });
-
             if (res.ok) await db.outbox.delete(item.id);
             else if ([401, 403].includes(res.status)) break;
         } catch (err) { break; }
     }
-    
+
     const remaining = await db.outbox.count();
-    broadcast({ 
-        type: remaining === 0 ? "SYNC_COMPLETED" : "SYNC_PARTIAL", 
-        count: pending.length - remaining 
-    });
+    broadcast({ type: remaining === 0 ? "SYNC_COMPLETED" : "SYNC_PARTIAL", count: pending.length - remaining });
 }
 
-self.addEventListener("sync", event => { if (event.tag === "sync-outbox") event.waitUntil(processOutbox()); });
+self.addEventListener("sync", event => {
+    if (event.tag === "sync-outbox") event.waitUntil(processOutbox());
+});
+
 self.addEventListener("message", event => {
     if (event.data?.type === "FORCE_SYNC") event.waitUntil(processOutbox());
     if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-async function broadcast(msg) {
-    const clients = await self.clients.matchAll();
-    clients.forEach(client => client.postMessage(msg));
+function broadcast(msg) {
+    self.clients.matchAll().then(clients => {
+        clients.forEach(client => client.postMessage(msg));
+    });
 }

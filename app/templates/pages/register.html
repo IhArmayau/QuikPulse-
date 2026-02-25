@@ -63,8 +63,9 @@ document.addEventListener('DOMContentLoaded', function() {
         {% if messages %}
             {% for category, message in messages %}
                 Swal.fire({
-                    icon: '{{ "success" if category == "success" else "error" }}',
-                    title: '{{ "SYSTEM DEPLOYED" if category == "success" else "INIT ERROR" }}',
+                    // UPDATED: Now supports 'info' and 'success' categories as green/blue positive alerts
+                    icon: '{{ "success" if category in ["success", "info"] else "error" }}',
+                    title: '{{ "SYSTEM DEPLOYED" if category in ["success", "info"] else "INIT ERROR" }}',
                     text: '{{ message }}',
                     confirmButtonColor: '#4f46e5',
                     background: '#ffffff',

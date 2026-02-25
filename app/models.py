@@ -53,15 +53,14 @@ class BroadcastRead(db.Model):
 class Organization(db.Model):
     __tablename__ = 'organization'
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(150), unique=True, nullable=False)
+    # CHANGED: unique set to False to allow multiple businesses with the same name
+    name = db.Column(db.String(150), unique=False, nullable=False)
     slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
-    
-    # Updated for Cloudinary URLs
-    logo_path = db.Column(db.String(500), nullable=True) 
-    cac_path = db.Column(db.String(500), nullable=True) 
-    
+
+    logo_path = db.Column(db.String(500), nullable=True)
+    cac_path = db.Column(db.String(500), nullable=True)
     primary_color = db.Column(db.String(10), default="#4f46e5")
     address = db.Column(db.Text, nullable=True)
     phone = db.Column(db.String(50), nullable=True)
@@ -126,7 +125,7 @@ class User(db.Model, UserMixin):
     subscription_end = db.Column(db.DateTime, nullable=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
-    
+
     branch = db.relationship('Branch', backref='staff', lazy='selectin', foreign_keys=[branch_id])
     stock_logs = db.relationship('StockLog', backref='user', lazy='selectin')
     sync_logs = db.relationship('DeviceSyncLog', backref='user', lazy='selectin')
@@ -206,10 +205,7 @@ class SubscriptionRequest(db.Model):
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     plan_id = db.Column(db.Integer, db.ForeignKey('plan.id'), nullable=False)
-    
-    # Updated to store long Cloudinary URLs
-    proof_img = db.Column(db.String(500), nullable=True) 
-    
+    proof_img = db.Column(db.String(500), nullable=True)
     status = db.Column(db.String(20), default="Pending")
     request_date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     plan = db.relationship('Plan', backref='subscription_requests')
@@ -240,10 +236,7 @@ class ProductImage(db.Model):
     __tablename__ = 'product_image'
     id = db.Column(db.Integer, primary_key=True)
     product_id = db.Column(db.Integer, db.ForeignKey('product.id'), nullable=False)
-    
-    # Updated to store long Cloudinary URLs
-    image_path = db.Column(db.String(500), nullable=False) 
-    
+    image_path = db.Column(db.String(500), nullable=False)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
 class Review(db.Model):
