@@ -7,3 +7,6 @@ flask_session/
 *.db
 dump.rdb
 flask_session/
+flask_session/
+__pycache__/
+*.pyc
