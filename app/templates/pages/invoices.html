@@ -82,7 +82,7 @@
                     </div>
                 </form>
                 {% endif %}
-                <button onclick="toggleModal('invoiceModal')" class="flex-1 lg:flex-none bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-0.5 transition-all flex justify-center items-center gap-3 uppercase text-[11px] tracking-widest">
+                <button type="button" onclick="toggleModal('invoiceModal')" class="flex-1 lg:flex-none bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-0.5 transition-all flex justify-center items-center gap-3 uppercase text-[11px] tracking-widest">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                     New Transaction
                 </button>
@@ -208,7 +208,7 @@
                 <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Terminal Transaction</h3>
                 <p class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-1">Live POS Interface &bull; {{ current_user.username }}</p>
             </div>
-            <button onclick="toggleModal('invoiceModal')" class="w-12 h-12 flex items-center justify-center bg-slate-50 dark:bg-slate-800 rounded-full text-slate-400 hover:text-rose-500 transition-all">✕</button>
+            <button type="button" onclick="toggleModal('invoiceModal')" class="w-12 h-12 flex items-center justify-center bg-slate-50 dark:bg-slate-800 rounded-full text-slate-400 hover:text-rose-500 transition-all">✕</button>
         </div>
 
         <form id="invoiceForm" onsubmit="onFormSubmit(event)" class="overflow-y-auto custom-scrollbar">
@@ -354,7 +354,6 @@
 
         console.log(`Attempting to sync ${queue.length} offline transactions...`);
         
-        // We sync one by one to ensure database integrity
         const remainingQueue = [];
         let successCount = 0;
 
@@ -392,15 +391,18 @@
     // Listen for network restoration
     window.addEventListener('online', syncOfflineTransactions);
 
-    // Initial check on load
-    window.addEventListener('load', () => {
+    // Initial check on load - Robust initialization
+    document.addEventListener('DOMContentLoaded', () => {
         if (navigator.onLine) syncOfflineTransactions();
     });
 
-    function toggleModal(id) {
+    // Make toggleModal globally available and robust
+    window.toggleModal = function(id) {
         const modal = document.getElementById(id);
-        if(modal) modal.classList.toggle('hidden');
-    }
+        if(modal) {
+            modal.classList.toggle('hidden');
+        }
+    };
 
     async function generateRobustQR(container, text) {
         container.innerHTML = "";
@@ -476,31 +478,42 @@
     async function onFormSubmit(event) {
         event.preventDefault();
         const items = [];
+        let subtotal = 0;
+        
         document.querySelectorAll('.line-item-row').forEach(row => {
             const pId = row.querySelector('.product-id-hidden').value;
             const pName = row.querySelector('.product-search-input').value;
             const qty = parseInt(row.querySelector('.qty-input').value);
             const price = parseFloat(row.querySelector('.price-input').value);
-            if (pId && qty > 0) items.push({ product_id: pId, product_name: pName, qty, price });
+            if (pId && qty > 0) {
+                items.push({ product_id: pId, product_name: pName, qty, price });
+                subtotal += (qty * price);
+            }
         });
 
         if (items.length === 0) return QuikFloAlert.fire({ icon: 'warning', title: 'Empty Cart' });
 
         const activeBranchId = new URLSearchParams(window.location.search).get('branch_id');
+        const grandTotal = subtotal * (1 + (ORG_TAX_RATE / 100));
+
         const invoiceData = {
+            invoice_number: "OFFLINE-" + Math.floor(1000 + Math.random() * 9000),
             customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
             customer_id: document.getElementById('selectedCustomerId').value || null,
             is_paid: document.getElementById('is_paid_input').value === "true",
             payment_method: document.getElementById('payment_method_input').value,
             branch_id: activeBranchId,
             items: items,
+            total: grandTotal,
             date: new Date().toISOString()
         };
+
+        // Save to specific key for receipt.html to read immediately
+        localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
 
         if (!navigator.onLine) {
             appendOfflineRowToTable(invoiceData);
             
-            // Queue system
             const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
             queue.push(invoiceData);
             localStorage.setItem('pos_sync_queue', JSON.stringify(queue));
@@ -510,13 +523,13 @@
             QuikFloAlert.fire({ 
                 icon: 'info', 
                 title: 'OFFLINE SUCCESS', 
-                text: 'Transaction cached. It will sync automatically when internet returns.',
+                text: 'Transaction cached locally. Print receipt?',
                 showCancelButton: true,
                 confirmButtonText: 'Print Receipt',
                 cancelButtonText: 'Close'
             }).then((choice) => {
                 if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank");
-                window.location.reload();
+                else window.location.reload();
             });
             return;
         }
@@ -578,13 +591,11 @@
 
     function appendOfflineRowToTable(data) {
         const desktopTable = document.getElementById('invoiceTableBody');
-        const sub = data.items.reduce((sum, i) => sum + (i.qty * i.price), 0);
-        const total = sub * (1 + (ORG_TAX_RATE / 100));
         const row = `
             <tr class="bg-amber-50/30 dark:bg-amber-900/10">
                 <td class="px-8 py-7 font-mono font-black text-amber-600">#OFFLINE</td>
                 <td class="px-8 py-7 font-black uppercase text-xs dark:text-slate-300">Pending Local Sync</td>
-                <td class="px-8 py-7 font-black text-xl dark:text-white">₦${total.toLocaleString()}</td>
+                <td class="px-8 py-7 font-black text-xl dark:text-white">₦${data.total.toLocaleString()}</td>
                 <td class="px-8 py-7 text-right italic text-slate-400">Cached</td>
             </tr>`;
         if (desktopTable) desktopTable.insertAdjacentHTML('afterbegin', row);
