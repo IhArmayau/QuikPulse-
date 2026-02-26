@@ -9,143 +9,143 @@
 <style>
     :root {
         --pos-width: 80mm;
-        --receipt-font: 'Plus Jakarta Sans', system-ui, sans-serif;
-        --brand-indigo: #4f46e5;
-        --bg-slate: #f8fafc;
+        --receipt-font: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+        --tech-black: #000000;
+        --slate-dark: #0f172a;
     }
 
-    /* Global UI Hiding */
+    /* SaaS Dashboard UI Hiding */
     nav, .navbar, header, .sidebar, #sidebar-wrapper, .hamburger, .menu-toggle,
     div.bg-rose-600.animate-pulse, [x-show="!isOnline"], footer {
         display: none !important;
     }
 
     body {
-        background-color: var(--bg-slate);
-        margin: 0;
-        padding: 0;
+        background-color: #f1f5f9;
+        margin: 0; padding: 0;
         font-family: var(--receipt-font);
+        color: var(--tech-black);
         -webkit-font-smoothing: antialiased;
     }
 
     .receipt-wrapper {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 80px 15px 200px 15px;
-        min-height: 100vh;
+        display: flex; flex-direction: column; align-items: center;
+        padding: 80px 15px 160px 15px; min-height: 100vh;
     }
 
     .top-nav-bar {
-        position: fixed;
-        top: 0; left: 0; right: 0;
-        height: 64px;
-        background: rgba(255, 255, 255, 0.85);
-        backdrop-filter: blur(16px);
-        display: flex;
-        align-items: center;
-        padding: 0 20px;
-        z-index: 1001;
-        border-bottom: 1px solid #e2e8f0;
+        position: fixed; top: 0; left: 0; right: 0; height: 64px;
+        background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(20px);
+        display: flex; align-items: center; padding: 0 20px; z-index: 1100;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
     }
 
     .back-link {
-        cursor: pointer;
-        color: #1e293b;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        border: 1px solid #e2e8f0;
-        background: #fff;
-        padding: 8px 16px;
-        border-radius: 10px;
-        transition: all 0.2s;
+        cursor: pointer; border: 1.5px solid #e2e8f0; background: #fff;
+        padding: 8px 16px; border-radius: 12px; font-weight: 800; font-size: 11px;
+        display: flex; align-items: center; gap: 8px;
     }
 
-    /* The Receipt Card - Centering for PDF Engine */
+    /* Receipt Card - High Tech Precision */
     .receipt-card {
         background: #ffffff !important;
         width: 100%;
         max-width: var(--pos-width);
-        padding: 10mm 6mm;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        padding: 12mm 10mm; /* Extra breathing room */
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
         border-radius: 2px;
-        color: #000;
-        box-sizing: border-box;
         position: relative;
-        margin-left: auto;
-        margin-right: auto;
     }
 
-    .currency-selector {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 24px;
-        width: 100%;
-        max-width: var(--pos-width);
+    /* Professional Logo Styling */
+    .brand-header { 
+        text-align: center; 
+        border-bottom: 3px solid var(--tech-black); 
+        padding-bottom: 20px; 
+        margin-bottom: 18px; 
     }
 
-    .currency-btn {
-        flex: 1; padding: 12px; border: 1px solid #e2e8f0; background: #fff;
-        cursor: pointer; border-radius: 10px; font-weight: 700; font-size: 11px;
-        text-transform: uppercase; transition: all 0.2s;
+    .brand-logo-img { 
+        width: auto; 
+        max-width: 48mm; 
+        max-height: 24mm; 
+        margin: 0 auto 15px auto; 
+        object-fit: contain; 
+        display: block;
+        /* High-tech clarity filter */
+        filter: contrast(1.1);
+        image-rendering: -webkit-optimize-contrast;
     }
-
-    .currency-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
-
-    .brand-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 15px; }
-    .brand-logo-img { width: auto; max-width: 55mm; max-height: 25mm; margin: 0 auto 12px auto; object-fit: contain; display: block; }
 
     .item-table { width: 100%; border-collapse: collapse; margin: 15px 0; }
     .item-table th {
-        text-align: left; border-bottom: 1.5px solid #000;
-        font-size: 11px; padding-bottom: 6px; font-weight: 900;
+        text-align: left; border-bottom: 2px solid var(--tech-black);
+        font-size: 10px; padding-bottom: 10px; font-weight: 900;
+        text-transform: uppercase; letter-spacing: 1.5px;
     }
-    .item-row td { padding: 10px 0; font-size: 13px; vertical-align: top; border-bottom: 0.5px solid #eee; }
+    .item-row td { 
+        padding: 14px 0; font-size: 13px; vertical-align: top; 
+        border-bottom: 1px solid #f1f5f9; 
+    }
 
+    /* Totals Styling */
+    .total-section { border-top: 3px solid var(--tech-black); padding-top: 15px; }
+    .total-row-main {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-top: 12px; padding-top: 12px; border-top: 2px dashed #000;
+    }
+    .total-label { font-weight: 900; font-size: 28px; letter-spacing: -1.5px; }
+    .total-amount { font-weight: 900; font-size: 28px; }
+
+    /* Modern Sticky Actions Bar */
     .sticky-actions-bar {
-        position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-        width: 92%; max-width: 420px; background: #1e293b; padding: 16px;
-        border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
-        display: flex; flex-direction: column; gap: 10px; z-index: 1000;
+        position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+        width: 90%; max-width: 420px; background: var(--slate-dark);
+        padding: 14px; border-radius: 24px; display: flex; flex-direction: column;
+        gap: 10px; z-index: 1000; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4);
     }
 
     .btn-action {
-        height: 54px; border-radius: 12px; border: none; font-weight: 700;
+        height: 54px; border-radius: 14px; border: none; font-weight: 800;
         cursor: pointer; display: flex; align-items: center; justify-content: center;
-        font-size: 12px; letter-spacing: 0.05em; transition: transform 0.1s;
+        font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
     }
 
-    #sig-canvas { width: 100%; height: 160px; touch-action: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
+    #sig-canvas { 
+        width: 100%; height: 140px; background: #fff; 
+        border: 1.5px dashed #cbd5e1; border-radius: 12px; 
+    }
+
+    .currency-btn {
+        flex: 1; padding: 10px; border: 1.5px solid #e2e8f0; background: #fff;
+        border-radius: 10px; font-weight: 800; font-size: 10px; cursor: pointer;
+    }
+    .currency-btn.active { background: #000; color: #fff; border-color: #000; }
 
     @media print {
         @page { size: 80mm auto; margin: 0; }
-        .no-print, .sticky-actions-bar, .currency-selector, .top-nav-bar, #offline-badge { display: none !important; }
-        body { background: white !important; }
-        .receipt-wrapper { padding: 0; margin: 0; display: block; }
-        .receipt-card { box-shadow: none !important; width: 80mm; padding: 4mm; margin: 0; transform: none !important; border: none; }
+        .no-print, .sticky-actions-bar, .top-nav-bar, .currency-selector { display: none !important; }
+        .receipt-card { box-shadow: none !important; width: 80mm; padding: 6mm; margin: 0; }
     }
 </style>
 
 <div class="top-nav-bar no-print">
     <button onclick="goBack()" class="back-link">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-        BACK
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        DASHBOARD
     </button>
 </div>
 
 <div class="receipt-wrapper">
-    <div class="currency-selector no-print">
-        <button class="currency-btn active" onclick="updateCurrency('₦', this)">₦ Naira</button>
+    <div class="currency-selector no-print" style="display: flex; gap: 8px; margin-bottom: 25px; width: 80mm;">
+        <button class="currency-btn active" onclick="updateCurrency('₦', this)">₦ NGN</button>
         <button class="currency-btn" onclick="updateCurrency('CFA', this)">CFA</button>
         <button class="currency-btn" onclick="updateCurrency('$', this)">$ USD</button>
     </div>
 
     <div class="receipt-card" id="receiptArea">
-        <div id="offline-badge" style="display:none; background: #000; color: #fff; text-align: center; font-size: 10px; padding: 6px; margin-bottom: 15px; font-weight: 900; border-radius: 4px;" class="no-print">
-            OFFLINE RECEIPT (SYNC PENDING)
+        <div id="offline-badge" style="display:none; background: #000; color: #fff; text-align: center; font-size: 10px; padding: 8px; margin-bottom: 15px; font-weight: 900; border-radius: 4px;" class="no-print">
+            OFFLINE RECEIPT • SYNC PENDING
         </div>
 
         <div class="brand-header">
@@ -155,23 +155,23 @@
                  crossorigin="anonymous"
                  style="{% if not (logo_base64 or (organization and organization.logo_path)) %}display:none;{% endif %}">
 
-            <h2 id="receipt-brand-name" style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1;">{{ (organization.name|upper) if organization else 'QUIKFLO STORE' }}</h2>
-            <p id="receipt-address" style="font-size: 11px; margin: 6px 0; font-weight: 600; line-height: 1.3;">{{ (organization.address) if (organization and organization.address) else "Digital Sales Receipt" }}</p>
-            <p style="font-size: 11px; font-weight: 900;">TEL: <span id="receipt-phone">{{ (organization.phone) if (organization and organization.phone) else "N/A" }}</span></p>
+            <h2 id="receipt-brand-name" style="margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -1px; line-height: 1;">{{ (organization.name|upper) if organization else 'QUIKFLO STORE' }}</h2>
+            <p id="receipt-address" style="font-size: 11px; margin: 6px 0; font-weight: 600; color: #444;">{{ organization.address if organization else "Digital Sales Terminal" }}</p>
+            <p style="font-size: 11px; font-weight: 900;">TEL: <span id="receipt-phone">{{ organization.phone if organization else "N/A" }}</span></p>
         </div>
 
-        <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 10px;">
-            <span>#<span id="receipt-invoice-number">{{ invoice.invoice_number if invoice else 'OFFLINE' }}</span></span>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 10px;">
+            <span>#<span id="receipt-invoice-number">{{ invoice.invoice_number if invoice else 'OFFLINE-POS' }}</span></span>
             <span id="receipt-date">{{ invoice.date.strftime('%d/%m/%Y %I:%M %p') if (invoice and invoice.date) else '' }}</span>
         </div>
 
-        <div style="font-size: 12px; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; font-weight: 700;">
-            CUSTOMER: <span id="receipt-customer-name" style="text-transform: uppercase;">{{ invoice.customer.name if (invoice and invoice.customer) else 'Walk-in Customer' }}</span>
+        <div style="font-size: 11px; margin-bottom: 15px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; font-weight: 700; color: #64748b; text-transform: uppercase;">
+            CLIENT: <span id="receipt-customer-name" style="color: #000;">{{ invoice.customer.name if (invoice and invoice.customer) else 'Walk-in Customer' }}</span>
         </div>
 
         <table class="item-table">
             <thead>
-                <tr><th style="width: 70%;">ITEM / DESCRIPTION</th><th style="text-align: right;">TOTAL</th></tr>
+                <tr><th style="width: 70%;">DESCRIPTION</th><th style="text-align: right;">TOTAL</th></tr>
             </thead>
             <tbody id="receipt-items-body">
                 {% if invoice %}
@@ -179,7 +179,7 @@
                 <tr class="item-row">
                     <td>
                         <span style="font-weight: 800;">{{ item.product.name }}</span><br>
-                        <small style="color: #666;">{{ item.quantity }} x <span class="curr-sym">₦</span>{{ "{:,.2f}".format(item.unit_price) }}</small>
+                        <small style="color: #64748b;">{{ item.quantity }} x <span class="curr-sym">₦</span>{{ "{:,.2f}".format(item.unit_price) }}</small>
                     </td>
                     <td style="text-align: right; font-weight: 800;"><span class="curr-sym">₦</span>{{ "{:,.2f}".format(item.subtotal) }}</td>
                 </tr>
@@ -188,60 +188,59 @@
             </tbody>
         </table>
 
-        <div style="border-top: 2px solid #000; padding-top: 12px;">
-            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px;">
-                <span>Subtotal</span>
+        <div class="total-section">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
+                <span style="color: #64748b;">Subtotal</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-subtotal">{{ "{:,.2f}".format(invoice.total - (invoice.tax_amount or 0)) if (invoice and invoice.total) else '0.00' }}</span></span>
             </div>
-            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
-                <span>Tax (<span id="receipt-tax-rate">{{ (invoice.tax_rate if invoice else organization.tax_rate) if (invoice or organization) else 0 }}</span>%)</span>
+            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 8px;">
+                <span style="color: #64748b;">Tax (<span id="receipt-tax-rate">{{ (invoice.tax_rate if invoice else organization.tax_rate) if (invoice or organization) else 0 }}</span>%)</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-tax-amount">{{ "{:,.2f}".format(invoice.tax_amount or 0) if (invoice and invoice.tax_amount) else '0.00' }}</span></span>
             </div>
 
-            <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: 24px; border-top: 2px dashed #000; padding-top: 10px;">
-                <span>TOTAL</span>
-                <span><span class="curr-sym">₦</span><span id="receipt-total">{{ "{:,.2f}".format(invoice.total) if (invoice and invoice.total) else '0.00' }}</span></span>
+            <div class="total-row-main">
+                <span class="total-label">TOTAL</span>
+                <span class="total-amount"><span class="curr-sym">₦</span><span id="receipt-total">{{ "{:,.2f}".format(invoice.total) if (invoice and invoice.total) else '0.00' }}</span></span>
             </div>
 
             {% if total_savings and total_savings > 0 %}
-            <div style="text-align: center; font-size: 11px; margin-top: 12px; color: #15803d; font-weight: 900; background: #f0fdf4; padding: 6px; border-radius: 4px; border: 1px dashed #bbf7d0;">
-                🎉 SAVINGS: <span class="curr-sym">₦</span><span id="receipt-savings">{{ "{:,.2f}".format(total_savings) }}</span>
+            <div style="text-align: center; font-size: 11px; margin-top: 15px; color: #16a34a; font-weight: 900; background: #f0fdf4; padding: 10px; border-radius: 8px; border: 1px dashed #bbf7d0;">
+                🎉 SAVED: <span class="curr-sym">₦</span><span id="receipt-savings">{{ "{:,.2f}".format(total_savings) }}</span>
             </div>
             {% endif %}
 
-            <p style="font-size: 11px; margin: 15px 0 8px 0; text-align: center; font-weight: 800; text-transform: uppercase;">
-                Payment: <span id="receipt-payment-method">{{ invoice.payment_method if invoice else 'Cash' }}</span>
-                (<span id="receipt-status">{{ invoice.status if invoice else 'Paid' }}</span>)
-            </p>
+            <div style="font-size: 11px; margin-top: 15px; text-align: center; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #64748b;">
+                Pay: <span id="receipt-payment-method" style="color:#000;">{{ invoice.payment_method if invoice else 'Cash' }}</span>
+                • <span id="receipt-status" style="color:#000;">{{ invoice.status if invoice else 'Paid' }}</span>
+            </div>
         </div>
 
-        <div style="text-align: center; margin-top: 20px;">
+        <div style="text-align: center; margin-top: 30px;">
             <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
-                 style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
+                 style="max-width: 150px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 2px solid #000;" crossorigin="anonymous">
 
-            <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
+            <div id="sig-pad-box" style="display: none; padding: 10px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
-                <div style="display: flex; gap: 8px; margin-top: 12px;">
+                <div style="display: flex; gap: 8px; margin-top: 10px;">
                     <button onclick="clearSig()" class="currency-btn" style="flex:1">Clear</button>
-                    <button onclick="saveSignature()" class="currency-btn active" style="flex:2">Use Signature</button>
+                    <button onclick="saveSignature()" class="currency-btn active" style="flex:2">Confirm Sig</button>
                 </div>
             </div>
-            <p style="font-size: 10px; margin-top: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px;">Authorized Signature</p>
+            <p style="font-size: 10px; margin-top: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px;">Authorized Signature</p>
         </div>
 
-        <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            <div id="qrcode-container" style="display: flex; justify-content: center; margin: 0 auto; padding: 10px; background: white; width: fit-content; border: 1px solid #f1f5f9; border-radius: 12px;"></div>
-            <p id="qr-text" style="font-size: 10px; margin-top: 10px; color: #64748b; font-weight: 700;">Scan to verify this invoice</p>
-            <p style="font-size: 9px; color: #cbd5e1; margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">SaaS Solution by QuikFlo</p>
+        <div style="text-align: center; margin-top: 40px; border-top: 1px solid #f1f5f9; padding-top: 25px;">
+            <div id="qrcode-container" style="display: inline-block; padding: 10px; background: white; border: 1px solid #f1f5f9; border-radius: 12px;"></div>
+            <p id="qr-text" style="font-size: 10px; margin-top: 12px; color: #94a3b8; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">Scan to Verify Transaction</p>
+            <p style="font-size: 9px; color: #cbd5e1; margin-top: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px;">Enterprise SaaS Solution • QuikFlo</p>
         </div>
     </div>
 </div>
 
 <div class="sticky-actions-bar no-print">
     <div style="display: flex; gap: 10px;">
-        <button onclick="window.print()" class="btn-action" style="background: #fff; color: #000; flex: 1.2;">
-            <svg style="margin-right: 8px" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5 1a2 2 0 0 0-2 2v1h10V3a2 2 0 0 0-2-2H5zm6 8H5a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><path d="M0 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2H2a2 2 0 0 1-2-2V7zm2.5 1a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/></svg>
-            PRINT
+        <button onclick="triggerPrint()" class="btn-action" style="background: #fff; color: #000; flex: 1.2;">
+            PRINT RECEIPT
         </button>
         <button id="pdfBtn" onclick="downloadPDF()" class="btn-action" style="background: #3b82f6; color: #fff; flex: 1;">
             SAVE PDF
@@ -306,14 +305,6 @@
                 phone: "{{ organization.phone if organization else '' }}",
                 tax_rate: "{{ organization.tax_rate if organization else 0 }}"
             }));
-        } else {
-            const cachedOrg = JSON.parse(localStorage.getItem('cached_org_info') || '{}');
-            if (cachedOrg.name) {
-                document.getElementById('receipt-brand-name').innerText = cachedOrg.name;
-                document.getElementById('receipt-address').innerText = cachedOrg.address || "Digital Receipt";
-                document.getElementById('receipt-phone').innerText = cachedOrg.phone || "N/A";
-                document.getElementById('receipt-tax-rate').innerText = cachedOrg.tax_rate || 0;
-            }
         }
 
         if (isOfflineShell) {
@@ -324,37 +315,6 @@
             if (invNum !== 'OFFLINE') generateQRCode(invNum);
         }
     });
-
-    function hydrateReceipt(data) {
-        document.getElementById('offline-badge').style.display = 'block';
-        document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
-        document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
-        document.getElementById('receipt-payment-method').innerText = data.payment_method || 'Cash';
-        document.getElementById('receipt-status').innerText = data.is_paid ? 'Paid' : 'Unpaid';
-        
-        const now = new Date();
-        document.getElementById('receipt-date').innerText = now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true});
-
-        let subtotal = 0;
-        const itemsHtml = (data.items || []).map(item => {
-            const qty = parseFloat(item.qty || 1);
-            const price = parseFloat(item.price || 0);
-            const lineTotal = qty * price;
-            subtotal += lineTotal;
-            return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || item.name}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
-        }).join('');
-
-        const taxRate = parseFloat(document.getElementById('receipt-tax-rate').innerText || 0);
-        const tax = subtotal * (taxRate / 100);
-        const total = subtotal + tax;
-
-        document.getElementById('receipt-items-body').innerHTML = itemsHtml;
-        document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('receipt-tax-amount').innerText = tax.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
-        
-        generateQRCode(data.invoice_number || 'offline');
-    }
 
     function generateQRCode(textValue) {
         const container = document.getElementById("qrcode-container");
@@ -408,34 +368,28 @@
         });
     }
 
+    function triggerPrint() { window.print(); }
+
     async function downloadPDF() {
         const btn = document.getElementById('pdfBtn');
         const offlineBadge = document.getElementById('offline-badge');
         await logoToBase64();
-        
-        btn.innerText = "PREPARING...";
-        btn.disabled = true;
-        
+        btn.innerText = "PREPARING..."; btn.disabled = true;
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
-
         const element = document.getElementById('receiptArea');
         const opt = {
             margin: 0,
-            filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
+            filename: `Receipt_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 3, useCORS: true, letterRendering: true },
-            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
+            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 10], orientation: 'portrait' }
         };
-
         try {
             await html2pdf().set(opt).from(element).save();
-        } catch (e) {
-            console.error("PDF Fail:", e);
-        } finally {
+        } catch (e) { console.error(e); } finally {
             if (wasOfflineVisible) offlineBadge.style.display = 'block';
-            btn.innerText = "SAVE PDF";
-            btn.disabled = false;
+            btn.innerText = "SAVE PDF"; btn.disabled = false;
         }
     }
 
@@ -443,45 +397,31 @@
         const btn = document.getElementById('waBtn');
         const invNum = document.getElementById('receipt-invoice-number').innerText;
         const brand = document.getElementById('receipt-brand-name').innerText;
-        const offlineBadge = document.getElementById('offline-badge');
-
-        btn.innerText = "PREPARING FILE...";
-        btn.disabled = true;
-
-        const wasOfflineVisible = (offlineBadge.style.display === 'block');
-        offlineBadge.style.display = 'none';
-
+        btn.innerText = "PREPARING..."; btn.disabled = true;
         const element = document.getElementById('receiptArea');
         const opt = {
             margin: 0,
-            filename: `Receipt_${invNum}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, useCORS: true },
-            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
+            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 10], orientation: 'portrait' }
         };
-
         try {
             const pdfBlob = await html2pdf().set(opt).from(element).output('blob');
             const file = new File([pdfBlob], `Receipt_${invNum}.pdf`, { type: 'application/pdf' });
-
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await navigator.share({
                     files: [file],
                     title: `${brand} Receipt`,
-                    text: `Attached is your receipt #${invNum} from ${brand}.`
+                    text: `Receipt #${invNum} from ${brand}.`
                 });
             } else {
                 const total = document.getElementById('receipt-total').innerText;
                 const sym = document.querySelector('.curr-sym').innerText;
-                const msg = `*${brand} Receipt*\nInvoice: ${invNum}\nTotal: ${sym}${total}\nThank you for choosing us!`;
+                const msg = `*${brand} Receipt*\nRef: ${invNum}\nTotal: ${sym}${total}`;
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
             }
-        } catch (err) {
-            console.error("Sharing failed", err);
-        } finally {
-            if (wasOfflineVisible) offlineBadge.style.display = 'block';
-            btn.innerText = "WHATSAPP CUSTOMER";
-            btn.disabled = false;
+        } catch (err) { console.error(err); } finally {
+            btn.innerText = "WHATSAPP CUSTOMER"; btn.disabled = false;
         }
     }
 </script>
