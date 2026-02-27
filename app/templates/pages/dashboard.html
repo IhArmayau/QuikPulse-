@@ -4,27 +4,78 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <style>
+    /* UI Animations & Components */
     @keyframes pulse-indigo { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); } }
     .animate-pulse-indigo { animation: pulse-indigo 2s infinite; }
-    .stat-card { background: white; border: 1px solid #f1f5f9; transition: all 0.3s ease; }
+    .stat-card { background: white; border: 1px solid #f1f5f9; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     .stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); border-color: #e0e7ff; }
     .dark .stat-card { background: #111827; border-color: #1f2937; }
     .dark .stat-card:hover { border-color: #3730a3; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
     .growth-badge { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
+    
+    /* Select2 Overrides */
     .select2-container--default .select2-selection--single { background-color: #f8fafc !important; border: 1px solid #e2e8f0 !important; border-radius: 0.75rem !important; height: 50px !important; display: flex; align-items: center; font-weight: 600 !important; }
     .dark .select2-container--default .select2-selection--single { background-color: #1f2937 !important; border: 1px solid #374151 !important; color: white !important; }
     .select2-container--default .select2-selection--single .select2-selection__rendered { color: inherit !important; padding-left: 15px !important; }
     .select2-dropdown { border-radius: 1rem !important; border: 1px solid #e2e8f0 !important; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1) !important; z-index: 9999 !important; }
     .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
+    
+    /* Custom Scoping */
     .custom-scroll::-webkit-scrollbar { width: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
     .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
     .modal-container { max-height: 92vh; overflow-y: auto; }
-    canvas { min-height: 100%; width: 100%; }
+    
+    /* Header & Layout */
+    .glass-header { position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); margin: -1rem -1rem 2rem -1rem; padding: 1.5rem 1rem; border-bottom: 1px solid transparent; transition: all 0.3s; }
+    .glass-header.scrolled { border-bottom-color: #e2e8f0; background: rgba(255,255,255,0.85); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    .dark .glass-header.scrolled { border-bottom-color: #1f2937; background: rgba(15, 23, 42, 0.85); }
+    
+    .chart-wrapper { position: relative; width: 100%; height: 100%; min-height: 250px; }
 </style>
 
 <div class="max-w-[1600px] mx-auto space-y-6 md:space-y-10 pb-10 px-4 sm:px-6" id="dashboard-root">
+    
+    {# HEADER SECTION #}
+    <div class="glass-header" id="mainHeader">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+            <div class="w-full lg:w-auto">
+                <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-tight">
+                    {{ current_user.organization.name }} <span class="text-indigo-600 dark:text-indigo-400">Pulse</span>
+                </h1>
+                <div class="flex flex-wrap items-center gap-y-2 text-slate-500 dark:text-slate-400 font-bold mt-2 text-[10px] uppercase tracking-wider">
+                    <span class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Node: <span class="text-indigo-600 dark:text-indigo-400 font-black">{{ active_branch_name or 'Consolidated' }}</span>
+                    </span>
+                    <span class="mx-3 opacity-30">|</span>
+                    <span>{{ now.strftime('%A, %b %d %Y') }}</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                <button id="syncLogBtn" x-show="pendingSyncCount > 0"
+                    {% if not pending_sync_count or pending_sync_count == 0 %}style="display: none;"{% endif %}
+                    @click="showSyncLog()"
+                    class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative" x-cloak>
+                    📦 Sync <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
+                </button>
+                {% if current_user.role == 'admin' %}
+                <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
+                    <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none shadow-sm focus:border-indigo-500">
+                        <option value="">All Branches</option>
+                        {% for branch in available_branches %}
+                        <option value="{{ branch.id }}" {% if active_branch_id == branch.id|string or active_branch_id == branch.id %}selected{% endif %}>{{ branch.name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-colors">🎯 Goal</button>
+                {% endif %}
+                <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-indigo-700 hover:-translate-y-0.5 transition-all">+ Quick Sale</button>
+            </div>
+        </div>
+    </div>
+
     {# STOREFRONT ORDER NOTIFICATION #}
     {% if pending_store_orders and pending_store_orders > 0 %}
     <div class="overflow-hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl md:rounded-[2rem] p-4 md:p-6 animate-pulse-indigo">
@@ -82,43 +133,6 @@
     </div>
     {% endif %}
 
-    {# HEADER SECTION #}
-    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-        <div class="w-full lg:w-auto">
-            <h1 class="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-slate-900 dark:text-white uppercase leading-tight">
-                {{ current_user.organization.name }} <span class="text-indigo-600 dark:text-indigo-400">Pulse</span>
-            </h1>
-            <div class="flex flex-wrap items-center gap-y-2 text-slate-500 dark:text-slate-400 font-bold mt-2 text-[10px] uppercase tracking-wider">
-                <span class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Node: <span class="text-indigo-600 dark:text-indigo-400 font-black">{{ active_branch_name or 'Consolidated' }}</span>
-                </span>
-                <span class="mx-3 opacity-30">|</span>
-                <span>{{ now.strftime('%A, %b %d %Y') }}</span>
-            </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-            <button id="syncLogBtn" x-show="pendingSyncCount > 0"
-                {% if not pending_sync_count or pending_sync_count == 0 %}style="display: none;"{% endif %}
-                @click="showSyncLog()"
-                class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative" x-cloak>
-                📦 Sync <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
-            </button>
-            {% if current_user.role == 'admin' %}
-            <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
-                <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none">
-                    <option value="">All Branches</option>
-                    {% for branch in available_branches %}
-                    <option value="{{ branch.id }}" {% if active_branch_id == branch.id|string or active_branch_id == branch.id %}selected{% endif %}>{{ branch.name }}</option>
-                    {% endfor %}
-                </select>
-            </form>
-            <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest">🎯 Goal</button>
-            {% endif %}
-            <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-0.5 transition-all">+ Quick Sale</button>
-        </div>
-    </div>
-
     {# GROWTH & RUSH ENGINE ROW #}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
         <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[2.5rem] flex items-center justify-between growth-badge text-white">
@@ -154,30 +168,37 @@
                 <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Daily Relationship Actions</p>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ url_for('main_bp.growth_hub') }}" class="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-4 py-2 rounded-xl uppercase">Marketing Suite</a>
+                <a href="{{ url_for('main_bp.growth_hub') }}" class="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-4 py-2 rounded-xl uppercase hover:bg-slate-200 transition-colors">Marketing Suite</a>
                 <span class="text-[9px] font-black bg-indigo-600 text-white px-3 py-1 rounded-full uppercase">{{ growth_leads|length if growth_leads else 0 }} Actions</span>
             </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {% if growth_leads %}
             {% for lead in growth_leads %}
             <div class="p-5 rounded-2xl border border-slate-50 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between hover:border-indigo-200 transition-all">
                 <div>
                     <span class="text-[7px] font-black uppercase px-2 py-0.5 rounded bg-{{ lead.color }}-100 text-{{ lead.color }}-600 tracking-widest">{{ lead.reason }}</span>
                     <p class="font-black text-slate-900 dark:text-white text-xs mt-2 truncate">{{ lead.name }}</p>
                 </div>
-                <button onclick="sendNudge('{{ lead.phone }}', '{{ lead.message|urlencode }}')" class="mt-4 w-full py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-[8px] font-black uppercase hover:bg-indigo-600 hover:text-white transition-all">
+                <button onclick="sendNudge('{{ lead.phone }}', '{{ lead.message|urlencode }}')" class="mt-4 w-full py-3 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-[8px] font-black uppercase hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
                     <i class="fas fa-comment-dots mr-1"></i> Engage
                 </button>
             </div>
             {% endfor %}
+            {% else %}
+            <div class="col-span-full py-10 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-2xl">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">All relationships nurtured for today</p>
+            </div>
+            {% endif %}
         </div>
     </div>
 
     {# STATS GRID #}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem]">
+        <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem] overflow-hidden relative">
             <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-2">Total Revenue</p>
             <h2 class="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tighter">₦{{ "{:,.0f}".format(total_revenue or 0) }}</h2>
+            <div class="absolute -right-2 -bottom-2 opacity-5 text-indigo-600"><i class="fas fa-chart-line fa-4x"></i></div>
         </div>
         {% if progress %}
         <div class="stat-card p-6 md:p-8 rounded-2xl md:rounded-[3rem] cursor-pointer" onclick="document.getElementById('goalModal').classList.remove('hidden')">
@@ -204,24 +225,36 @@
     {# MAIN DATA GRID #}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
         <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 md:p-10 rounded-2xl md:rounded-[3rem] border border-slate-100 dark:border-slate-800">
-            <div class="mb-8">
-                <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tight">Revenue Pulse</h3>
-                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">7-Day Performance</p>
+            <div class="mb-8 flex justify-between items-end">
+                <div>
+                    <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tight">Revenue Pulse</h3>
+                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">7-Day Performance</p>
+                </div>
+                <div class="flex gap-1">
+                    <div class="w-1 h-4 bg-indigo-100 dark:bg-slate-800 rounded-full"></div>
+                    <div class="w-1 h-6 bg-indigo-300 dark:bg-slate-700 rounded-full"></div>
+                    <div class="w-1 h-3 bg-indigo-600 dark:bg-indigo-500 rounded-full"></div>
+                </div>
             </div>
-            <div class="h-[250px] md:h-[350px]"><canvas id="salesChart"></canvas></div>
+            <div class="chart-wrapper h-[250px] md:h-[350px]">
+                <canvas id="salesChart"></canvas>
+            </div>
         </div>
 
-        <div class="bg-slate-900 p-6 md:p-8 rounded-2xl md:rounded-[3rem] text-white flex flex-col">
+        <div class="bg-slate-900 p-6 md:p-8 rounded-2xl md:rounded-[3rem] text-white flex flex-col shadow-2xl">
             <div class="flex justify-between items-center mb-8">
                 <h3 class="font-black text-[10px] uppercase tracking-widest text-indigo-400">Inventory Forecast</h3>
                 <span class="px-2 py-1 bg-white/5 rounded text-[8px] font-black text-slate-400 uppercase">AI Estimate</span>
             </div>
             <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4 max-h-[400px]">
                 {% if not forecast_data %}
-                <div class="text-center py-20"><p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data</p></div>
+                <div class="text-center py-20">
+                    <div class="mb-4 opacity-10"><i class="fas fa-robot fa-3x"></i></div>
+                    <p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data for AI</p>
+                </div>
                 {% else %}
                 {% for item in forecast_data %}
-                <div class="bg-white/5 border border-white/5 p-4 rounded-xl">
+                <div class="bg-white/5 border border-white/5 p-4 rounded-xl hover:bg-white/10 transition-colors">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-[11px] font-black uppercase truncate pr-2">{{ item.product.name }}</span>
                         <span class="text-[7px] font-black px-1.5 py-0.5 rounded uppercase {% if item.status == 'Critical' %}bg-rose-500/20 text-rose-400{% else %}bg-emerald-500/20 text-emerald-400{% endif %}">{{ item.status }}</span>
@@ -279,6 +312,8 @@
                     <span class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-2 py-1 rounded-md whitespace-nowrap">{{ sold }} sold</span>
                 </div>
                 {% endfor %}
+                {% else %}
+                <p class="text-center py-10 text-[10px] font-black text-slate-300 uppercase italic">No sales recorded yet</p>
                 {% endif %}
             </div>
         </div>
@@ -286,13 +321,15 @@
         {# Delivery Stats #}
         <div class="bg-white dark:bg-slate-900 rounded-2xl md:rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-6 flex flex-col items-center justify-center">
             <h3 class="font-black text-slate-900 dark:text-white text-[10px] uppercase tracking-widest mb-6">Delivery Analytics</h3>
-            <div class="h-[180px] w-full relative"><canvas id="statusChart"></canvas></div>
+            <div class="chart-wrapper h-[180px]">
+                <canvas id="statusChart"></canvas>
+            </div>
             <div class="mt-6 grid grid-cols-2 gap-3 w-full">
-                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-transparent hover:border-indigo-100 transition-all">
                     <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Success</p>
                     <p class="text-xs font-black text-slate-900 dark:text-white">94.2%</p>
                 </div>
-                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                <div class="text-center p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-transparent hover:border-indigo-100 transition-all">
                     <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Avg Speed</p>
                     <p class="text-xs font-black text-slate-900 dark:text-white">2.4h</p>
                 </div>
@@ -306,7 +343,7 @@
     <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl md:rounded-[2.5rem] p-6 md:p-10 shadow-2xl modal-container custom-scroll border dark:border-slate-800">
         <div class="flex justify-between items-center mb-6">
             <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Quick <span class="text-indigo-600">Sale</span></h3>
-            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="p-2 text-slate-400 hover:text-rose-500"><i class="fas fa-times fa-lg"></i></button>
+            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="p-2 text-slate-400 hover:text-rose-500 transition-colors"><i class="fas fa-times fa-lg"></i></button>
         </div>
         <form id="quickSaleForm" class="space-y-5">
             <input type="hidden" id="hiddenPrice">
@@ -331,7 +368,7 @@
             <div class="grid grid-cols-2 gap-4">
                 <div class="space-y-1.5">
                     <label class="text-[10px] font-black uppercase text-slate-400 px-1">Qty</label>
-                    <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm font-bold outline-none dark:text-white">
+                    <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-sm font-bold outline-none dark:text-white focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <div class="flex flex-col justify-end pb-1">
                     <span id="stockFeedback" class="text-[9px] font-black uppercase text-center"></span>
@@ -346,17 +383,17 @@
                 <div class="grid grid-cols-2 gap-3">
                     <label class="cursor-pointer">
                         <input type="radio" name="payment_method" value="Cash" class="hidden peer" checked>
-                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-emerald-600 peer-checked:text-white uppercase transition-all">💵 Cash</div>
+                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-emerald-600 peer-checked:text-white uppercase transition-all shadow-sm">💵 Cash</div>
                     </label>
                     <label class="cursor-pointer">
                         <input type="radio" name="payment_method" value="Transfer" class="hidden peer">
-                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-indigo-600 peer-checked:text-white uppercase transition-all">🏦 Bank</div>
+                        <div class="py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-indigo-600 peer-checked:text-white uppercase transition-all shadow-sm">🏦 Bank</div>
                     </label>
                 </div>
             </div>
             <div class="pt-2 space-y-3">
-                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Confirm Sale</button>
-                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase">Cancel</button>
+                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-indigo-700 transition-colors">Confirm Sale</button>
+                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase hover:text-slate-600 transition-colors">Cancel</button>
             </div>
         </form>
     </div>
@@ -366,34 +403,45 @@
     <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl md:rounded-[2.5rem] p-8 md:p-10 shadow-2xl border dark:border-slate-800">
         <div class="flex justify-between items-center mb-6">
             <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Set <span class="text-indigo-600">Goal</span></h3>
-            <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400"><i class="fas fa-times fa-lg"></i></button>
+            <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400 hover:text-rose-500"><i class="fas fa-times fa-lg"></i></button>
         </div>
         <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-5">
             <div class="space-y-1.5">
                 <label class="text-[10px] font-black uppercase text-slate-400 px-1">Target Amount (₦)</label>
-                <input type="number" name="target_amount" placeholder="e.g. 5000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white">
+                <input type="number" name="target_amount" placeholder="e.g. 5000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white focus:ring-2 focus:ring-indigo-500">
             </div>
             <div class="space-y-1.5">
                 <label class="text-[10px] font-black uppercase text-slate-400 px-1">End Date</label>
-                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white">
+                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-bold outline-none dark:text-white focus:ring-2 focus:ring-indigo-500">
             </div>
             <div class="pt-4 space-y-3">
-                <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg">Activate Goal</button>
-                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase">Close</button>
+                <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-indigo-700 transition-colors">Activate Goal</button>
+                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase hover:text-slate-600 transition-colors">Close</button>
             </div>
         </form>
     </div>
 </div>
 
+{# SCRIPTS #}
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-    /* ALL ORIGINAL LOGIC PRESERVED */
+    /* SHARED INSTANCES */
     window.salesChartInstance = null;
     window.statusChartInstance = null;
 
+    // Header Scroll Effect
+    window.addEventListener('scroll', () => {
+        const header = document.getElementById('mainHeader');
+        if (header) {
+            if (window.scrollY > 20) header.classList.add('scrolled');
+            else header.classList.remove('scrolled');
+        }
+    });
+
+    // 1. Marketing & Credits Logic
     async function sendNudge(phone, message) {
         if (!phone) {
             Swal.fire({ icon: 'error', title: 'Oops!', text: 'No phone number for this customer.', background: document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff', color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000' });
@@ -419,21 +467,26 @@
         });
     }
 
+    // 2. Offline Sync Manager
     const OfflineManager = {
         save: async (payload, customerName) => {
-            await db.outbox.add({ type: 'invoice', url: "{{ url_for('invoices_bp.create_api') }}", data: payload, customerName: customerName, timestamp: new Date().getTime() });
-            if (typeof updatePendingCount === 'function') updatePendingCount();
+            if (window.db) {
+                await db.outbox.add({ type: 'invoice', url: "{{ url_for('invoices_bp.create_api') }}", data: payload, customerName: customerName, timestamp: new Date().getTime() });
+                if (typeof updatePendingCount === 'function') updatePendingCount();
+            }
         }
     };
 
     window.showSyncLog = async () => {
+        if (!window.db) return;
         const outbox = await db.outbox.toArray();
         let listHtml = outbox.map((s) => `<div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-800 rounded-xl mb-2 text-left"><div><p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName || s.type}</p><p class="text-[9px] text-slate-400 uppercase">${new Date(s.timestamp).toLocaleTimeString()}</p></div><button onclick="deleteOfflineSale(${s.id})" class="text-rose-500"><i class="fas fa-trash"></i></button></div>`).join('') || '<p class="text-slate-400 italic">No pending sales.</p>';
         Swal.fire({ title: 'OFFLINE OUTBOX', html: `<div class="max-h-60 overflow-y-auto custom-scroll px-2">${listHtml}</div>`, showConfirmButton: true, confirmButtonText: 'Sync Now', confirmButtonColor: '#4f46e5' }).then((res) => { if(res.isConfirmed && typeof triggerManualSync === 'function') triggerManualSync(); });
     };
 
-    window.deleteOfflineSale = async (id) => { await db.outbox.delete(id); if (typeof updatePendingCount === 'function') updatePendingCount(); Swal.close(); showSyncLog(); };
+    window.deleteOfflineSale = async (id) => { if(window.db) await db.outbox.delete(id); if (typeof updatePendingCount === 'function') updatePendingCount(); Swal.close(); showSyncLog(); };
 
+    // 3. UI Helpers
     function dismissBroadcast(id) {
         const container = document.getElementById("broadcast-container-" + id);
         if (!container) return;
@@ -463,6 +516,7 @@
         else { feedback.innerText = "Stock OK ✅"; feedback.className = "text-[9px] font-black uppercase text-emerald-500"; submitBtn.disabled = false; submitBtn.classList.remove('opacity-50'); }
     }
 
+    // 4. Sale Submission (Online/Offline)
     async function handleQuickSaleSubmit() {
         const productId = document.getElementById('productSearch').value;
         const qty = parseInt(document.getElementById('saleQty').value);
@@ -504,30 +558,27 @@
         }
     }
 
+    // 5. Lifecycle & Charts
     function initDashboard() {
-        // Destroy existing Chart instances to prevent canvas reuse errors
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
-        
-        // Destroy Select2 to prevent multiple dropdown containers
+
         if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
         if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
 
-        // Initialize Select2
         $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
         $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
-        // Wait for next frame so CSS/DOM is settled for proper canvas sizing
         requestAnimationFrame(() => {
             const salesEl = document.getElementById('salesChart');
             const statusEl = document.getElementById('statusChart');
             const isDarkMode = document.documentElement.classList.contains('dark');
             const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-            if (salesEl && salesEl.offsetParent !== null) {
+            if (salesEl && salesEl.clientWidth > 0) {
                 const ctx = salesEl.getContext('2d');
                 const grad = ctx.createLinearGradient(0, 0, 0, 400);
-                grad.addColorStop(0, 'rgba(79, 70, 229, 0.2)');
+                grad.addColorStop(0, isDarkMode ? 'rgba(79, 70, 229, 0.4)' : 'rgba(79, 70, 229, 0.15)');
                 grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
 
                 window.salesChartInstance = new Chart(ctx, {
@@ -541,52 +592,72 @@
                             fill: true,
                             tension: 0.4,
                             borderWidth: 4,
-                            pointRadius: 2,
-                            pointBackgroundColor: '#4f46e5'
+                            // PRODUCTION REFINEMENT: STOPS LINE GROWTH ON TOUCH
+                            pointRadius: 4,
+                            pointHoverRadius: 4,           // Force same radius on touch
+                            pointHitRadius: 30,            // Large hit area for thumbs
+                            pointBackgroundColor: '#4f46e5',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2,
+                            pointHoverBorderWidth: 2,      // Keep border consistent
+                            pointHoverBackgroundColor: '#4f46e5'
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { display: false } },
+                        // INSTANT INTERACTION LOCK
+                        hover: {
+                            animationDuration: 0        // Disable hover growth animation
+                        },
+                        interaction: {
+                            mode: 'index',
+                            intersect: false            
+                        },
+                        plugins: { 
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
+                                titleColor: isDarkMode ? '#ffffff' : '#0f172a',
+                                bodyColor: isDarkMode ? '#cbd5e1' : '#475569',
+                                borderWidth: 1,
+                                borderColor: isDarkMode ? '#334155' : '#e2e8f0',
+                                padding: 12,
+                                displayColors: false
+                            }
+                        },
                         scales: {
-                            y: { grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' }, ticks: { color: chartLabelColor, font: { size: 10 } } },
-                            x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 10 } } }
+                            y: { grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' }, ticks: { color: chartLabelColor, callback: v => '₦' + v.toLocaleString() } },
+                            x: { grid: { display: false }, ticks: { color: chartLabelColor } }
                         }
                     }
                 });
             }
 
-            if (statusEl && statusEl.offsetParent !== null) {
+            if (statusEl && statusEl.clientWidth > 0) {
                 window.statusChartInstance = new Chart(statusEl, {
                     type: 'doughnut',
                     data: {
                         labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
                         datasets: [{
                             data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
-                            backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8'],
-                            borderWidth: 5,
-                            borderColor: isDarkMode ? '#111827' : '#ffffff'
+                            backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444'],
+                            borderWidth: 0,
+                            hoverOffset: 0 // Disable expansion here too
                         }]
                     },
-                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+                    options: { 
+                        responsive: true, 
+                        maintainAspectRatio: false, 
+                        cutout: '80%', 
+                        plugins: { legend: { display: false } } 
+                    }
                 });
             }
         });
     }
 
-    // HTMX Specific Trigger
-    document.addEventListener('htmx:afterSettle', function(evt) {
-        if (document.getElementById('dashboard-root')) {
-            initDashboard();
-        }
-    });
-
-    // Initial load support
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initDashboard);
-    } else {
-        initDashboard();
-    }
+    document.addEventListener('htmx:afterSettle', () => setTimeout(initDashboard, 50));
+    document.addEventListener('DOMContentLoaded', initDashboard);
 </script>
 {% endblock %}

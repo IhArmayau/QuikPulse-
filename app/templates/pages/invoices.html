@@ -230,7 +230,6 @@
                                 {% endfor %}
                             </div>
                         </div>
-
                         <div>
                             <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Payment Method</label>
                             <select id="payment_method_select" onchange="document.getElementById('payment_method_input').value = this.value" class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-500 rounded-2xl p-4 text-xs font-bold dark:text-white outline-none appearance-none">
@@ -240,7 +239,6 @@
                             </select>
                         </div>
                     </div>
-
                     <div>
                         <div class="flex justify-between items-center mb-4">
                             <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Inventory Items</h4>
@@ -282,7 +280,6 @@
                                 <span id="modal_grand_total" class="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tighter">₦0.00</span>
                             </div>
                         </div>
-
                         <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block">Transaction State</label>
                         <div class="flex bg-white dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 mb-10">
                             <button type="button" onclick="setPaid(true)" id="paidBtn" class="flex-1 py-4 rounded-xl text-[10px] font-black uppercase bg-emerald-500 text-white shadow-lg transition-all">Cleared</button>
@@ -345,17 +342,27 @@
         color: isDarkMode() ? '#f8fafc' : '#0f172a'
     });
 
-    // Wrapped in Global Init for HTMX compatibility
+    // --- HTMX & GLOBAL INITIALIZER ---
     window.initInvoicesPage = function() {
+        console.log("Invoices Logic Awakened");
         if (navigator.onLine) syncOfflineTransactions();
+        
+        // Reset POS inputs if navigating
+        const custInput = document.getElementById('custSearchInput');
+        if(custInput) custInput.value = "";
     };
 
+    // Listen for both normal load and HTMX swaps
+    document.addEventListener('DOMContentLoaded', window.initInvoicesPage);
+    document.addEventListener('htmx:afterSettle', window.initInvoicesPage);
+
+    // --- OFFLINE SYNC ---
     async function syncOfflineTransactions() {
         const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
         if (queue.length === 0) return;
         const remainingQueue = [];
         let successCount = 0;
-
+        
         for (const invoiceData of queue) {
             try {
                 const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
@@ -369,7 +376,7 @@
                 remainingQueue.push(invoiceData);
             }
         }
-
+        
         localStorage.setItem('pos_sync_queue', JSON.stringify(remainingQueue));
         if (successCount > 0) {
             QuikFloAlert.fire({ icon: 'success', title: 'SYNC COMPLETED', text: `${successCount} transactions synced.`, timer: 2000, showConfirmButton: false })
@@ -379,6 +386,7 @@
 
     window.addEventListener('online', syncOfflineTransactions);
 
+    // --- POS UTILITIES ---
     async function generateRobustQR(container, text) {
         container.innerHTML = "";
         if (typeof QRCode !== 'undefined') {
@@ -443,6 +451,7 @@
         document.getElementById('customerSelectOptions').classList.add('hidden');
     }
 
+    // --- FORM SUBMISSION ---
     async function onFormSubmit(event) {
         event.preventDefault();
         const items = [];
@@ -462,12 +471,7 @@
         if (items.length === 0) return QuikFloAlert.fire({ icon: 'warning', title: 'Empty Cart' });
 
         const urlParams = new URLSearchParams(window.location.search);
-        let activeBranchId = urlParams.get('branch_id');
-
-        if (!activeBranchId || activeBranchId === "None" || activeBranchId === "null") {
-            activeBranchId = "{{ current_user.branch_id or '' }}";
-        }
-
+        let activeBranchId = urlParams.get('branch_id') || "{{ current_user.branch_id or '' }}";
         const grandTotal = subtotal * (1 + (ORG_TAX_RATE / 100));
 
         const invoiceData = {
@@ -481,8 +485,6 @@
             total: grandTotal,
             date: new Date().toISOString()
         };
-
-        localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
 
         if (!navigator.onLine) {
             appendOfflineRowToTable(invoiceData);
@@ -503,7 +505,6 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(invoiceData)
             });
-
             const result = await response.json();
             if (response.ok) {
                 const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
@@ -540,8 +541,5 @@
         const row = `<tr class="bg-amber-50/30 dark:bg-amber-900/10"><td class="px-8 py-7 font-mono font-black text-amber-600">#OFFLINE</td><td class="px-8 py-7 font-black uppercase text-xs dark:text-slate-300">Pending Local Sync</td><td class="px-8 py-7 font-black text-xl dark:text-white">₦${data.total.toLocaleString()}</td><td class="px-8 py-7 text-right italic text-slate-400">Cached</td></tr>`;
         if (desktopTable) desktopTable.insertAdjacentHTML('afterbegin', row);
     }
-
-    // Call init on normal page load
-    document.addEventListener('DOMContentLoaded', initInvoicesPage);
 </script>
 {% endblock %}
