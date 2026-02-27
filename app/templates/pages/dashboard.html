@@ -6,33 +6,33 @@
 <style>
     @keyframes pulse-indigo { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); } }
     .animate-pulse-indigo { animation: pulse-indigo 2s infinite; }
-    
-    .stat-card { 
-        background: white; 
-        border: 1px solid #f1f5f9; 
-        transition: all 0.3s ease; 
+
+    .stat-card {
+        background: white;
+        border: 1px solid #f1f5f9;
+        transition: all 0.3s ease;
     }
     .stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); border-color: #e0e7ff; }
-    
+
     .dark .stat-card { background: #111827; border-color: #1f2937; }
     .dark .stat-card:hover { border-color: #3730a3; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
-    
+
     .growth-badge { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
-    
+
     /* Select2 Customization for Production UI */
-    .select2-container--default .select2-selection--single { 
-        background-color: #f8fafc !important; 
-        border: 1px solid #e2e8f0 !important; 
-        border-radius: 0.75rem !important; 
-        height: 50px !important; 
-        display: flex; 
+    .select2-container--default .select2-selection--single {
+        background-color: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 0.75rem !important;
+        height: 50px !important;
+        display: flex;
         align-items: center;
         font-weight: 600 !important;
     }
-    .dark .select2-container--default .select2-selection--single { 
-        background-color: #1f2937 !important; 
-        border: 1px solid #374151 !important; 
-        color: white !important; 
+    .dark .select2-container--default .select2-selection--single {
+        background-color: #1f2937 !important;
+        border: 1px solid #374151 !important;
+        color: white !important;
     }
     .select2-container--default .select2-selection--single .select2-selection__rendered { color: inherit !important; padding-left: 15px !important; }
     .select2-dropdown { border-radius: 1rem !important; border: 1px solid #e2e8f0 !important; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1) !important; z-index: 9999 !important; }
@@ -42,12 +42,15 @@
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
     .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
-    
+
     .modal-container { max-height: 92vh; overflow-y: auto; }
+
+    /* Fix to ensure charts have space during HTMX swap */
+    canvas { min-height: 100%; width: 100%; }
 </style>
 
 <div class="max-w-[1600px] mx-auto space-y-6 md:space-y-10 pb-10 px-4 sm:px-6" id="dashboard-root">
-    
+
     {# STOREFRONT ORDER NOTIFICATION #}
     {% if pending_store_orders and pending_store_orders > 0 %}
     <div class="overflow-hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl md:rounded-[2rem] p-4 md:p-6 animate-pulse-indigo">
@@ -233,7 +236,7 @@
             </div>
             <div class="h-[250px] md:h-[350px]"><canvas id="salesChart"></canvas></div>
         </div>
-        
+
         <div class="bg-slate-900 p-6 md:p-8 rounded-2xl md:rounded-[3rem] text-white flex flex-col">
             <div class="flex justify-between items-center mb-8">
                 <h3 class="font-black text-[10px] uppercase tracking-widest text-indigo-400">Inventory Forecast</h3>
@@ -501,9 +504,42 @@
 
         if (!productId || isNaN(qty) || qty <= 0) { Swal.fire({ icon: 'warning', title: 'Invalid Sale' }); return; }
 
-        const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
+        const payload = { 
+            branch_id: branchId, 
+            customer_id: customerId, 
+            is_paid: true, 
+            payment_method: payMethod, 
+            items: [{ 
+                product_id: productId, 
+                product_name: $("#productSearch option:selected").text().split('(')[0].trim(),
+                qty: qty, 
+                price: price 
+            }],
+            invoice_number: "OFFLINE-" + Math.floor(1000 + Math.random() * 9000),
+            customer_name: customerName,
+            total: qty * price,
+            date: new Date().toISOString()
+        };
 
-        if (!navigator.onLine) { await OfflineManager.save(payload, customerName); Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to sync.' }).then(() => location.reload()); return; }
+        if (!navigator.onLine) {
+            localStorage.setItem('last_pos_invoice', JSON.stringify(payload));
+            await OfflineManager.save(payload, customerName);
+            document.getElementById('quickSaleModal').classList.add('hidden');
+            
+            Swal.fire({ 
+                icon: 'success', 
+                title: 'OFFLINE SALE SAVED', 
+                html: `Invoice <b>${payload.invoice_number}</b> cached for sync.`,
+                showCancelButton: true,
+                confirmButtonText: '🖨️ Receipt',
+                cancelButtonText: 'Done',
+                confirmButtonColor: '#4f46e5'
+            }).then((choice) => {
+                if (choice.isConfirmed) { window.open("/invoices/receipt/0?offline=true", "_blank"); }
+                location.reload();
+            });
+            return;
+        }
 
         Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
         try {
@@ -522,10 +558,25 @@
                     window.location.reload();
                 });
             } else { throw new Error(result.error || "Failed"); }
-        } catch (err) { await OfflineManager.save(payload, customerName); Swal.fire({ icon: 'error', title: 'Error', text: 'Saved to sync log.' }).then(() => location.reload()); }
+        } catch (err) { 
+            localStorage.setItem('last_pos_invoice', JSON.stringify(payload));
+            await OfflineManager.save(payload, customerName); 
+            Swal.fire({ 
+                icon: 'warning', 
+                title: 'NETWORK ERROR', 
+                text: 'Network failed. Sale saved locally.',
+                showCancelButton: true,
+                confirmButtonText: '🖨️ Receipt',
+                confirmButtonColor: '#4f46e5'
+            }).then((choice) => {
+                if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank");
+                location.reload();
+            });
+        }
     }
 
     function initDashboard() {
+        // Clear existing instances and Select2 strictly
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
         if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
@@ -534,6 +585,7 @@
         $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
         $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
+        // Use requestAnimationFrame to wait until browser has calculated new DOM dimensions (fix for HTMX zero-size canvas)
         requestAnimationFrame(() => {
             const salesEl = document.getElementById('salesChart');
             const statusEl = document.getElementById('statusChart');
@@ -587,11 +639,20 @@
                     },
                     options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
                 });
-            }
+            }                                                                         
         });
     }
 
-    document.addEventListener('htmx:load', function(evt) { if (document.getElementById('dashboard-root')) { initDashboard(); } });
-    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initDashboard); } else { initDashboard(); }
-</script>
+    // Use afterSettle for HTMX as it ensures the swap is complete and visible
+    document.addEventListener('htmx:afterSettle', function(evt) { 
+        if (document.getElementById('dashboard-root')) { initDashboard(); } 
+    });
+    
+    // Initial load support
+    if (document.readyState === 'loading') { 
+        document.addEventListener('DOMContentLoaded', initDashboard); 
+    } else { 
+        initDashboard(); 
+    }
+</script>                                                                     
 {% endblock %}

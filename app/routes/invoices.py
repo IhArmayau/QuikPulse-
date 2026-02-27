@@ -17,7 +17,6 @@ def get_receipt_context(invoice_id, is_public=False):
             invoice = Invoice.query.get_or_404(invoice_id)
         else:
             invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-        
         org = Organization.query.get(invoice.org_id)
     except Exception as e:
         current_app.logger.error(f"Receipt Context Error: {e}")
@@ -52,7 +51,6 @@ def get_receipt_context(invoice_id, is_public=False):
     # 3. Logo to Base64
     logo_base64 = None
     l_path = getattr(org, 'logo_path', None)
-
     if l_path:
         if not l_path.startswith('http'):
             local_logo_path = os.path.join(current_app.root_path, 'static', 'logos', l_path)
@@ -133,12 +131,11 @@ def export_csv():
 @invoices_bp.route("/create_api", methods=["POST"])
 @login_required
 def create_api():
-    # User Guard/Limit check removed as requested
     org = Organization.query.get(current_user.org_id)
     data = request.get_json()
     if not data or not data.get('items'):
         return jsonify({"error": "No items provided"}), 400
-    
+
     target_branch_id = data.get('branch_id') or current_user.branch_id
     try:
         tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
@@ -157,8 +154,14 @@ def create_api():
         subtotal_sum = 0
         low_stock_alerts = []
         for item in data.get('items', []):
+            # Guard against invalid number inputs which cause 500 errors
+            try:
+                qty = int(item.get('qty') or 0)
+                price = float(item.get('price') or 0)
+            except (ValueError, TypeError):
+                continue
+
             product = Product.query.with_for_update().filter_by(id=item.get('product_id'), org_id=org.id).first()
-            qty, price = int(item.get('qty', 0)), float(item.get('price', 0))
 
             if product and qty > 0:
                 if product.stock_quantity < qty:
@@ -173,14 +176,15 @@ def create_api():
 
                 if product.stock_quantity <= (product.min_stock_level or 0):
                     low_stock_alerts.append({"name": product.name, "remaining": product.stock_quantity})
-        
+
         tax_amount = round(subtotal_sum * (tax_rate / 100), 2)
         new_invoice.total, new_invoice.tax_amount, new_invoice.tax_rate = subtotal_sum + tax_amount, tax_amount, tax_rate
-        
+
         db.session.commit()
         return jsonify({"status": "success", "invoice_number": new_invoice.invoice_number, "id": new_invoice.id, "low_stock_alerts": low_stock_alerts}), 201
     except Exception as e:
         db.session.rollback()
+        current_app.logger.error(f"Invoice API Error: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
 # --- SUMMARY & DEBTORS ---
@@ -198,7 +202,6 @@ def daily_summary():
     invoices_today = query.all()
     revenue = sum(float(inv.total or 0) for inv in invoices_today)
     total_cost, total_items = 0, 0
-
     for inv in invoices_today:
         for item in inv.items:
             if item.product:
