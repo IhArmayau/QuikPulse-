@@ -114,7 +114,7 @@
 
 <div class="pb-24">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        
+
         {# --- HEADER --- #}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
             <div>
@@ -174,7 +174,7 @@
         {% endif %}
 
         {# --- LIVE FLEET MAP --- #}
-        
+
         <div class="relative mb-12">
             <div id="fleet-map-container" class="shadow-2xl z-10 transition-all"></div>
             <button onclick="fitAllMarkers()" class="map-fit-btn btn-action" title="View All Pilots">🌍</button>
@@ -304,12 +304,16 @@
         state.map = L.map('fleet-map-container', { zoomControl: false, attributionControl: false }).setView([12.0022, 8.5920], 13);
         (state.isSatellite ? state.tiles.sat : state.tiles.std).addTo(state.map);
 
-        setTimeout(() => {
+        // PRODUCTION FIX: Multiple invalidation checks to ensure visibility after layout settle
+        const settleMap = () => {
             if(state.map) {
                 state.map.invalidateSize();
                 startFleetSync();
             }
-        }, 300);
+        };
+        
+        setTimeout(settleMap, 400); // Initial check
+        setTimeout(settleMap, 1000); // Fail-safe second check
     };
 
     function startFleetSync() {
@@ -456,6 +460,15 @@
         const q = document.getElementById('fleetSearch').value.toUpperCase();
         document.querySelectorAll('.delivery-row').forEach(row => { row.style.display = row.innerText.toUpperCase().includes(q) ? "" : "none"; });
     }
+
+    // PRODUCTION FIX: Ensure map resizes correctly on window change or HTMX swap
+    window.addEventListener('resize', () => {
+        if (window.fleetLiveState.map) window.fleetLiveState.map.invalidateSize();
+    });
+
+    document.addEventListener('htmx:afterSwap', () => {
+        if (document.getElementById('fleet-map-container')) initFleetMap();
+    });
 
     if (document.getElementById('fleet-map-container')) initFleetMap();
 </script>

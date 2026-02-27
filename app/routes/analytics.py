@@ -43,6 +43,7 @@ def dashboard():
             rev_query = rev_query.filter(Invoice.branch_id == branch_id)
 
         rev = rev_query.scalar() or 0
+
         exp_query = db.session.query(func.sum(Expense.amount)).filter(
             Expense.org_id == org_id,
             extract('month', Expense.date) == month,
@@ -53,6 +54,7 @@ def dashboard():
 
         exp = exp_query.scalar() or 0
         profit = rev - exp
+
         total_annual_revenue += rev
         total_annual_expenses += exp
 
@@ -137,6 +139,9 @@ def dashboard():
         'has_next': page * per_page < total_results
     }
 
+    # --- PART 5: EXPENSE HISTORY ---
+    recent_expenses = Expense.query.filter_by(org_id=org_id).order_by(Expense.date.desc()).limit(10).all()
+
     financial_summary = {
         "annual_revenue": total_annual_revenue,
         "annual_expenses": total_annual_expenses,
@@ -154,6 +159,7 @@ def dashboard():
         category_stats=category_performance,
         low_stock_items=low_stock_items,
         staff=paginated_staff,
+        recent_expenses=recent_expenses,
         pagination=pagination,
         search_query=search_query,
         current_year=year,
@@ -161,6 +167,75 @@ def dashboard():
         active_branch_id=branch_id,
         has_premium=has_premium
     )
+
+@analytics_bp.route("/add-expense", methods=['POST'])
+@login_required
+@subscription_required
+def add_expense():
+    """Record business outflow (expenses)."""
+    amount = request.form.get('amount', type=float)
+    note = request.form.get('note', '').strip()
+    
+    if not amount or amount <= 0:
+        flash("Please enter a valid expense amount.", "danger")
+        return redirect(url_for('analytics_bp.dashboard'))
+
+    try:
+        new_expense = Expense(
+            amount=amount,
+            description=note,
+            date=datetime.now(timezone.utc),
+            org_id=current_user.org_id,
+            branch_id=current_user.branch_id,
+            user_id=current_user.id
+        )
+        db.session.add(new_expense)
+        db.session.commit()
+        flash(f"Expense of ₦{amount:,.2f} recorded.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error logging expense: {str(e)}", "danger")
+
+    return redirect(url_for('analytics_bp.dashboard'))
+
+@analytics_bp.route("/edit-expense/<int:expense_id>", methods=['POST'])
+@login_required
+@subscription_required
+def edit_expense(expense_id):
+    """Modify an existing expense."""
+    expense = Expense.query.filter_by(id=expense_id, org_id=current_user.org_id).first_or_404()
+    amount = request.form.get('amount', type=float)
+    note = request.form.get('note', '').strip()
+
+    if not amount or amount <= 0:
+        flash("Invalid amount.", "danger")
+        return redirect(url_for('analytics_bp.dashboard'))
+
+    try:
+        expense.amount = amount
+        expense.description = note
+        db.session.commit()
+        flash("Expense record updated.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash("Error updating record.", "danger")
+    
+    return redirect(url_for('analytics_bp.dashboard'))
+
+@analytics_bp.route("/delete-expense/<int:expense_id>", methods=['POST'])
+@login_required
+@subscription_required
+def delete_expense(expense_id):
+    """Remove an expense record."""
+    expense = Expense.query.filter_by(id=expense_id, org_id=current_user.org_id).first_or_404()
+    try:
+        db.session.delete(expense)
+        db.session.commit()
+        flash("Expense record deleted.", "info")
+    except Exception:
+        db.session.rollback()
+        flash("System error: Could not remove record.", "warning")
+    return redirect(url_for('analytics_bp.dashboard'))
 
 @analytics_bp.route("/add-staff", methods=['POST'])
 @login_required
@@ -237,7 +312,7 @@ def export_financials():
     writer.writerow(['DATE', 'INVOICE_NO', 'CUSTOMER', 'PAYMENT', 'TOTAL', 'STATUS'])
     for inv in invoices:
         writer.writerow([inv.date.strftime('%Y-%m-%d'), inv.invoice_number,
-                        inv.customer.name if inv.customer else "Walk-in",
-                        getattr(inv, 'payment_method', 'N/A'), inv.total, inv.status])
+                         inv.customer.name if inv.customer else "Walk-in",
+                         getattr(inv, 'payment_method', 'N/A'), inv.total, inv.status])
     return Response(output.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment;filename=financials_{datetime.now().strftime('%Y%m%d')}.csv"})

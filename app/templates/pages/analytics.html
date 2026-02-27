@@ -1,27 +1,18 @@
 {% extends "base.html" %}
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <style>
-    /* Custom Scrollbar for consistent UI */
     .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
     .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
-
-    /* SweetAlert Dark Mode Support */
-    .swal2-popup {
-        border-radius: 2.5rem !important;
-        padding: 2rem !important;
-        font-family: inherit;
-    }
-    .dark .swal2-popup {
-        background: #0f172a !important;
-        color: #f8fafc !important;
-        border: 1px solid #1e293b;
-    }
+    .swal2-popup { border-radius: 2.5rem !important; padding: 2rem !important; font-family: inherit; }
+    .dark .swal2-popup { background: #0f172a !important; color: #f8fafc !important; border: 1px solid #1e293b; }
+    canvas { max-width: 100% !important; }
 </style>
 
-{# Updated: Removed min-h-screen and bg-slate-50 for Sidebar Integration. Added pb-24 for mobile nav spacer. #}
 <div class="transition-colors duration-300 pb-24">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-8 mb-12">
@@ -31,16 +22,17 @@
                 </h1>
                 <div class="flex flex-wrap items-center gap-4 mt-5">
                     <p class="text-slate-500 dark:text-slate-400 font-bold italic text-[10px] uppercase tracking-widest">Fiscal Year: {{ current_year }}</p>
-                    {% if current_user.organization.plan_name in ['Business', 'Premium'] %}
                     <a href="{{ url_for('analytics_bp.export_financials') }}" class="text-[10px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-1.5 rounded-full font-black uppercase text-slate-600 dark:text-slate-300 hover:bg-slate-900 hover:text-white transition-all shadow-sm">Export Ledger</a>
-                    {% else %}
-                    <button onclick="showUpgradeAlert()" class="text-[10px] bg-slate-100 dark:bg-slate-800 px-4 py-1.5 rounded-full font-black uppercase text-slate-400 dark:text-slate-500 cursor-not-allowed">Export Ledger (Business+)</button>
-                    {% endif %}
                 </div>
             </div>
-            <button onclick="toggleModal('addStaffModal', true)" class="w-full lg:w-auto px-10 py-5 bg-indigo-600 text-white text-[11px] font-black rounded-2xl uppercase tracking-[0.15em] shadow-2xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-1 transition-all active:scale-95">
-                + Onboard Team Member
-            </button>
+            <div class="flex flex-wrap gap-4 w-full lg:w-auto">
+                <button onclick="toggleModal('addExpenseModal', true)" class="flex-1 lg:flex-none px-10 py-5 bg-rose-600 text-white text-[11px] font-black rounded-2xl uppercase tracking-[0.15em] shadow-2xl shadow-rose-200 dark:shadow-none hover:bg-rose-700 hover:-translate-y-1 transition-all active:scale-95">
+                    - Record Expense
+                </button>
+                <button onclick="toggleModal('addStaffModal', true)" class="flex-1 lg:flex-none px-10 py-5 bg-indigo-600 text-white text-[11px] font-black rounded-2xl uppercase tracking-[0.15em] shadow-2xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-1 transition-all active:scale-95">
+                    + Onboard Team Member
+                </button>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
@@ -57,13 +49,9 @@
                 <p class="text-[10px] font-black uppercase text-indigo-400 mb-3 tracking-widest">Net Margin</p>
                 <h2 class="text-3xl xl:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">₦{{ "{:,.0f}".format(financial_summary.net_margin) }}</h2>
             </div>
-            <div class="{% if current_user.organization.plan_name == 'Premium' %}bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/50 text-rose-600{% else %}bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-400{% endif %} border p-8 rounded-[2.5rem] shadow-sm transition-all relative">
+            <div class="bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/50 text-rose-600 border p-8 rounded-[2.5rem] shadow-sm transition-all relative">
                 <p class="text-[10px] font-black uppercase mb-3 tracking-widest">Restock Capital</p>
-                {% if current_user.organization.plan_name == 'Premium' %}
                 <h2 class="text-3xl xl:text-4xl font-black tracking-tight">₦{{ "{:,.0f}".format(financial_summary.restock_estimate) }}</h2>
-                {% else %}
-                <h2 class="text-2xl font-black flex items-center gap-2 tracking-tighter">LOCKED <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"/></svg></h2>
-                {% endif %}
             </div>
         </div>
 
@@ -76,10 +64,11 @@
                             <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1">Revenue vs. Operating Expenses</p>
                         </div>
                     </div>
-                    <div class="h-[350px] md:h-[450px] w-full">
+                    <div class="h-[350px] md:h-[450px] w-full relative">
                         <canvas id="financialChart"></canvas>
                     </div>
                 </div>
+
                 <div class="space-y-6">
                     <div class="flex flex-col sm:flex-row justify-between items-center px-4 gap-4">
                         <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter">Workforce Efficiency</h3>
@@ -107,14 +96,14 @@
                                         </td>
                                         <td class="px-8 py-6">
                                             <div class="flex flex-col max-w-[150px]">
-                                                <span class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 mb-2">{% if current_user.organization.plan_name != 'Starter' %}{{ member.efficiency }}%{% else %}--%{% endif %}</span>
-                                                <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden {% if current_user.organization.plan_name == 'Starter' %}blur-[2px] opacity-30{% endif %}">
-                                                    <div class="h-full bg-indigo-600 dark:bg-indigo-500 shadow-[0_0_8px_rgba(79,70,229,0.4)]" style="width: {{ member.efficiency if current_user.organization.plan_name != 'Starter' else 50 }}%"></div>
+                                                <span class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 mb-2">{{ member.efficiency }}%</span>
+                                                <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                    <div class="h-full bg-indigo-600 dark:bg-indigo-500 shadow-[0_0_8px_rgba(79,70,229,0.4)]" style="width: {{ member.efficiency }}%"></div>
                                                 </div>
                                             </div>
                                         </td>
                                         <td class="px-8 py-6 text-right">
-                                            <form id="delete-staff-{{ member.id }}" action="{{ url_for('analytics_bp.delete_driver', driver_id=member.id) }}" method="POST">
+                                            <form id="delete-staff-{{ member.id }}" action="{{ url_for('analytics_bp.delete_driver', driver_id=member.id) }}" method="POST" class="inline">
                                                 <button type="button" onclick="confirmDecommission('{{ member.id }}', '{{ member.name or member.username }}')" class="px-5 py-2.5 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all">Deactivate</button>
                                             </form>
                                         </td>
@@ -125,15 +114,68 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="space-y-6">
+                    <div class="flex justify-between items-center px-4">
+                        <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter">Expense Ledger</h3>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden transition-all">
+                        <div class="overflow-x-auto custom-scrollbar">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800">
+                                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Date</th>
+                                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Description</th>
+                                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] text-right">Amount</th>
+                                        <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
+                                    {% for exp in recent_expenses %}
+                                    <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-all">
+                                        <td class="px-8 py-6 text-[11px] font-bold text-slate-500 dark:text-slate-400">{{ exp.date.strftime('%d %b, %Y') if exp.date else 'N/A' }}</td>
+                                        <td class="px-8 py-6">
+                                            <span class="font-black text-slate-900 dark:text-white uppercase tracking-tight text-xs">{{ exp.description }}</span>
+                                        </td>
+                                        <td class="px-8 py-6 text-right font-black text-rose-600 dark:text-rose-400 text-sm">
+                                            -₦{{ "{:,.2f}".format(exp.amount) }}
+                                        </td>
+                                        <td class="px-8 py-6 text-right flex justify-end gap-2">
+                                            <button onclick="openEditExpenseModal('{{ exp.id }}', '{{ exp.amount }}', '{{ exp.description }}')" class="p-2 text-slate-400 hover:text-indigo-600 transition-colors">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                                </svg>
+                                            </button>
+                                            <form action="{{ url_for('analytics_bp.delete_expense', expense_id=exp.id) }}" method="POST" onsubmit="return confirm('Permanently delete this record?')" class="inline">
+                                                <button type="submit" class="p-2 text-slate-400 hover:text-rose-600 transition-colors">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                    </svg>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="4" class="px-8 py-12 text-center text-[10px] font-black text-slate-300 dark:text-slate-600 uppercase italic">No recent outflows recorded</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
+
             <div class="space-y-8">
                 <div class="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm h-fit transition-all">
                     <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter mb-1">Top Categories</h3>
                     <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mb-10">Revenue Share</p>
-                    <div class="h-[300px] w-full flex items-center justify-center">
+                    <div class="h-[300px] w-full flex items-center justify-center relative">
                         <canvas id="categoryChart"></canvas>
                     </div>
                 </div>
+
                 <div class="bg-white dark:bg-slate-900 p-8 rounded-[3rem] border border-slate-200 dark:border-slate-800 shadow-sm transition-all">
                     <div class="flex items-center justify-between mb-8">
                         <h3 class="font-black text-slate-900 dark:text-white text-lg uppercase tracking-tighter italic">Low Stock</h3>
@@ -166,6 +208,7 @@
     </div>
 </div>
 
+{# MODAL: Add Staff #}
 <div id="addStaffModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[100] px-4">
     <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
@@ -197,10 +240,41 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{# MODAL: Record Expense #}
+<div id="addExpenseModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[100] px-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-2 bg-rose-600"></div>
+        <h3 class="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tighter mb-8">Record <span class="text-rose-600">Expense</span></h3>
+        <form action="{{ url_for('analytics_bp.add_expense') }}" method="POST" class="space-y-4">
+            <input type="number" step="0.01" name="amount" placeholder="Amount (₦)" class="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800 dark:text-white rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-rose-100 transition-all" required>
+            <input type="text" name="note" placeholder="What was this for? (e.g. Rent, Transport)" class="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800 dark:text-white rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-rose-100 transition-all" required>
+            <div class="flex gap-4 pt-8">
+                <button type="button" onclick="toggleModal('addExpenseModal', false)" class="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-colors hover:bg-slate-200">Cancel</button>
+                <button type="submit" class="flex-1 py-4 bg-rose-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-100 dark:shadow-none hover:bg-rose-700 transition-all">Save Outflow</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# MODAL: Edit Expense #}
+<div id="editExpenseModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[110] px-4">
+    <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
+        <h3 class="text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tighter mb-8">Update <span class="text-indigo-600">Record</span></h3>
+        <form id="editExpenseForm" method="POST" class="space-y-4">
+            <input type="number" step="0.01" name="amount" id="edit_amount" placeholder="Amount (₦)" class="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800 dark:text-white rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+            <input type="text" name="note" id="edit_note" placeholder="Description" class="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800 dark:text-white rounded-2xl text-xs font-bold outline-none focus:ring-2 ring-indigo-100 transition-all" required>
+            <div class="flex gap-4 pt-8">
+                <button type="button" onclick="toggleModal('editExpenseModal', false)" class="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-colors hover:bg-slate-200">Cancel</button>
+                <button type="submit" class="flex-1 py-4 bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100 dark:shadow-none hover:bg-indigo-700 transition-all">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
-    window.biFinancialChart = window.biFinancialChart || null;
-    window.biCategoryChart = window.biCategoryChart || null;
+    // Global variable management to prevent chart collision
+    window.charts = window.charts || {};
 
     function toggleModal(id, show) {
         const modal = document.getElementById(id);
@@ -208,14 +282,12 @@
         else modal.classList.add('hidden');
     }
 
-    function showUpgradeAlert() {
-        Swal.fire({
-            title: 'FEATURE LOCKED',
-            text: 'Detailed financial exports require a Business or Premium plan.',
-            icon: 'info',
-            confirmButtonColor: '#4f46e5',
-            confirmButtonText: 'VIEW PLANS'
-        });
+    function openEditExpenseModal(id, amount, note) {
+        const form = document.getElementById('editExpenseForm');
+        form.action = `/analytics/edit-expense/${id}`;
+        document.getElementById('edit_amount').value = amount;
+        document.getElementById('edit_note').value = note;
+        toggleModal('editExpenseModal', true);
     }
 
     function confirmDecommission(memberId, name) {
@@ -236,10 +308,20 @@
     }
 
     function initAnalyticsCharts() {
+        // Cleanup existing charts
+        if (window.charts.financial) window.charts.financial.destroy();
+        if (window.charts.category) window.charts.category.destroy();
+
+        const finCanvas = document.getElementById('financialChart');
+        const catCanvas = document.getElementById('categoryChart');
+        
+        if (!finCanvas || !catCanvas) return;
+
         const isDark = document.documentElement.classList.contains('dark');
         const gridColor = isDark ? '#1e293b' : '#f1f5f9';
         const labelColor = isDark ? '#64748b' : '#94a3b8';
 
+        // Flash Messages via SweetAlert
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -256,99 +338,78 @@
             {% endif %}
         {% endwith %}
 
-        const chartOptions = {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
-        };
+        // 1. Financial Bar Chart
+        window.charts.financial = new Chart(finCanvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: [{% for s in monthly_stats %}"{{ s.month }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [
+                    {
+                        label: 'Revenue',
+                        data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Expenses',
+                        data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                        backgroundColor: isDark ? '#334155' : '#e2e8f0',
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { grid: { color: gridColor }, ticks: { color: labelColor, font: { weight: '700', size: 10 } } },
+                    x: { grid: { display: false }, ticks: { color: labelColor, font: { weight: '700', size: 10 } } }
+                }
+            }
+        });
 
-        const finCanvas = document.getElementById('financialChart');
-        if (finCanvas) {
-            if (window.biFinancialChart) window.biFinancialChart.destroy();
-            const finCtx = finCanvas.getContext('2d');
-            window.biFinancialChart = new Chart(finCtx, {
-                type: 'bar',
-                data: {
-                    labels: [{% for s in monthly_stats %}"{{ s.month }}"{% if not loop.last %}, {% endif %}{% endfor %}],
-                    datasets: [
-                        {
-                            label: 'Revenue',
-                            data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                            backgroundColor: '#4f46e5',
-                            borderRadius: 6,
-                            barThickness: 'flex'
-                        },
-                        {
-                            label: 'Expenses',
-                            data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                            backgroundColor: isDark ? '#334155' : '#e2e8f0',
-                            borderRadius: 6,
-                            barThickness: 'flex'
-                        }
-                    ]
-                },
-                options: {
-                    ...chartOptions,
-                    scales: {
-                        y: {
-                            grid: { color: gridColor },
-                            ticks: { font: { size: 10, weight: '700' }, color: labelColor }
-                        },
-                        x: {
-                            grid: { display: false },
-                            ticks: { font: { size: 10, weight: '700' }, color: labelColor }
-                        }
+        // 2. Category Doughnut Chart
+        window.charts.category = new Chart(catCanvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: [{% for c in category_stats %}"{{ c.category }}"{% if not loop.last %}, {% endif %}{% endfor %}],
+                datasets: [{
+                    data: [{% for c in category_stats %}{{ c.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
+                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#6366f1'],
+                    borderWidth: isDark ? 4 : 2,
+                    borderColor: isDark ? '#0f172a' : '#ffffff',
+                    cutout: '75%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: { color: labelColor, font: { size: 10, weight: '800' }, padding: 20, usePointStyle: true }
                     }
                 }
-            });
-        }
-
-        const catCanvas = document.getElementById('categoryChart');
-        if (catCanvas) {
-            if (window.biCategoryChart) window.biCategoryChart.destroy();
-            const catCtx = catCanvas.getContext('2d');
-            window.biCategoryChart = new Chart(catCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: [{% for c in category_stats %}"{{ c.category }}"{% if not loop.last %}, {% endif %}{% endfor %}],
-                    datasets: [{
-                        data: [{% for c in category_stats %}{{ c.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                        backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#6366f1'],
-                        borderWidth: isDark ? 4 : 2,
-                        borderColor: isDark ? '#0f172a' : '#ffffff',
-                        cutout: '75%'
-                    }]
-                },
-                options: {
-                    ...chartOptions,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'bottom',
-                            labels: {
-                                usePointStyle: true,
-                                color: labelColor,
-                                font: { size: 9, weight: '800' },
-                                padding: 20
-                            }
-                        }
-                    }
-                }
-            });
-        }
+            }
+        });
     }
 
-    initAnalyticsCharts();
-
-    document.addEventListener('htmx:afterSwap', function(event) {
-        if (event.detail.target.id === "main-content") {
-            initAnalyticsCharts();
+    // Execution Listeners
+    document.addEventListener('DOMContentLoaded', initAnalyticsCharts);
+    
+    // Support for HTMX dynamic loading
+    document.addEventListener('htmx:afterSettle', (evt) => {
+        if (document.getElementById('financialChart')) {
+            setTimeout(initAnalyticsCharts, 100);
         }
     });
 
-    document.addEventListener('htmx:beforeRequest', function() {
-        if (window.biFinancialChart) window.biFinancialChart.destroy();
-        if (window.biCategoryChart) window.biCategoryChart.destroy();
+    // Cleanup before HTMX swaps to avoid memory leaks
+    document.addEventListener('htmx:beforeSwap', () => {
+        if (window.charts.financial) window.charts.financial.destroy();
+        if (window.charts.category) window.charts.category.destroy();
     });
 </script>
 {% endblock %}

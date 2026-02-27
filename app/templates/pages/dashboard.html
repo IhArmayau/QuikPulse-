@@ -6,51 +6,25 @@
 <style>
     @keyframes pulse-indigo { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0); } 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); } }
     .animate-pulse-indigo { animation: pulse-indigo 2s infinite; }
-
-    .stat-card {
-        background: white;
-        border: 1px solid #f1f5f9;
-        transition: all 0.3s ease;
-    }
+    .stat-card { background: white; border: 1px solid #f1f5f9; transition: all 0.3s ease; }
     .stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); border-color: #e0e7ff; }
-
     .dark .stat-card { background: #111827; border-color: #1f2937; }
     .dark .stat-card:hover { border-color: #3730a3; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
-
     .growth-badge { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
-
-    /* Select2 Customization for Production UI */
-    .select2-container--default .select2-selection--single {
-        background-color: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 0.75rem !important;
-        height: 50px !important;
-        display: flex;
-        align-items: center;
-        font-weight: 600 !important;
-    }
-    .dark .select2-container--default .select2-selection--single {
-        background-color: #1f2937 !important;
-        border: 1px solid #374151 !important;
-        color: white !important;
-    }
+    .select2-container--default .select2-selection--single { background-color: #f8fafc !important; border: 1px solid #e2e8f0 !important; border-radius: 0.75rem !important; height: 50px !important; display: flex; align-items: center; font-weight: 600 !important; }
+    .dark .select2-container--default .select2-selection--single { background-color: #1f2937 !important; border: 1px solid #374151 !important; color: white !important; }
     .select2-container--default .select2-selection--single .select2-selection__rendered { color: inherit !important; padding-left: 15px !important; }
     .select2-dropdown { border-radius: 1rem !important; border: 1px solid #e2e8f0 !important; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1) !important; z-index: 9999 !important; }
     .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
-
     .custom-scroll::-webkit-scrollbar { width: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
     .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
-
     .modal-container { max-height: 92vh; overflow-y: auto; }
-
-    /* Fix to ensure charts have space during HTMX swap */
     canvas { min-height: 100%; width: 100%; }
 </style>
 
 <div class="max-w-[1600px] mx-auto space-y-6 md:space-y-10 pb-10 px-4 sm:px-6" id="dashboard-root">
-
     {# STOREFRONT ORDER NOTIFICATION #}
     {% if pending_store_orders and pending_store_orders > 0 %}
     <div class="overflow-hidden bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl md:rounded-[2rem] p-4 md:p-6 animate-pulse-indigo">
@@ -327,7 +301,7 @@
     </div>
 </div>
 
-{# MODALS - Refined for Mobile #}
+{# MODALS #}
 <div id="quickSaleModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl md:rounded-[2.5rem] p-6 md:p-10 shadow-2xl modal-container custom-scroll border dark:border-slate-800">
         <div class="flex justify-between items-center mb-6">
@@ -416,7 +390,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-    /* ALL ORIGINAL LOGIC PRESERVED BELOW */
+    /* ALL ORIGINAL LOGIC PRESERVED */
     window.salesChartInstance = null;
     window.statusChartInstance = null;
 
@@ -434,13 +408,13 @@
             confirmButtonColor: '#4f46e5',
             background: document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff',
             color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
-        }).then(async (result) => {
+        }).then((result) => {
             if (result.isConfirmed) {
-                try {
-                    const response = await fetch("{{ url_for('main_bp.deduct_credit') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-                    if (response.ok) { window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank'); location.reload(); }
+                fetch("{{ url_for('main_bp.deduct_credit') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+                .then(res => {
+                    if (res.ok) { window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank'); location.reload(); }
                     else { Swal.fire({ icon: 'warning', title: 'Insufficient Credits' }); }
-                } catch (e) { Swal.fire({ icon: 'error', title: 'Network Error' }); }
+                });
             }
         });
     }
@@ -503,41 +477,13 @@
         const branchId = urlParams.get('branch_id');
 
         if (!productId || isNaN(qty) || qty <= 0) { Swal.fire({ icon: 'warning', title: 'Invalid Sale' }); return; }
-
-        const payload = { 
-            branch_id: branchId, 
-            customer_id: customerId, 
-            is_paid: true, 
-            payment_method: payMethod, 
-            items: [{ 
-                product_id: productId, 
-                product_name: $("#productSearch option:selected").text().split('(')[0].trim(),
-                qty: qty, 
-                price: price 
-            }],
-            invoice_number: "OFFLINE-" + Math.floor(1000 + Math.random() * 9000),
-            customer_name: customerName,
-            total: qty * price,
-            date: new Date().toISOString()
-        };
+        const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, product_name: $("#productSearch option:selected").text().split('(')[0].trim(), qty: qty, price: price }], invoice_number: "OFFLINE-" + Math.floor(1000 + Math.random() * 9000), customer_name: customerName, total: qty * price, date: new Date().toISOString() };
 
         if (!navigator.onLine) {
             localStorage.setItem('last_pos_invoice', JSON.stringify(payload));
             await OfflineManager.save(payload, customerName);
             document.getElementById('quickSaleModal').classList.add('hidden');
-            
-            Swal.fire({ 
-                icon: 'success', 
-                title: 'OFFLINE SALE SAVED', 
-                html: `Invoice <b>${payload.invoice_number}</b> cached for sync.`,
-                showCancelButton: true,
-                confirmButtonText: '🖨️ Receipt',
-                cancelButtonText: 'Done',
-                confirmButtonColor: '#4f46e5'
-            }).then((choice) => {
-                if (choice.isConfirmed) { window.open("/invoices/receipt/0?offline=true", "_blank"); }
-                location.reload();
-            });
+            Swal.fire({ icon: 'success', title: 'OFFLINE SALE SAVED', html: `Invoice <b>${payload.invoice_number}</b> cached.`, showCancelButton: true, confirmButtonText: '🖨️ Receipt', cancelButtonText: 'Done', confirmButtonColor: '#4f46e5' }).then((choice) => { if (choice.isConfirmed) { window.open("/invoices/receipt/0?offline=true", "_blank"); } location.reload(); });
             return;
         }
 
@@ -549,43 +495,29 @@
                 const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
                 let swalConfig = { icon: 'success', title: 'SALE COMPLETE', html: `Invoice <b>${result.invoice_number}</b> saved.`, showCancelButton: true, confirmButtonText: '🖨️ Receipt', cancelButtonText: 'Done', confirmButtonColor: '#4f46e5' };
                 if (sanitizedPhone.length >= 7 && customerId) { swalConfig.showDenyButton = true; swalConfig.denyButtonText = '🟢 WhatsApp'; swalConfig.denyButtonColor = '#10b981'; }
-                Swal.fire(swalConfig).then((choice) => {
-                    if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
-                    else if (choice.isDenied) {
-                        const waMsg = encodeURIComponent(`Hello ${customerName}, here is your receipt from {{ current_user.organization.name }}: ${window.location.origin}/invoices/receipt/${result.id}`);
-                        window.open(`https://wa.me/${sanitizedPhone}?text=${waMsg}`, '_blank');
-                    }
-                    window.location.reload();
-                });
+                Swal.fire(swalConfig).then((choice) => { if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); } else if (choice.isDenied) { const waMsg = encodeURIComponent(`Hello ${customerName}, here is your receipt from {{ current_user.organization.name }}: ${window.location.origin}/invoices/receipt/${result.id}`); window.open(`https://wa.me/${sanitizedPhone}?text=${waMsg}`, '_blank'); } window.location.reload(); });
             } else { throw new Error(result.error || "Failed"); }
-        } catch (err) { 
+        } catch (err) {
             localStorage.setItem('last_pos_invoice', JSON.stringify(payload));
-            await OfflineManager.save(payload, customerName); 
-            Swal.fire({ 
-                icon: 'warning', 
-                title: 'NETWORK ERROR', 
-                text: 'Network failed. Sale saved locally.',
-                showCancelButton: true,
-                confirmButtonText: '🖨️ Receipt',
-                confirmButtonColor: '#4f46e5'
-            }).then((choice) => {
-                if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank");
-                location.reload();
-            });
+            await OfflineManager.save(payload, customerName);
+            Swal.fire({ icon: 'warning', title: 'NETWORK ERROR', text: 'Network failed. Sale saved locally.', showCancelButton: true, confirmButtonText: '🖨️ Receipt', confirmButtonColor: '#4f46e5' }).then((choice) => { if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank"); location.reload(); });
         }
     }
 
     function initDashboard() {
-        // Clear existing instances and Select2 strictly
+        // Destroy existing Chart instances to prevent canvas reuse errors
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
+        
+        // Destroy Select2 to prevent multiple dropdown containers
         if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
         if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
 
+        // Initialize Select2
         $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
         $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
-        // Use requestAnimationFrame to wait until browser has calculated new DOM dimensions (fix for HTMX zero-size canvas)
+        // Wait for next frame so CSS/DOM is settled for proper canvas sizing
         requestAnimationFrame(() => {
             const salesEl = document.getElementById('salesChart');
             const statusEl = document.getElementById('statusChart');
@@ -639,20 +571,22 @@
                     },
                     options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
                 });
-            }                                                                         
+            }
         });
     }
 
-    // Use afterSettle for HTMX as it ensures the swap is complete and visible
-    document.addEventListener('htmx:afterSettle', function(evt) { 
-        if (document.getElementById('dashboard-root')) { initDashboard(); } 
+    // HTMX Specific Trigger
+    document.addEventListener('htmx:afterSettle', function(evt) {
+        if (document.getElementById('dashboard-root')) {
+            initDashboard();
+        }
     });
-    
+
     // Initial load support
-    if (document.readyState === 'loading') { 
-        document.addEventListener('DOMContentLoaded', initDashboard); 
-    } else { 
-        initDashboard(); 
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDashboard);
+    } else {
+        initDashboard();
     }
-</script>                                                                     
+</script>
 {% endblock %}

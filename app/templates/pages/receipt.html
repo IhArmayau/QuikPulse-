@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
@@ -22,69 +21,41 @@
 
     body {
         background-color: var(--bg-slate);
-        margin: 0;
-        padding: 0;
+        margin: 0; padding: 0;
         font-family: var(--receipt-font);
         -webkit-font-smoothing: antialiased;
     }
 
     .receipt-wrapper {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 80px 15px 200px 15px;
-        min-height: 100vh;
+        display: flex; flex-direction: column; align-items: center;
+        padding: 80px 15px 200px 15px; min-height: 100vh;
     }
 
     .top-nav-bar {
-        position: fixed;
-        top: 0; left: 0; right: 0;
-        height: 64px;
-        background: rgba(255, 255, 255, 0.85);
-        backdrop-filter: blur(16px);
-        display: flex;
-        align-items: center;
-        padding: 0 20px;
-        z-index: 1001;
+        position: fixed; top: 0; left: 0; right: 0;
+        height: 64px; background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(16px); display: flex;
+        align-items: center; padding: 0 20px; z-index: 1001;
         border-bottom: 1px solid #e2e8f0;
     }
 
     .back-link {
-        cursor: pointer;
-        color: #1e293b;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        border: 1px solid #e2e8f0;
-        background: #fff;
-        padding: 8px 16px;
-        border-radius: 10px;
-        transition: all 0.2s;
+        cursor: pointer; color: #1e293b; font-weight: 700; display: flex;
+        align-items: center; gap: 8px; font-size: 13px; border: 1px solid #e2e8f0;
+        background: #fff; padding: 8px 16px; border-radius: 10px; transition: all 0.2s;
     }
 
-    /* The Receipt Card */
     .receipt-card {
-        background: #ffffff !important;
-        width: 100%;
-        max-width: var(--pos-width);
-        padding: 10mm 6mm;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-        border-radius: 2px;
-        color: #000;
-        box-sizing: border-box;
-        position: relative;
-        margin-left: auto;
-        margin-right: auto;
+        background: #ffffff !important; width: 100%;
+        max-width: var(--pos-width); padding: 10mm 6mm;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-radius: 2px;
+        color: #000; box-sizing: border-box; position: relative;
+        margin-left: auto; margin-right: auto;
     }
 
     .currency-selector {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 24px;
-        width: 100%;
-        max-width: var(--pos-width);
+        display: flex; gap: 8px; margin-bottom: 24px;
+        width: 100%; max-width: var(--pos-width);
     }
 
     .currency-btn {
@@ -97,12 +68,9 @@
 
     .brand-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 15px; }
     .brand-logo-img { width: auto; max-width: 55mm; max-height: 25mm; margin: 0 auto 12px auto; object-fit: contain; display: block; }
-
+    
     .item-table { width: 100%; border-collapse: collapse; margin: 15px 0; }
-    .item-table th {
-        text-align: left; border-bottom: 1.5px solid #000;
-        font-size: 11px; padding-bottom: 6px; font-weight: 900;
-    }
+    .item-table th { text-align: left; border-bottom: 1.5px solid #000; font-size: 11px; padding-bottom: 6px; font-weight: 900; }
     .item-row td { padding: 10px 0; font-size: 13px; vertical-align: top; border-bottom: 0.5px solid #eee; }
 
     .sticky-actions-bar {
@@ -120,21 +88,15 @@
 
     #sig-canvas { width: 100%; height: 160px; touch-action: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
 
-    /* Print Overrides for Thermal Printers (80mm) */
+    /* Force QR Code Images to show in PDF */
+    #qrcode-container img { display: block !important; margin: 0 auto; }
+
     @media print {
         @page { size: 80mm auto; margin: 0; }
         html, body { height: auto; background: #fff !important; }
-        .no-print, .sticky-actions-bar, .currency-selector, .top-nav-bar, #offline-badge { 
-            display: none !important; 
-        }
+        .no-print, .sticky-actions-bar, .currency-selector, .top-nav-bar, #offline-badge { display: none !important; }
         .receipt-wrapper { padding: 0 !important; margin: 0 !important; display: block !important; }
-        .receipt-card { 
-            box-shadow: none !important; 
-            width: 80mm !important; 
-            padding: 4mm !important; 
-            margin: 0 auto !important; 
-            border: none !important; 
-        }
+        .receipt-card { box-shadow: none !important; width: 80mm !important; padding: 4mm !important; margin: 0 auto !important; border: none !important; }
     }
 </style>
 
@@ -158,12 +120,12 @@
         </div>
 
         <div class="brand-header">
-            <img id="main-logo"
-                 src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}"
-                 class="brand-logo-img"
+            <img id="main-logo" 
+                 src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}" 
+                 class="brand-logo-img" 
                  crossorigin="anonymous"
                  style="{% if not (logo_base64 or (organization and organization.logo_path)) %}display:none;{% endif %}">
-
+            
             <h2 id="receipt-brand-name" style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1;">{{ (organization.name|upper) if organization else 'QUIKFLO STORE' }}</h2>
             <p id="receipt-address" style="font-size: 11px; margin: 6px 0; font-weight: 600; line-height: 1.3;">{{ (organization.address) if (organization and organization.address) else "Digital Sales Receipt" }}</p>
             <p style="font-size: 11px; font-weight: 900;">TEL: <span id="receipt-phone">{{ (organization.phone) if (organization and organization.phone) else "N/A" }}</span></p>
@@ -227,7 +189,7 @@
         <div style="text-align: center; margin-top: 20px;">
             <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
                  style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
-
+            
             <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
@@ -239,7 +201,7 @@
         </div>
 
         <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            <div id="qrcode-container" style="display: flex; justify-content: center; margin: 0 auto; padding: 10px; background: white; width: fit-content; border: 1px solid #f1f5f9; border-radius: 12px;"></div>
+            <div id="qrcode-container" style="display: flex; justify-content: center; margin: 0 auto; padding: 10px; background: white; width: 120px; height: 120px; border: 1px solid #f1f5f9; border-radius: 12px;"></div>
             <p id="qr-text" style="font-size: 10px; margin-top: 10px; color: #64748b; font-weight: 700;">Scan to verify this invoice</p>
             <p style="font-size: 9px; color: #cbd5e1; margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">SaaS Solution by QuikFlo</p>
         </div>
@@ -252,17 +214,11 @@
             <svg style="margin-right: 8px" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5 1a2 2 0 0 0-2 2v1h10V3a2 2 0 0 0-2-2H5zm6 8H5a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><path d="M0 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2H2a2 2 0 0 1-2-2V7zm2.5 1a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z"/></svg>
             PRINT
         </button>
-        <button id="pdfBtn" onclick="downloadPDF()" class="btn-action" style="background: #3b82f6; color: #fff; flex: 1;">
-            SAVE PDF
-        </button>
+        <button id="pdfBtn" onclick="downloadPDF()" class="btn-action" style="background: #3b82f6; color: #fff; flex: 1;">SAVE PDF</button>
     </div>
-    <button id="waBtn" onclick="shareWhatsApp()" class="btn-action" style="background: #22c55e; color: #fff;">
-        WHATSAPP CUSTOMER
-    </button>
+    <button id="waBtn" onclick="shareWhatsApp()" class="btn-action" style="background: #22c55e; color: #fff;">WHATSAPP CUSTOMER</button>
     {% if not (invoice and invoice.signature) %}
-    <button id="addSigBtn" onclick="openSigPad()" class="btn-action" style="background: #6366f1; color: #fff;">
-        ADD SIGNATURE
-    </button>
+    <button id="addSigBtn" onclick="openSigPad()" class="btn-action" style="background: #6366f1; color: #fff;">ADD SIGNATURE</button>
     {% endif %}
 </div>
 
@@ -306,7 +262,7 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const isOfflineShell = urlParams.get('offline') === 'true' || "{{ 'true' if is_offline_shell else 'false' }}" === 'true';
-        
+
         const liveName = "{{ (organization.name|upper) if organization else '' }}";
         if (liveName) {
             localStorage.setItem('cached_org_info', JSON.stringify({
@@ -343,7 +299,7 @@
         
         const now = new Date();
         document.getElementById('receipt-date').innerText = now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true});
-
+        
         let subtotal = 0;
         const itemsHtml = (data.items || []).map(item => {
             const qty = parseFloat(item.qty || 1);
@@ -352,11 +308,11 @@
             subtotal += lineTotal;
             return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || item.name}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
         }).join('');
-
+        
         const taxRate = parseFloat(document.getElementById('receipt-tax-rate').innerText || 0);
         const tax = subtotal * (taxRate / 100);
         const total = subtotal + tax;
-
+        
         document.getElementById('receipt-items-body').innerHTML = itemsHtml;
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-tax-amount').innerText = tax.toLocaleString(undefined, {minimumFractionDigits: 2});
@@ -394,7 +350,7 @@
             canvas.width = canvas.offsetWidth * ratio;
             canvas.height = canvas.offsetHeight * ratio;
             canvas.getContext("2d").scale(ratio, ratio);
-            signaturePad.clear(); 
+            signaturePad.clear();
         };
         resizeCanvas();
     }
@@ -407,40 +363,42 @@
         document.getElementById('sig-img').src = dataURL;
         document.getElementById('sig-img').style.display = 'block';
         document.getElementById('sig-pad-box').style.display = 'none';
-        await db.outbox.add({ 
-            type: 'signature', 
-            data: { 
+        await db.outbox.add({
+            type: 'signature',
+            data: {
                 invoice_number: document.getElementById('receipt-invoice-number').innerText,
-                signature: dataURL 
-            }, 
-            timestamp: Date.now() 
+                signature: dataURL
+            },
+            timestamp: Date.now()
         });
     }
 
-    /* Professional Print Trigger */
     function triggerPrint() {
         const offlineBadge = document.getElementById('offline-badge');
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
-        
-        // Hide badge for the printer
         offlineBadge.style.display = 'none';
-        
         window.print();
-        
-        // Restore badge after print dialog closes
-        if (wasOfflineVisible) {
-            offlineBadge.style.display = 'block';
-        }
+        if (wasOfflineVisible) { offlineBadge.style.display = 'block'; }
+    }
+
+    /**
+     * PRODUCTION HELPER: Ensures QR and Logo are fully loaded before capturing
+     */
+    async function prepareForExport() {
+        await logoToBase64();
+        // Force a small delay to ensure QRCode.js canvas-to-img conversion is finished
+        return new Promise(resolve => setTimeout(resolve, 500));
     }
 
     async function downloadPDF() {
         const btn = document.getElementById('pdfBtn');
         const offlineBadge = document.getElementById('offline-badge');
-        await logoToBase64();
         
-        btn.innerText = "PREPARING...";
+        btn.innerText = "CAPTURING...";
         btn.disabled = true;
-        
+
+        await prepareForExport();
+
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
 
@@ -449,7 +407,7 @@
             margin: 0,
             filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 3, useCORS: true, letterRendering: true },
+            html2canvas: { scale: 3, useCORS: true, letterRendering: true, logging: false },
             jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
         };
 
@@ -469,9 +427,11 @@
         const invNum = document.getElementById('receipt-invoice-number').innerText;
         const brand = document.getElementById('receipt-brand-name').innerText;
         const offlineBadge = document.getElementById('offline-badge');
-
-        btn.innerText = "PREPARING FILE...";
+        
+        btn.innerText = "PREPARING...";
         btn.disabled = true;
+
+        await prepareForExport();
 
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
@@ -481,7 +441,7 @@
             margin: 0,
             filename: `Receipt_${invNum}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
             jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
         };
 

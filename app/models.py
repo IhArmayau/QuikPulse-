@@ -53,12 +53,10 @@ class BroadcastRead(db.Model):
 class Organization(db.Model):
     __tablename__ = 'organization'
     id = db.Column(db.Integer, primary_key=True)
-    # CHANGED: unique set to False to allow multiple businesses with the same name
     name = db.Column(db.String(150), unique=False, nullable=False)
     slug = db.Column(db.String(150), unique=True, nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
-
     logo_path = db.Column(db.String(500), nullable=True)
     cac_path = db.Column(db.String(500), nullable=True)
     primary_color = db.Column(db.String(10), default="#4f46e5")
@@ -131,6 +129,7 @@ class User(db.Model, UserMixin):
     sync_logs = db.relationship('DeviceSyncLog', backref='user', lazy='selectin')
     broadcast_reads = db.relationship('BroadcastRead', backref='user', lazy='selectin')
     user_activity_logs = db.relationship('ActivityLog', backref='user', lazy='selectin')
+    expenses = db.relationship('Expense', backref='recorded_by', lazy='selectin')
 
     def get_token(self, salt='security-token'):
         s = Serializer(current_app.config['SECRET_KEY'])
@@ -338,8 +337,10 @@ class Expense(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
-    amount = db.Column(db.Float)
-    category = db.Column(db.String(50))
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True) # Tracks who recorded it
+    amount = db.Column(db.Float, nullable=False)
+    description = db.Column(db.String(255), nullable=True) # For notes like "Rent"
+    category = db.Column(db.String(50), default="General")
     synced = db.Column(db.Boolean, default=True)
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
