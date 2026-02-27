@@ -592,27 +592,21 @@
                             fill: true,
                             tension: 0.4,
                             borderWidth: 4,
-                            // PRODUCTION REFINEMENT: STOPS LINE GROWTH ON TOUCH
+                            // PROFESSIONAL LOCK SETTINGS
                             pointRadius: 4,
-                            pointHoverRadius: 4,           // Force same radius on touch
-                            pointHitRadius: 30,            // Large hit area for thumbs
+                            pointHoverRadius: 4,           // No growth on touch
+                            pointHitRadius: 25,            // Easy touch area
                             pointBackgroundColor: '#4f46e5',
                             pointBorderColor: '#fff',
-                            pointBorderWidth: 2,
-                            pointHoverBorderWidth: 2,      // Keep border consistent
-                            pointHoverBackgroundColor: '#4f46e5'
+                            pointBorderWidth: 2
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        // INSTANT INTERACTION LOCK
-                        hover: {
-                            animationDuration: 0        // Disable hover growth animation
-                        },
                         interaction: {
                             mode: 'index',
-                            intersect: false            
+                            intersect: false               // Easier interaction
                         },
                         plugins: { 
                             legend: { display: false },
@@ -643,7 +637,7 @@
                             data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
                             backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444'],
                             borderWidth: 0,
-                            hoverOffset: 0 // Disable expansion here too
+                            hoverOffset: 0 // No expansion on doughnut either
                         }]
                     },
                     options: { 
