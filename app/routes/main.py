@@ -23,14 +23,9 @@ from app.models import (
 )
 from app.decorators import subscription_required
 from app.utils.sms_service import send_quikflo_sms
-# Fixed import to pull from __init__.py
 from app.utils import upload_to_cloudinary
 
 main_bp = Blueprint("main_bp", __name__)
-
-# --- PAYSTACK CONFIGURATION ---
-PAYSTACK_PUBLIC_KEY = os.environ.get('PAYSTACK_PUBLIC_KEY', 'pk_test_your_public_key')
-PAYSTACK_SECRET_KEY = os.environ.get('PAYSTACK_SECRET_KEY', 'sk_test_your_secret_key')
 
 # --- ACCESS CONTROL HELPERS ---
 def has_admin_privileges():
@@ -98,8 +93,8 @@ def dashboard():
     org_id = current_user.org_id
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
-    branch_id = requested_branch if user_is_admin else current_user.branch_id 
-    
+    branch_id = requested_branch if user_is_admin else current_user.branch_id
+
     def get_filters(model):
         f = [model.org_id == org_id]
         if branch_id:
@@ -219,7 +214,7 @@ def billing():
     delivery_count = Delivery.query.filter_by(org_id=current_user.org_id).count()
     return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired,
                            pending_request=pending_request, invoice_count=invoice_count,
-                           delivery_count=delivery_count, paystack_public_key=PAYSTACK_PUBLIC_KEY)
+                           delivery_count=delivery_count)
 
 @main_bp.route("/verify-payment")
 @login_required
@@ -231,7 +226,7 @@ def verify_subscription():
         flash("No reference provided.", "error")
         return redirect(url_for('main_bp.billing'))
     url = f"https://api.paystack.co/transaction/verify/{reference}"
-    headers = {"Authorization": f"Bearer {PAYSTACK_SECRET_KEY}"}
+    headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
         response = requests.get(url, headers=headers).json()
         if response['status'] and response['data']['status'] == 'success':
@@ -260,7 +255,7 @@ def verify_credits():
         return jsonify({"success": False, "message": "Missing reference"}), 400
 
     url = f"https://api.paystack.co/transaction/verify/{reference}"
-    headers = {"Authorization": f"Bearer {PAYSTACK_SECRET_KEY}"}
+    headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
         response = requests.get(url, headers=headers).json()
         if response.get('status') and response['data']['status'] == 'success':
@@ -278,9 +273,12 @@ def paystack_webhook():
     payload = request.data
     sig_header = request.headers.get('x-paystack-signature')
     if not sig_header: return "No signature", 400
-    hash_object = hmac.new(PAYSTACK_SECRET_KEY.encode('utf-8'), payload, hashlib.sha512)
+    
+    # Securely verify webhook signature using Config
+    hash_object = hmac.new(current_app.config['PAYSTACK_SECRET_KEY'].encode('utf-8'), payload, hashlib.sha512)
     expected_signature = hash_object.hexdigest()
     if sig_header != expected_signature: return "Invalid signature", 400
+    
     event = request.get_json()
     if event['event'] == 'charge.success':
         data = event['data']
@@ -295,7 +293,9 @@ def paystack_webhook():
             user.plan_id = plan.id
             user.subscription_end = new_expiry
             org = Organization.query.get(user.org_id)
-            admin_phone = "2348000000000"
+            
+            # Updated Admin Notification Contact
+            admin_phone = "+2348065395103"
             notification_msg = f"Alert! {org.name} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
             try:
                 send_quikflo_sms(org, admin_phone, notification_msg)
@@ -317,8 +317,7 @@ def growth_hub():
     vip_count = int(total_customers * 0.2)
     return render_template("pages/growth_hub.html", org=org, total_customers=total_customers,
                            debtor_count=debtor_count, vip_count=vip_count,
-                           stats={'total_credits': getattr(org, 'growth_credits', 0) or 0},
-                           paystack_public_key=PAYSTACK_PUBLIC_KEY)
+                           stats={'total_credits': getattr(org, 'growth_credits', 0) or 0})
 
 @main_bp.route("/process-bulk-sms", methods=['POST'])
 @login_required
@@ -480,15 +479,14 @@ def settings():
         org.account_name = request.form.get('account_name')
         org.sender_id = request.form.get('sender_id')
         org.rc_number = request.form.get('rc_number')
-        
+
         new_slug = request.form.get('slug', '').lower().strip().replace(' ', '-')
         if new_slug and new_slug != org.slug:
             existing_slug = Organization.query.filter(Organization.slug == new_slug, Organization.id != org.id).first()
             if not existing_slug: org.slug = new_slug
             else: flash("The network slug is already in use.", "error")
-        
+
         if request.form.get('remove_logo') == 'true': org.logo_path = None
-        # Logo Upload to Cloudinary
         if 'logo' in request.files:
             file = request.files['logo']
             if file and file.filename != '':
@@ -496,14 +494,13 @@ def settings():
                 if secure_url:
                     org.logo_path = secure_url
 
-        # CAC Document Upload to Cloudinary
         if 'cac_document' in request.files:
             cac_file = request.files['cac_document']
             if cac_file and cac_file.filename != '':
                 secure_url = upload_to_cloudinary(cac_file, folder=f"quikflo/{org.slug}/legal")
                 if secure_url:
                     org.cac_path = secure_url
-                    org.is_verified = False  # Set to false for admin re-review
+                    org.is_verified = False  
         db.session.commit()
         flash("Configuration deployed successfully.", "success")
         response = make_response(redirect(url_for('main_bp.settings')))
@@ -591,13 +588,11 @@ def deduct_credit():
         return jsonify({"success": True, "remaining_credits": org.growth_credits})
     return jsonify({"success": False, "message": "Insufficient credits"}), 402
 
-# --- SERVICE WORKER FOR PWA ---
 @main_bp.route('/sw.js')
 def serve_sw():
     """Serves the Service Worker from the root scope."""
     response = make_response(send_from_directory(current_app.static_folder, 'sw.js'))
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/'
-    # Disable caching for sw.js so updates propagate instantly in production
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response

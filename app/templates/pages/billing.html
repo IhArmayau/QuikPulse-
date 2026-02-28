@@ -4,7 +4,7 @@
 
 <div class="pb-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        
+
         {# --- HEADER SECTION --- #}
         <div class="text-center mb-12 md:mb-20">
             <h1 class="text-4xl sm:text-5xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tighter uppercase mb-6 leading-none">
@@ -81,7 +81,7 @@
                 {% set is_premium = plan.name == 'Premium' %}
                 {% set is_current = current_user.plan_id == plan.id %}
 
-                <div class="relative flex flex-col h-full transition-all duration-500 
+                <div class="relative flex flex-col h-full transition-all duration-500
                     {% if is_business %}
                         bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
                     {% elif is_premium %}
@@ -144,7 +144,7 @@
                                 amount: {{ plan.price }},
                                 plan_id: {{ plan.id }},
                                 plan_name: '{{ plan.name }}'
-                            })" 
+                            })"
                             class="w-full text-center py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.25em] transition-all transform active:scale-95 shadow-xl
                             {% if is_business %}
                                 bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20
@@ -171,7 +171,7 @@
 function initiatePaystack(data) {
     const koboAmount = data.amount * 100;
     const isDark = document.documentElement.classList.contains('dark');
-    
+
     let handler = PaystackPop.setup({
         key: '{{ paystack_public_key }}',
         email: data.email,

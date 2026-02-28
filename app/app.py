@@ -167,7 +167,9 @@ def create_app():
             'sys_config': sys_config,
             'is_impersonating': 'impersonator_id' in session,
             'maintenance_mode': sys_config.maintenance_mode if sys_config else False,
-            'pending_store_orders': pending_store_orders
+            'pending_store_orders': pending_store_orders,
+            # Production: Inject Paystack Public Key for frontend use
+            'paystack_public_key': app.config.get('PAYSTACK_PUBLIC_KEY')
         }
 
     # 7. Infrastructure Auto-Check

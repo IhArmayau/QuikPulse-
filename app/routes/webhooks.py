@@ -9,51 +9,72 @@ webhook_bp = Blueprint("webhook_bp", __name__)
 
 @webhook_bp.route("/paystack", methods=["POST"])
 def paystack_webhook():
-    secret = os.getenv('PAYSTACK_SECRET_KEY')
+    # Use current_app.config for consistent access to secrets
+    secret = current_app.config.get('PAYSTACK_SECRET_KEY')
     payload = request.get_data()
     signature = request.headers.get('x-paystack-signature')
 
     if not signature or not secret:
-        return jsonify({"status": "error"}), 400
+        current_app.logger.warning("Webhook received without signature or secret.")
+        return jsonify({"status": "error", "message": "Missing security context"}), 400
 
+    # Secure verification using HMAC-SHA512
     hash_check = hmac.new(secret.encode('utf-8'), payload, hashlib.sha512).hexdigest()
-    
-    if hash_check != signature:
-        return jsonify({"status": "error"}), 400
+
+    if not hmac.compare_digest(hash_check, signature):
+        current_app.logger.error("INVALID WEBHOOK SIGNATURE")
+        return jsonify({"status": "error", "message": "Invalid signature"}), 400
 
     data = request.get_json()
     event = data.get('event')
-    
-    # Handle successful charges and subscription creation
-    if event in ['charge.success', 'subscription.create']:
+
+    # Handle successful charges and subscription events
+    if event in ['charge.success', 'subscription.create', 'subscription.not_renewed']:
         event_data = data['data']
-        # Paystack returns plan object if it's a subscription
-        plan_code = event_data.get('plan', {}).get('plan_code')
+        # Extract plan info from metadata if plan object is empty (common in simple charges)
+        plan_id = event_data.get('metadata', {}).get('plan_id')
         email = event_data['customer']['email']
-        
-        handle_upgrade(email, plan_code)
+
+        if event == 'subscription.not_renewed':
+            handle_expiry(email)
+        else:
+            handle_upgrade(email, plan_id)
 
     return jsonify({"status": "success"}), 200
 
-def handle_upgrade(email, plan_code):
-    """Maps the Paystack plan to the Org limits and saves to DB."""
+def handle_upgrade(email, plan_id):
+    """Maps the Paystack transaction to the Org limits and saves to DB."""
+    # Lookup: Billing Email -> Owner Email
     org = Organization.query.filter_by(billing_email=email).first()
+    
     if not org:
-        # Fallback: check by owner email if billing_email isn't set
         from app.models import User
         user = User.query.filter_by(email=email).first()
         org = user.organization if user else None
 
     if org:
-        limits = get_limits_for_plan(plan_code)
-        
-        # Update Org Model (Ensure your Organization model has these fields)
-        org.subscription_plan = plan_code
-        org.max_products = limits['max_products']
-        org.max_branches = limits['max_branches']
-        org.max_staff = limits['max_staff']
-        org.has_branding_access = limits['branding']
-        org.subscription_status = 'active'
-        
+        try:
+            # Assuming get_limits_for_plan handles plan_id mapping
+            limits = get_limits_for_plan(plan_id)
+
+            # Update Organization state based on your production schema
+            org.subscription_plan = str(plan_id)
+            org.max_products = limits.get('max_products', 10)
+            org.max_branches = limits.get('max_branches', 1)
+            org.max_staff = limits.get('max_staff', 2)
+            org.has_branding_access = limits.get('branding', False)
+            org.subscription_status = 'active'
+
+            db.session.commit()
+            current_app.logger.info(f"WEBHOOK SUCCESS: {org.name} upgraded via {email}")
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f"WEBHOOK ERROR: Failed to upgrade {email}: {str(e)}")
+
+def handle_expiry(email):
+    """Gracefully handles subscription expiration."""
+    org = Organization.query.filter_by(billing_email=email).first()
+    if org:
+        org.subscription_status = 'expired'
         db.session.commit()
-        current_app.logger.info(f"SUCCESS: {org.name} upgraded to {limits['name']}")
+        current_app.logger.info(f"WEBHOOK: {org.name} subscription marked as expired.")
