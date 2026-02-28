@@ -18,35 +18,44 @@ def paystack_webhook():
         current_app.logger.warning("Webhook received without signature or secret.")
         return jsonify({"status": "error", "message": "Missing security context"}), 400
 
-    # Secure verification using HMAC-SHA512
+    # Secure verification using HMAC-SHA512 (Standard for Paystack)
     hash_check = hmac.new(secret.encode('utf-8'), payload, hashlib.sha512).hexdigest()
 
     if not hmac.compare_digest(hash_check, signature):
-        current_app.logger.error("INVALID WEBHOOK SIGNATURE")
+        current_app.logger.error("🚫 INVALID WEBHOOK SIGNATURE RECEIVED")
         return jsonify({"status": "error", "message": "Invalid signature"}), 400
 
     data = request.get_json()
     event = data.get('event')
+    event_data = data.get('data', {})
+
+    # Extract metadata (this is where we pass org_id from the frontend)
+    metadata = event_data.get('metadata', {})
+    org_id = metadata.get('org_id')
+    plan_id = metadata.get('plan_id') or event_data.get('plan', {}).get('plan_code')
+    email = event_data.get('customer', {}).get('email')
 
     # Handle successful charges and subscription events
-    if event in ['charge.success', 'subscription.create', 'subscription.not_renewed']:
-        event_data = data['data']
-        # Extract plan info from metadata if plan object is empty (common in simple charges)
-        plan_id = event_data.get('metadata', {}).get('plan_id')
-        email = event_data['customer']['email']
-
-        if event == 'subscription.not_renewed':
-            handle_expiry(email)
-        else:
-            handle_upgrade(email, plan_id)
+    if event in ['charge.success', 'subscription.create']:
+        handle_upgrade(email, plan_id, org_id)
+        
+    elif event == 'subscription.not_renewed':
+        handle_expiry(email, org_id)
 
     return jsonify({"status": "success"}), 200
 
-def handle_upgrade(email, plan_id):
+def handle_upgrade(email, plan_id, org_id=None):
     """Maps the Paystack transaction to the Org limits and saves to DB."""
-    # Lookup: Billing Email -> Owner Email
-    org = Organization.query.filter_by(billing_email=email).first()
-    
+    # 1. Primary Lookup: Try using the Org ID passed in metadata
+    org = None
+    if org_id:
+        org = Organization.query.get(org_id)
+
+    # 2. Fallback Lookup: Use Billing Email if Org ID is missing
+    if not org:
+        org = Organization.query.filter_by(billing_email=email).first()
+
+    # 3. Last Resort: Check User Email
     if not org:
         from app.models import User
         user = User.query.filter_by(email=email).first()
@@ -54,27 +63,38 @@ def handle_upgrade(email, plan_id):
 
     if org:
         try:
-            # Assuming get_limits_for_plan handles plan_id mapping
+            # Uses your existing utility to map Paystack plan to system limits
             limits = get_limits_for_plan(plan_id)
 
-            # Update Organization state based on your production schema
+            # Update Organization state
             org.subscription_plan = str(plan_id)
             org.max_products = limits.get('max_products', 10)
             org.max_branches = limits.get('max_branches', 1)
             org.max_staff = limits.get('max_staff', 2)
             org.has_branding_access = limits.get('branding', False)
             org.subscription_status = 'active'
+            
+            # Store the billing email for future renewals
+            org.billing_email = email 
 
             db.session.commit()
-            current_app.logger.info(f"WEBHOOK SUCCESS: {org.name} upgraded via {email}")
+            current_app.logger.info(f"✅ WEBHOOK SUCCESS: {org.name} upgraded via {email}")
         except Exception as e:
             db.session.rollback()
-            current_app.logger.error(f"WEBHOOK ERROR: Failed to upgrade {email}: {str(e)}")
+            current_app.logger.error(f"❌ WEBHOOK ERROR: Failed to upgrade {email}: {str(e)}")
+    else:
+        current_app.logger.error(f"⚠️ WEBHOOK ERROR: No Organization found for email {email} or ID {org_id}")
 
-def handle_expiry(email):
+def handle_expiry(email, org_id=None):
     """Gracefully handles subscription expiration."""
-    org = Organization.query.filter_by(billing_email=email).first()
+    org = None
+    if org_id:
+        org = Organization.query.get(org_id)
+    
+    if not org:
+        org = Organization.query.filter_by(billing_email=email).first()
+        
     if org:
         org.subscription_status = 'expired'
         db.session.commit()
-        current_app.logger.info(f"WEBHOOK: {org.name} subscription marked as expired.")
+        current_app.logger.info(f"🚨 WEBHOOK: {org.name} subscription marked as expired.")
