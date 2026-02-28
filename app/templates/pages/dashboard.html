@@ -653,112 +653,100 @@
     function getSwalBg() { return document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff'; }
     function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 
+    /**
+     * FINAL SOLUTION: Observer-Based Initialization
+     * This waits until the element is actually painted and has dimensions.
+     */
     function initDashboard() {
-        // 1. Cleanup existing instances to prevent leaks/ghost clicks
+        const salesCanvas = document.getElementById('salesChart');
+        const statusCanvas = document.getElementById('statusChart');
+
+        if (!salesCanvas || !statusCanvas) return;
+
+        // 1. Cleanup old instances to prevent memory leaks
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
 
-        // 2. Select2 re-init (Standard logic)
-        if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
-        if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
+        // 2. Re-init Select2
+        $('.select2-container').remove(); 
+        $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
+        $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
-        $('#productSearch').select2({
-            width: '100%',
-            dropdownParent: $('#quickSaleModal'),
-            placeholder: "Select Product..."
-        }).on('select2:select', updateCalculation);
-
-        $('#customerSearch').select2({
-            width: '100%',
-            dropdownParent: $('#quickSaleModal')
+        // 3. Observer for visibility and sizing
+        const observer = new ResizeObserver((entries) => {
+            for (let entry of entries) {
+                if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+                    renderCharts(salesCanvas, statusCanvas);
+                    observer.disconnect();
+                }
+            }
         });
 
-        // 3. PWA-Ready Chart Initialization
-        // requestAnimationFrame ensures we wait until the browser is ready to paint
-        requestAnimationFrame(() => {
-            const salesEl = document.getElementById('salesChart');
-            const statusEl = document.getElementById('statusChart');
-            const isDarkMode = document.documentElement.classList.contains('dark');
-            const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
+        observer.observe(salesCanvas.parentElement);
+    }
 
-            // Crucial Check: Use clientWidth to ensure PWA hasn't rendered it at 0px
-            if (salesEl && salesEl.clientWidth > 0) {
-                const ctx = salesEl.getContext('2d');
-                const grad = ctx.createLinearGradient(0, 0, 0, 400);
-                grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
-                grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+    function renderCharts(salesEl, statusEl) {
+        const isDarkMode = document.documentElement.classList.contains('dark');
+        const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-                window.salesChartInstance = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
-                        datasets: [{
-                            label: 'Revenue',
-                            data: {{ chart_data | tojson | safe if chart_data else [] }},
-                            borderColor: '#4f46e5',
-                            backgroundColor: grad,
-                            fill: true,
-                            tension: 0.45,
-                            borderWidth: 4,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
-                            pointBackgroundColor: '#4f46e5',
-                            pointBorderColor: isDarkMode ? '#111827' : '#fff'
-                        }]
+        // Revenue Pulse
+        const ctx = salesEl.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 400);
+        grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
+        grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+
+        window.salesChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
+                datasets: [{
+                    label: 'Revenue',
+                    data: {{ chart_data | tojson | safe if chart_data else [] }},
+                    borderColor: '#4f46e5',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.45,
+                    borderWidth: 4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#4f46e5',
+                    pointBorderColor: isDarkMode ? '#111827' : '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false },
+                        ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: v => '₦' + v.toLocaleString() } 
                     },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { intersect: false, mode: 'index' },
-                        plugins: { legend: { display: false } },
-                        scales: {
-                            y: {
-                                grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false },
-                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: (value) => '₦' + value.toLocaleString() }
-                            },
-                            x: {
-                                grid: { display: false },
-                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } }
-                            }
-                        }
-                    }
-                });
+                    x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } } }
+                }
             }
+        });
 
-            if (statusEl && statusEl.clientWidth > 0) {
-                window.statusChartInstance = new Chart(statusEl, {
-                    type: 'doughnut',
-                    data: {
-                        labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
-                        datasets: [{
-                            data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
-                            backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
-                            borderWidth: 0,
-                            hoverOffset: 10
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        cutout: '75%',
-                        plugins: { legend: { display: false } }
-                    }
-                });
-            }
+        // Delivery Analytics
+        window.statusChartInstance = new Chart(statusEl, {
+            type: 'doughnut',
+            data: {
+                labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
+                datasets: [{
+                    data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
+                    backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
         });
     }
 
-    // HTMX: Fire AFTER settle, but with a slight delay for PWA hardware transitions
-    document.addEventListener('htmx:afterSettle', function(evt) {
-        if (document.getElementById('dashboard-root')) {
-            // A 50ms delay + RAF is the industry standard to bypass PWA render lag
-            setTimeout(() => {
-                initDashboard();
-            }, 50);
-        }
+    // HTMX Settle Handler
+    document.addEventListener('htmx:afterSettle', (evt) => {
+        if (document.getElementById('dashboard-root')) initDashboard();
     });
 
-    // Standard Page Load
+    // Initial Load
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initDashboard);
     } else {
