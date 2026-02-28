@@ -89,7 +89,6 @@ def create_app():
                         return render_template('errors/maintenance.html'), 503
         except Exception:
             # If DB is unreachable (Offline), we bypass the maintenance check
-            # This allows the /invoices/receipt/offline route to load!
             pass
 
     # 5. Register Blueprints
@@ -105,7 +104,7 @@ def create_app():
     from app.routes.branches import branches_bp
     from app.routes.users import users_bp
     from app.routes.storefront import storefront_bp
-    from app.routes.webhooks import webhook_bp 
+    from app.routes.webhooks import webhook_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -120,6 +119,12 @@ def create_app():
     app.register_blueprint(users_bp, url_prefix='/users')
     app.register_blueprint(storefront_bp)
     app.register_blueprint(webhook_bp, url_prefix='/webhooks')
+
+    # --- INFRASTRUCTURE ROUTES ---
+    @app.route('/health')
+    def health_check():
+        """Lightweight endpoint for Render keep-alive pinger"""
+        return {"status": "online", "service": "quikflo-saas"}, 200
 
     @app.route('/')
     def index():
@@ -171,7 +176,7 @@ def create_app():
             db.create_all()
         except:
             print("⚠️ Database connection failed. Running in offline-friendly mode.")
-            
+
         for folder_key in ['UPLOAD_FOLDER', 'LOGO_FOLDER', 'INVOICE_FOLDER', 'PRODUCT_FOLDER']:
             os.makedirs(app.config[folder_key], exist_ok=True)
 
