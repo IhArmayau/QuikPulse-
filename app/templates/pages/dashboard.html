@@ -21,10 +21,10 @@
         border: 1px solid #f1f5f9;
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .stat-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05);
-        border-color: #e0e7ff;
+    .stat-card:hover { 
+        transform: translateY(-4px); 
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); 
+        border-color: #e0e7ff; 
     }
 
     .dark .stat-card { background: #111827; border-color: #1f2937; }
@@ -47,17 +47,17 @@
         border: 1px solid #374151 !important;
         color: white !important;
     }
-    .select2-container--default .select2-selection--single .select2-selection__rendered {
-        color: inherit !important;
-        padding-left: 15px !important;
+    .select2-container--default .select2-selection--single .select2-selection__rendered { 
+        color: inherit !important; 
+        padding-left: 15px !important; 
         font-weight: 600;
         font-size: 0.875rem;
     }
-    .select2-dropdown {
-        border-radius: 1rem !important;
-        border: 1px solid #e2e8f0 !important;
-        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important;
-        z-index: 9999 !important;
+    .select2-dropdown { 
+        border-radius: 1rem !important; 
+        border: 1px solid #e2e8f0 !important; 
+        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important; 
+        z-index: 9999 !important; 
         overflow: hidden;
     }
     .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
@@ -68,7 +68,7 @@
     .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
 
     .modal-container { max-height: 92vh; overflow-y: auto; }
-
+    
     .chart-container { position: relative; width: 100%; }
 </style>
 
@@ -153,7 +153,7 @@
                 class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative">
                 📦 Sync Outbox <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
             </button>
-
+            
             {% if current_user.role == 'admin' %}
             <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
                 <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none focus:ring-2 focus:ring-indigo-500/20">
@@ -165,7 +165,7 @@
             </form>
             <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">🎯 Set Goal</button>
             {% endif %}
-
+            
             <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-1 active:translate-y-0 transition-all">+ New Quick Sale</button>
         </div>
     </div>
@@ -388,10 +388,10 @@
                 <i class="fas fa-times"></i>
             </button>
         </div>
-
+        
         <form id="quickSaleForm" class="space-y-6">
             <input type="hidden" id="hiddenPrice">
-
+            
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-slate-400 px-1">Select Customer</label>
                 <select id="customerSearch" class="w-full">
@@ -401,7 +401,7 @@
                     {% endfor %}
                 </select>
             </div>
-
+            
             <div class="space-y-2">
                 <label class="text-[10px] font-black uppercase text-slate-400 px-1">Product to sell</label>
                 <select id="productSearch" class="w-full" required>
@@ -411,7 +411,7 @@
                     {% endfor %}
                 </select>
             </div>
-
+            
             <div class="grid grid-cols-2 gap-4">
                 <div class="space-y-2">
                     <label class="text-[10px] font-black uppercase text-slate-400 px-1">Quantity</label>
@@ -421,12 +421,12 @@
                     <span id="stockFeedback" class="text-[9px] font-black uppercase text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800">Calculating...</span>
                 </div>
             </div>
-
+            
             <div class="bg-indigo-600 p-6 rounded-2xl shadow-xl shadow-indigo-200 dark:shadow-none">
                 <p class="text-[9px] font-black uppercase text-indigo-100 tracking-widest mb-1">Total Checkout Amount</p>
                 <h4 class="text-3xl font-black text-white">₦<span id="totalValue">0</span></h4>
             </div>
-
+            
             <div class="space-y-3">
                 <label class="text-[10px] font-black uppercase text-slate-400 px-1">Payment Method</label>
                 <div class="grid grid-cols-2 gap-4">
@@ -440,7 +440,7 @@
                     </label>
                 </div>
             </div>
-
+            
             <div class="pt-4 space-y-3">
                 <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-slate-900 dark:bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-100 transition-all">Finalize & Print Receipt</button>
                 <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:text-rose-500">Close Window</button>
@@ -450,7 +450,7 @@
 </div>
 
 <div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
         <div class="flex justify-between items-center mb-8">
             <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Business <span class="text-indigo-600">Goal</span></h3>
             <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400"><i class="fas fa-times"></i></button>
@@ -526,23 +526,23 @@
                 </div>
                 <button onclick="deleteOfflineSale(${s.id})" class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-500"><i class="fas fa-trash-alt text-xs"></i></button>
             </div>`).join('') || '<div class="py-10 text-center"><p class="text-slate-400 font-bold uppercase text-[10px]">No pending sales found</p></div>';
-
-        Swal.fire({
-            title: 'OFFLINE OUTBOX',
-            html: `<div class="max-h-80 overflow-y-auto custom-scroll px-2">${listHtml}</div>`,
-            showConfirmButton: outbox.length > 0,
-            confirmButtonText: 'Sync All Now',
+            
+        Swal.fire({ 
+            title: 'OFFLINE OUTBOX', 
+            html: `<div class="max-h-80 overflow-y-auto custom-scroll px-2">${listHtml}</div>`, 
+            showConfirmButton: outbox.length > 0, 
+            confirmButtonText: 'Sync All Now', 
             confirmButtonColor: '#4f46e5',
             background: getSwalBg(),
             color: getSwalColor()
         }).then((res) => { if(res.isConfirmed && typeof triggerManualSync === 'function') triggerManualSync(); });
     };
 
-    window.deleteOfflineSale = async (id) => {
-        await db.outbox.delete(id);
-        if (typeof updatePendingCount === 'function') updatePendingCount();
-        Swal.close();
-        showSyncLog();
+    window.deleteOfflineSale = async (id) => { 
+        await db.outbox.delete(id); 
+        if (typeof updatePendingCount === 'function') updatePendingCount(); 
+        Swal.close(); 
+        showSyncLog(); 
     };
 
     function dismissBroadcast(id) {
@@ -563,27 +563,27 @@
         const feedback = document.getElementById('stockFeedback');
         const totalDisplay = document.getElementById('totalValue');
         const submitBtn = document.getElementById('submitSale');
-
+        
         if (!select || !select.value) return;
-
+        
         const selectedOption = select.options[select.selectedIndex];
         const availableStock = parseInt(selectedOption.getAttribute('data-stock') || 0);
         const unitPrice = parseFloat(selectedOption.getAttribute('data-price') || 0);
         const requestedQty = parseInt(qtyInput.value || 0);
-
+        
         priceInput.value = unitPrice;
         totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
-
-        if (requestedQty > availableStock) {
-            feedback.innerText = `Insufficient Stock!`;
-            feedback.className = "text-[9px] font-black uppercase text-rose-500 py-2 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/30";
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-        } else {
-            feedback.innerText = "Stock Available ✅";
-            feedback.className = "text-[9px] font-black uppercase text-emerald-500 py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30";
-            submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        
+        if (requestedQty > availableStock) { 
+            feedback.innerText = `Insufficient Stock!`; 
+            feedback.className = "text-[9px] font-black uppercase text-rose-500 py-2 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/30"; 
+            submitBtn.disabled = true; 
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); 
+        } else { 
+            feedback.innerText = "Stock Available ✅"; 
+            feedback.className = "text-[9px] font-black uppercase text-emerald-500 py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30"; 
+            submitBtn.disabled = false; 
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); 
         }
     }
 
@@ -600,17 +600,17 @@
         const urlParams = new URLSearchParams(window.location.search);
         const branchId = urlParams.get('branch_id');
 
-        if (!productId || isNaN(qty) || qty <= 0) {
-            Swal.fire({ icon: 'warning', title: 'Selection Missing', text: 'Please select a product and quantity.', background: getSwalBg(), color: getSwalColor() });
-            return;
+        if (!productId || isNaN(qty) || qty <= 0) { 
+            Swal.fire({ icon: 'warning', title: 'Selection Missing', text: 'Please select a product and quantity.', background: getSwalBg(), color: getSwalColor() }); 
+            return; 
         }
 
         const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
 
-        if (!navigator.onLine) {
-            await OfflineManager.save(payload, customerName);
-            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Sale saved locally. It will sync once you are back online.' }).then(() => location.reload());
-            return;
+        if (!navigator.onLine) { 
+            await OfflineManager.save(payload, customerName); 
+            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Sale saved locally. It will sync once you are back online.' }).then(() => location.reload()); 
+            return; 
         }
 
         Swal.fire({ title: 'Finalizing Sale...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
@@ -619,21 +619,21 @@
             const result = await response.json();
             if (response.ok) {
                 const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
-                let swalConfig = {
-                    icon: 'success',
-                    title: 'SALE SUCCESSFUL',
-                    html: `Invoice <b>${result.invoice_number}</b> created.`,
-                    showCancelButton: true,
-                    confirmButtonText: '🖨️ Print Receipt',
-                    cancelButtonText: 'Finish',
+                let swalConfig = { 
+                    icon: 'success', 
+                    title: 'SALE SUCCESSFUL', 
+                    html: `Invoice <b>${result.invoice_number}</b> created.`, 
+                    showCancelButton: true, 
+                    confirmButtonText: '🖨️ Print Receipt', 
+                    cancelButtonText: 'Finish', 
                     confirmButtonColor: '#4f46e5',
                     background: getSwalBg(),
                     color: getSwalColor()
                 };
-                if (sanitizedPhone.length >= 7 && customerId) {
-                    swalConfig.showDenyButton = true;
-                    swalConfig.denyButtonText = '🟢 WhatsApp';
-                    swalConfig.denyButtonColor = '#10b981';
+                if (sanitizedPhone.length >= 7 && customerId) { 
+                    swalConfig.showDenyButton = true; 
+                    swalConfig.denyButtonText = '🟢 WhatsApp'; 
+                    swalConfig.denyButtonColor = '#10b981'; 
                 }
                 Swal.fire(swalConfig).then((choice) => {
                     if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
@@ -644,113 +644,110 @@
                     window.location.reload();
                 });
             } else { throw new Error(result.error || "Failed"); }
-        } catch (err) {
-            await OfflineManager.save(payload, customerName);
-            Swal.fire({ icon: 'error', title: 'System Error', text: 'Connection failed. Saved to sync log.' }).then(() => location.reload());
+        } catch (err) { 
+            await OfflineManager.save(payload, customerName); 
+            Swal.fire({ icon: 'error', title: 'System Error', text: 'Connection failed. Saved to sync log.' }).then(() => location.reload()); 
         }
     }
 
     function getSwalBg() { return document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff'; }
     function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 
-    /**
-     * FINAL SOLUTION: Observer-Based Initialization
-     * This waits until the element is actually painted and has dimensions.
-     */
     function initDashboard() {
-        const salesCanvas = document.getElementById('salesChart');
-        const statusCanvas = document.getElementById('statusChart');
-
-        if (!salesCanvas || !statusCanvas) return;
-
-        // 1. Cleanup old instances to prevent memory leaks
+        // Cleanup existing instances to prevent leaks/double renders
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
+        
+        // Selective re-init for Select2 to avoid htmx double-loading issues
+        if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
+        if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
 
-        // 2. Re-init Select2
-        $('.select2-container').remove(); 
-        $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
-        $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
-
-        // 3. Observer for visibility and sizing
-        const observer = new ResizeObserver((entries) => {
-            for (let entry of entries) {
-                if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
-                    renderCharts(salesCanvas, statusCanvas);
-                    observer.disconnect();
-                }
-            }
+        $('#productSearch').select2({ 
+            width: '100%', 
+            dropdownParent: $('#quickSaleModal'), 
+            placeholder: "Select Product..." 
+        }).on('select2:select', updateCalculation);
+        
+        $('#customerSearch').select2({ 
+            width: '100%', 
+            dropdownParent: $('#quickSaleModal') 
         });
 
-        observer.observe(salesCanvas.parentElement);
-    }
+        // Use requestAnimationFrame to ensure DOM is ready for Chart sizing
+        requestAnimationFrame(() => {
+            const salesEl = document.getElementById('salesChart');
+            const statusEl = document.getElementById('statusChart');
+            const isDarkMode = document.documentElement.classList.contains('dark');
+            const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-    function renderCharts(salesEl, statusEl) {
-        const isDarkMode = document.documentElement.classList.contains('dark');
-        const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
+            if (salesEl && salesEl.offsetParent !== null) {
+                const ctx = salesEl.getContext('2d');
+                const grad = ctx.createLinearGradient(0, 0, 0, 400);
+                grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
+                grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
 
-        // Revenue Pulse
-        const ctx = salesEl.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 0, 400);
-        grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
-        grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
-
-        window.salesChartInstance = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
-                datasets: [{
-                    label: 'Revenue',
-                    data: {{ chart_data | tojson | safe if chart_data else [] }},
-                    borderColor: '#4f46e5',
-                    backgroundColor: grad,
-                    fill: true,
-                    tension: 0.45,
-                    borderWidth: 4,
-                    pointRadius: 4,
-                    pointBackgroundColor: '#4f46e5',
-                    pointBorderColor: isDarkMode ? '#111827' : '#fff'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { 
-                        grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false },
-                        ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: v => '₦' + v.toLocaleString() } 
+                window.salesChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
+                        datasets: [{
+                            label: 'Revenue',
+                            data: {{ chart_data | tojson | safe if chart_data else [] }},
+                            borderColor: '#4f46e5',
+                            backgroundColor: grad,
+                            fill: true,
+                            tension: 0.45,
+                            borderWidth: 4,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: '#4f46e5',
+                            pointBorderColor: isDarkMode ? '#111827' : '#fff'
+                        }]
                     },
-                    x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } } }
-                }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { intersect: false, mode: 'index' },
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { 
+                                grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false }, 
+                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: (value) => '₦' + value.toLocaleString() } 
+                            },
+                            x: { 
+                                grid: { display: false }, 
+                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } } 
+                            }
+                        }
+                    }
+                });
+            }
+
+            if (statusEl && statusEl.offsetParent !== null) {
+                window.statusChartInstance = new Chart(statusEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
+                        datasets: [{
+                            data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
+                            backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
+                            borderWidth: 0,
+                            hoverOffset: 10
+                        }]
+                    },
+                    options: { 
+                        responsive: true, 
+                        maintainAspectRatio: false, 
+                        cutout: '75%', 
+                        plugins: { legend: { display: false } } 
+                    }
+                });
             }
         });
-
-        // Delivery Analytics
-        window.statusChartInstance = new Chart(statusEl, {
-            type: 'doughnut',
-            data: {
-                labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
-                datasets: [{
-                    data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
-                    backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
-                    borderWidth: 0
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
-        });
     }
 
-    // HTMX Settle Handler
-    document.addEventListener('htmx:afterSettle', (evt) => {
-        if (document.getElementById('dashboard-root')) initDashboard();
-    });
-
-    // Initial Load
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initDashboard);
-    } else {
-        initDashboard();
-    }
+    // HTMX and Page Load Listeners
+    document.addEventListener('htmx:load', function(evt) { if (document.getElementById('dashboard-root')) { initDashboard(); } });
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initDashboard); } else { initDashboard(); }
 </script>
 {% endblock %}
