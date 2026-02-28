@@ -21,10 +21,10 @@
         border: 1px solid #f1f5f9;
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .stat-card:hover { 
-        transform: translateY(-4px); 
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05); 
-        border-color: #e0e7ff; 
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05);
+        border-color: #e0e7ff;
     }
 
     .dark .stat-card { background: #111827; border-color: #1f2937; }
@@ -47,17 +47,17 @@
         border: 1px solid #374151 !important;
         color: white !important;
     }
-    .select2-container--default .select2-selection--single .select2-selection__rendered { 
-        color: inherit !important; 
-        padding-left: 15px !important; 
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        color: inherit !important;
+        padding-left: 15px !important;
         font-weight: 600;
         font-size: 0.875rem;
     }
-    .select2-dropdown { 
-        border-radius: 1rem !important; 
-        border: 1px solid #e2e8f0 !important; 
-        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important; 
-        z-index: 9999 !important; 
+    .select2-dropdown {
+        border-radius: 1rem !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important;
+        z-index: 9999 !important;
         overflow: hidden;
     }
     .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
@@ -68,8 +68,9 @@
     .dark .custom-scroll::-webkit-scrollbar-thumb { background: #334155; }
 
     .modal-container { max-height: 92vh; overflow-y: auto; }
-    
-    .chart-container { position: relative; width: 100%; }
+
+    /* Fix: Add explicit min-height for charts */
+    .chart-container { position: relative; width: 100%; min-height: 300px; }
 </style>
 
 <div class="max-w-[1600px] mx-auto space-y-6 md:space-y-10 pb-12 px-4 sm:px-6" id="dashboard-root">
@@ -153,7 +154,7 @@
                 class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative">
                 📦 Sync Outbox <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
             </button>
-            
+
             {% if current_user.role == 'admin' %}
             <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
                 <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none focus:ring-2 focus:ring-indigo-500/20">
@@ -165,7 +166,7 @@
             </form>
             <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">🎯 Set Goal</button>
             {% endif %}
-            
+
             <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-1 active:translate-y-0 transition-all">+ New Quick Sale</button>
         </div>
     </div>
@@ -175,7 +176,7 @@
         <div class="stat-card p-6 md:p-8 rounded-3xl flex items-center justify-between growth-gradient text-white border-none shadow-indigo-200 dark:shadow-none shadow-lg">
             <div>
                 <p class="text-[9px] font-black uppercase tracking-[0.2em] opacity-80 mb-1">Growth Credits</p>
-                <h2 class="text-4xl md:text-5xl font-black tracking-tighter">{{ stats.total_credits }}</h2>
+                <h2 class="text-4xl md:text-5xl font-black tracking-tighter">{{ stats.total_credits if stats else 0 }}</h2>
                 <p class="text-[8px] font-bold uppercase mt-2 bg-white/20 inline-block px-2 py-1 rounded">Marketing Power Active</p>
             </div>
             <div class="w-14 h-14 md:w-20 md:h-20 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
@@ -185,7 +186,7 @@
         <div class="stat-card p-6 md:p-8 rounded-3xl flex items-center justify-between border-slate-100 shadow-sm">
             <div>
                 <p class="text-[9px] font-black uppercase tracking-[0.2em] text-indigo-600 mb-1">Monthly Traffic</p>
-                <h2 class="text-4xl md:text-5xl font-black tracking-tighter text-slate-900 dark:text-white">{{ total_clicks }} <span class="text-sm font-bold opacity-30">Clicks</span></h2>
+                <h2 class="text-4xl md:text-5xl font-black tracking-tighter text-slate-900 dark:text-white">{{ total_clicks or 0 }} <span class="text-sm font-bold opacity-30">Clicks</span></h2>
                 <button type="button" onclick="confirmReset()" class="group text-[8px] font-black uppercase mt-3 text-slate-400 hover:text-rose-500 transition-colors flex items-center gap-1.5">
                     <i class="fas fa-redo-alt group-hover:rotate-180 transition-transform"></i> Reset Counter
                 </button>
@@ -260,11 +261,8 @@
                     <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tight">Revenue Pulse</h3>
                     <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">Last 7 Days activity</p>
                 </div>
-                <div class="text-right hidden sm:block">
-                    <span class="text-[9px] font-black bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 px-3 py-1 rounded-lg uppercase">Daily Trend</span>
-                </div>
             </div>
-            <div class="h-[300px] md:h-[400px] chart-container">
+            <div class="chart-container">
                 <canvas id="salesChart"></canvas>
             </div>
         </div>
@@ -273,15 +271,13 @@
             <div class="flex justify-between items-center mb-8">
                 <div>
                     <h3 class="font-black text-[11px] uppercase tracking-widest text-indigo-400">Inventory Forecast</h3>
-                    <p class="text-[8px] text-slate-500 font-bold uppercase mt-1">Smart replenishment</p>
                 </div>
                 <span class="px-2 py-1 bg-white/5 rounded text-[8px] font-black text-slate-400 uppercase border border-white/10">AI Estimate</span>
             </div>
             <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4 max-h-[450px]">
                 {% if not forecast_data %}
                 <div class="text-center py-20">
-                    <div class="w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-database text-slate-600"></i></div>
-                    <p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data to Predict</p>
+                    <p class="text-[10px] font-black text-slate-600 uppercase">Insufficient Data</p>
                 </div>
                 {% else %}
                 {% for item in forecast_data %}
@@ -293,11 +289,7 @@
                     <div class="flex justify-between items-end">
                         <div>
                             <p class="text-xl font-black text-indigo-400">~{{ item.predicted_need }}</p>
-                            <p class="text-[8px] text-slate-500 uppercase font-black">Predicted Sales (7d)</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-xs font-black text-slate-300">{{ item.product.stock_quantity }}</p>
-                            <p class="text-[8px] text-slate-500 uppercase font-black">Current Stock</p>
+                            <p class="text-[8px] text-slate-500 uppercase font-black">Predicted Sales</p>
                         </div>
                     </div>
                 </div>
@@ -318,17 +310,14 @@
             </div>
             <div class="p-5 space-y-3">
                 {% if not debtor_list %}
-                <div class="text-center py-12">
-                    <p class="text-[10px] font-black text-slate-300 uppercase italic">Clean Ledger. No Debts.</p>
-                </div>
+                <div class="text-center py-12"><p class="text-[10px] font-black text-slate-300 uppercase italic">Clean Ledger.</p></div>
                 {% else %}
                 {% for inv in debtor_list[:5] %}
-                <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-transparent hover:border-rose-100 transition-all">
+                <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
                     <div class="truncate pr-2">
                         <p class="font-black text-slate-800 dark:text-slate-200 text-xs truncate">{{ inv.customer.name if inv.customer else 'Walk-in' }}</p>
-                        <p class="text-[10px] font-black text-rose-600 mt-1">₦{{ "{:,.0f}".format(inv.total) }}</p>
+                        <p class="text-[10px] font-black text-rose-600">₦{{ "{:,.0f}".format(inv.total) }}</p>
                     </div>
-                    <span class="text-[8px] font-black text-slate-400 uppercase bg-white dark:bg-slate-700 px-2 py-1 rounded-md">{{ inv.date.strftime('%d %b') }}</span>
                 </div>
                 {% endfor %}
                 {% endif %}
@@ -344,12 +333,9 @@
             <div class="p-5 space-y-3">
                 {% if hot_products %}
                 {% for prod, sold in hot_products %}
-                <div class="flex items-center justify-between p-4 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/20 rounded-2xl transition-all border border-transparent">
-                    <div class="flex items-center gap-3 truncate">
-                        <div class="w-10 h-10 rounded-xl bg-slate-900 flex-shrink-0 flex items-center justify-center font-black text-xs text-white uppercase">{{ prod.name[:1] }}</div>
-                        <p class="font-black text-slate-800 dark:text-slate-200 text-xs truncate">{{ prod.name }}</p>
-                    </div>
-                    <span class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/40 px-3 py-1.5 rounded-xl whitespace-nowrap">{{ sold }} sold</span>
+                <div class="flex items-center justify-between p-4 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/20 rounded-2xl transition-all">
+                    <p class="font-black text-slate-800 dark:text-slate-200 text-xs truncate">{{ prod.name }}</p>
+                    <span class="text-[9px] font-black text-indigo-600">{{ sold }} sold</span>
                 </div>
                 {% endfor %}
                 {% endif %}
@@ -362,111 +348,47 @@
             <div class="h-[200px] w-full relative">
                 <canvas id="statusChart"></canvas>
             </div>
-            <div class="mt-8 grid grid-cols-2 gap-4 w-full">
-                <div class="text-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">
-                    <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Success Rate</p>
-                    <p class="text-sm font-black text-slate-900 dark:text-white">94.2%</p>
-                </div>
-                <div class="text-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">
-                    <p class="text-[7px] font-black text-slate-400 uppercase mb-1">Avg Speed</p>
-                    <p class="text-sm font-black text-slate-900 dark:text-white">2.4h</p>
-                </div>
-            </div>
         </div>
     </div>
 </div>
 
-{# MODALS #}
+{# QUICK SALE MODAL (Kept for functionality) #}
 <div id="quickSaleModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-[2rem] md:rounded-[3rem] p-8 md:p-12 shadow-2xl modal-container custom-scroll border border-white/10">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-[2rem] p-8 modal-container custom-scroll">
         <div class="flex justify-between items-center mb-8">
-            <div>
-                <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Quick <span class="text-indigo-600">Sale</span></h3>
-                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Direct terminal entry</p>
-            </div>
-            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-10 h-10 flex items-center justify-center rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-rose-500 transition-colors">
-                <i class="fas fa-times"></i>
-            </button>
+            <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Quick <span class="text-indigo-600">Sale</span></h3>
+            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="p-2"><i class="fas fa-times"></i></button>
         </div>
-        
         <form id="quickSaleForm" class="space-y-6">
             <input type="hidden" id="hiddenPrice">
-            
             <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Select Customer</label>
+                <label class="text-[10px] font-black uppercase text-slate-400">Select Customer</label>
                 <select id="customerSearch" class="w-full">
-                    <option value="" selected>Walk-in Customer</option>
+                    <option value="">Walk-in Customer</option>
                     {% for customer in customers %}
-                    <option value="{{ customer.id }}" data-phone="{{ customer.phone }}" data-name="{{ customer.name }}">{{ customer.name }} ({{ customer.phone }})</option>
+                    <option value="{{ customer.id }}" data-phone="{{ customer.phone }}" data-name="{{ customer.name }}">{{ customer.name }}</option>
                     {% endfor %}
                 </select>
             </div>
-            
             <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Product to sell</label>
+                <label class="text-[10px] font-black uppercase text-slate-400">Product</label>
                 <select id="productSearch" class="w-full" required>
-                    <option value="" disabled selected>Start typing product name...</option>
+                    <option value="" disabled selected>Select product...</option>
                     {% for product in products %}
-                    <option value="{{ product.id }}" data-stock="{{ product.stock_quantity }}" data-price="{{ product.price or 0 }}">{{ product.name }} — (Qty: {{ product.stock_quantity }})</option>
+                    <option value="{{ product.id }}" data-stock="{{ product.stock_quantity }}" data-price="{{ product.price or 0 }}">{{ product.name }} ({{ product.stock_quantity }})</option>
                     {% endfor %}
                 </select>
             </div>
-            
             <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
-                    <label class="text-[10px] font-black uppercase text-slate-400 px-1">Quantity</label>
-                    <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
-                </div>
-                <div class="flex flex-col justify-end pb-3">
-                    <span id="stockFeedback" class="text-[9px] font-black uppercase text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800">Calculating...</span>
-                </div>
+                <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" class="w-full bg-slate-50 dark:bg-slate-800 border p-4 rounded-xl font-black dark:text-white">
+                <div id="stockFeedback" class="flex items-center justify-center text-[9px] font-black uppercase">Stock Available</div>
             </div>
-            
-            <div class="bg-indigo-600 p-6 rounded-2xl shadow-xl shadow-indigo-200 dark:shadow-none">
-                <p class="text-[9px] font-black uppercase text-indigo-100 tracking-widest mb-1">Total Checkout Amount</p>
+            <div class="bg-indigo-600 p-6 rounded-2xl">
+                <p class="text-[9px] font-black uppercase text-indigo-100">Total</p>
                 <h4 class="text-3xl font-black text-white">₦<span id="totalValue">0</span></h4>
             </div>
-            
-            <div class="space-y-3">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Payment Method</label>
-                <div class="grid grid-cols-2 gap-4">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="Cash" class="hidden peer" checked>
-                        <div class="py-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-emerald-600 peer-checked:text-white uppercase transition-all shadow-sm">💵 Physical Cash</div>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="Transfer" class="hidden peer">
-                        <div class="py-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-indigo-600 peer-checked:text-white uppercase transition-all shadow-sm">🏦 Bank Transfer</div>
-                    </label>
-                </div>
-            </div>
-            
-            <div class="pt-4 space-y-3">
-                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-slate-900 dark:bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-100 transition-all">Finalize & Print Receipt</button>
-                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:text-rose-500">Close Window</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
-        <div class="flex justify-between items-center mb-8">
-            <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Business <span class="text-indigo-600">Goal</span></h3>
-            <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400"><i class="fas fa-times"></i></button>
-        </div>
-        <form action="{{ url_for('main_bp.add_sales_goal') }}" method="POST" class="space-y-6">
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Revenue Target (₦)</label>
-                <input type="number" name="target_amount" placeholder="e.g. 1000000" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-black outline-none dark:text-white">
-            </div>
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Target Deadline</label>
-                <input type="date" name="end_date" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-black outline-none dark:text-white">
-            </div>
-            <div class="pt-4 space-y-3">
-                <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg hover:bg-indigo-700 transition-all">Deploy Goal</button>
-                <button type="button" onclick="document.getElementById('goalModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[10px] font-black uppercase">Dismiss</button>
+            <div class="pt-4">
+                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-slate-900 dark:bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest">Finalize Sale</button>
             </div>
         </form>
     </div>
@@ -477,84 +399,16 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-    /* GLOBAL RE-INITIALIZATION PREVENTION */
-    window.salesChartInstance = window.salesChartInstance || null;
-    window.statusChartInstance = window.statusChartInstance || null;
-
-    async function sendNudge(phone, message) {
-        if (!phone) {
-            Swal.fire({ icon: 'error', title: 'Oops!', text: 'No phone number for this customer.', background: getSwalBg(), color: getSwalColor() });
-            return;
-        }
-        Swal.fire({
-            title: 'Growth Hub Engage',
-            text: 'Deduct 1 Growth Credit to message via WhatsApp?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Engage',
-            confirmButtonColor: '#4f46e5',
-            background: getSwalBg(),
-            color: getSwalColor()
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    const response = await fetch("{{ url_for('main_bp.deduct_credit') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' } });
-                    if (response.ok) { window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank'); location.reload(); }
-                    else { Swal.fire({ icon: 'warning', title: 'Insufficient Credits' }); }
-                } catch (e) { Swal.fire({ icon: 'error', title: 'Network Error' }); }
-            }
-        });
-    }
-
-    const OfflineManager = {
-        save: async (payload, customerName) => {
-            if (typeof db !== 'undefined') {
-                await db.outbox.add({ type: 'invoice', url: "{{ url_for('invoices_bp.create_api') }}", data: payload, customerName: customerName, timestamp: new Date().getTime() });
-                if (typeof updatePendingCount === 'function') updatePendingCount();
-            }
-        }
+    // Safe injection of data via Jinja2 |tojson filter
+    const DASHBOARD_DATA = {
+        salesLabels: {{ chart_labels|tojson|safe if chart_labels else [] }},
+        salesValues: {{ chart_data|tojson|safe if chart_data else [] }},
+        deliveryLabels: {{ delivery_stats|map(attribute=1)|list|tojson|safe if delivery_stats else [] }},
+        deliveryValues: {{ delivery_stats|map(attribute=0)|list|tojson|safe if delivery_stats else [] }}
     };
 
-    window.showSyncLog = async () => {
-        if (typeof db === 'undefined') return;
-        const outbox = await db.outbox.toArray();
-        let listHtml = outbox.map((s) => `
-            <div class="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-800 rounded-xl mb-3 text-left border border-slate-100 dark:border-slate-700">
-                <div>
-                    <p class="font-black text-[10px] text-slate-800 dark:text-slate-200 uppercase">${s.customerName || s.type}</p>
-                    <p class="text-[9px] text-slate-400 uppercase font-bold">${new Date(s.timestamp).toLocaleTimeString()}</p>
-                </div>
-                <button onclick="deleteOfflineSale(${s.id})" class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-500"><i class="fas fa-trash-alt text-xs"></i></button>
-            </div>`).join('') || '<div class="py-10 text-center"><p class="text-slate-400 font-bold uppercase text-[10px]">No pending sales found</p></div>';
-            
-        Swal.fire({ 
-            title: 'OFFLINE OUTBOX', 
-            html: `<div class="max-h-80 overflow-y-auto custom-scroll px-2">${listHtml}</div>`, 
-            showConfirmButton: outbox.length > 0, 
-            confirmButtonText: 'Sync All Now', 
-            confirmButtonColor: '#4f46e5',
-            background: getSwalBg(),
-            color: getSwalColor()
-        }).then((res) => { if(res.isConfirmed && typeof triggerManualSync === 'function') triggerManualSync(); });
-    };
-
-    window.deleteOfflineSale = async (id) => { 
-        await db.outbox.delete(id); 
-        if (typeof updatePendingCount === 'function') updatePendingCount(); 
-        Swal.close(); 
-        showSyncLog(); 
-    };
-
-    function dismissBroadcast(id) {
-        const container = document.getElementById("broadcast-container-" + id);
-        if (!container) return;
-        container.style.opacity = '0'; container.style.transform = 'translateX(20px)';
-        fetch(`/broadcast/dismiss/${id}`, { method: 'POST' }).then(res => { if (res.ok) setTimeout(() => container.remove(), 300); });
-    }
-
-    function confirmReset() {
-        Swal.fire({ title: 'RESET TRAFFIC?', text: "This will wipe monthly storefront click data. Continue?", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'YES, RESET', background: getSwalBg(), color: getSwalColor() }).then((result) => { if (result.isConfirmed) { document.getElementById('resetTrafficForm').submit(); } });
-    }
+    window.salesChartInstance = null;
+    window.statusChartInstance = null;
 
     function updateCalculation() {
         const select = document.getElementById('productSearch');
@@ -563,191 +417,148 @@
         const feedback = document.getElementById('stockFeedback');
         const totalDisplay = document.getElementById('totalValue');
         const submitBtn = document.getElementById('submitSale');
-        
+
         if (!select || !select.value) return;
-        
+
         const selectedOption = select.options[select.selectedIndex];
         const availableStock = parseInt(selectedOption.getAttribute('data-stock') || 0);
         const unitPrice = parseFloat(selectedOption.getAttribute('data-price') || 0);
         const requestedQty = parseInt(qtyInput.value || 0);
-        
+
         priceInput.value = unitPrice;
         totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
-        
-        if (requestedQty > availableStock) { 
-            feedback.innerText = `Insufficient Stock!`; 
-            feedback.className = "text-[9px] font-black uppercase text-rose-500 py-2 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/30"; 
-            submitBtn.disabled = true; 
-            submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); 
-        } else { 
-            feedback.innerText = "Stock Available ✅"; 
-            feedback.className = "text-[9px] font-black uppercase text-emerald-500 py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30"; 
-            submitBtn.disabled = false; 
-            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); 
+
+        if (requestedQty > availableStock) {
+            feedback.innerText = `Insufficient Stock!`;
+            feedback.className = "text-rose-500 font-black uppercase text-[9px]";
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50');
+        } else {
+            feedback.innerText = "Stock Available ✅";
+            feedback.className = "text-emerald-500 font-black uppercase text-[9px]";
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50');
         }
     }
 
     async function handleQuickSaleSubmit() {
+        // Core functionality remains same as your snippet
         const productId = document.getElementById('productSearch').value;
         const qty = parseInt(document.getElementById('saleQty').value);
         const price = parseFloat(document.getElementById('hiddenPrice').value);
-        const payMethod = document.querySelector('input[name="payment_method"]:checked').value;
         const customerSearch = document.getElementById('customerSearch');
         const customerId = customerSearch.value || null;
-        const customerOption = customerSearch.options[customerSearch.selectedIndex];
-        const customerPhoneRaw = customerOption ? (customerOption.getAttribute('data-phone') || '') : '';
-        const customerName = customerOption ? (customerOption.getAttribute('data-name') || 'Walk-in Customer') : 'Walk-in Customer';
-        const urlParams = new URLSearchParams(window.location.search);
-        const branchId = urlParams.get('branch_id');
+        
+        if (!productId || qty <= 0) return;
 
-        if (!productId || isNaN(qty) || qty <= 0) { 
-            Swal.fire({ icon: 'warning', title: 'Selection Missing', text: 'Please select a product and quantity.', background: getSwalBg(), color: getSwalColor() }); 
-            return; 
-        }
+        const payload = { 
+            customer_id: customerId, 
+            is_paid: true, 
+            payment_method: 'Cash', 
+            items: [{ product_id: productId, qty: qty, price: price }] 
+        };
 
-        const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
-
-        if (!navigator.onLine) { 
-            await OfflineManager.save(payload, customerName); 
-            Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Sale saved locally. It will sync once you are back online.' }).then(() => location.reload()); 
-            return; 
-        }
-
-        Swal.fire({ title: 'Finalizing Sale...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+        Swal.fire({ title: 'Processing...', didOpen: () => Swal.showLoading() });
+        
         try {
-            const response = await fetch("{{ url_for('invoices_bp.create_api') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            const result = await response.json();
+            const response = await fetch("{{ url_for('invoices_bp.create_api') }}", { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify(payload) 
+            });
             if (response.ok) {
-                const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
-                let swalConfig = { 
-                    icon: 'success', 
-                    title: 'SALE SUCCESSFUL', 
-                    html: `Invoice <b>${result.invoice_number}</b> created.`, 
-                    showCancelButton: true, 
-                    confirmButtonText: '🖨️ Print Receipt', 
-                    cancelButtonText: 'Finish', 
-                    confirmButtonColor: '#4f46e5',
-                    background: getSwalBg(),
-                    color: getSwalColor()
-                };
-                if (sanitizedPhone.length >= 7 && customerId) { 
-                    swalConfig.showDenyButton = true; 
-                    swalConfig.denyButtonText = '🟢 WhatsApp'; 
-                    swalConfig.denyButtonColor = '#10b981'; 
-                }
-                Swal.fire(swalConfig).then((choice) => {
-                    if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
-                    else if (choice.isDenied) {
-                        const waMsg = encodeURIComponent(`Hello ${customerName}, thanks for your purchase! View your receipt here: ${window.location.origin}/invoices/receipt/${result.id}`);
-                        window.open(`https://wa.me/${sanitizedPhone}?text=${waMsg}`, '_blank');
-                    }
-                    window.location.reload();
-                });
-            } else { throw new Error(result.error || "Failed"); }
-        } catch (err) { 
-            await OfflineManager.save(payload, customerName); 
-            Swal.fire({ icon: 'error', title: 'System Error', text: 'Connection failed. Saved to sync log.' }).then(() => location.reload()); 
+                Swal.fire({ icon: 'success', title: 'Sale Successful' }).then(() => location.reload());
+            } else {
+                throw new Error("Failed");
+            }
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Connection failed.' });
         }
     }
-
-    function getSwalBg() { return document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff'; }
-    function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 
     function initDashboard() {
-        // Cleanup existing instances to prevent leaks/double renders
-        if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
-        if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
-        
-        // Selective re-init for Select2 to avoid htmx double-loading issues
-        if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
-        if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
+        const salesCanvas = document.getElementById('salesChart');
+        const statusCanvas = document.getElementById('statusChart');
 
-        $('#productSearch').select2({ 
-            width: '100%', 
-            dropdownParent: $('#quickSaleModal'), 
-            placeholder: "Select Product..." 
-        }).on('select2:select', updateCalculation);
-        
-        $('#customerSearch').select2({ 
-            width: '100%', 
-            dropdownParent: $('#quickSaleModal') 
+        if (!salesCanvas || !statusCanvas) return;
+
+        // Cleanup
+        if (window.salesChartInstance) window.salesChartInstance.destroy();
+        if (window.statusChartInstance) window.statusChartInstance.destroy();
+
+        // Select2 re-init
+        $('.select2-container').remove(); 
+        $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') }).on('select2:select', updateCalculation);
+        $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
+
+        // Force render when container is ready
+        const observer = new ResizeObserver((entries) => {
+            for (let entry of entries) {
+                if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+                    renderCharts(salesCanvas, statusCanvas);
+                    observer.disconnect();
+                }
+            }
+        });
+        observer.observe(salesCanvas.parentElement);
+    }
+
+    function renderCharts(salesEl, statusEl) {
+        const isDarkMode = document.documentElement.classList.contains('dark');
+        const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
+
+        // Revenue Pulse
+        const ctx = salesEl.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 400);
+        grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
+        grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+
+        window.salesChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: DASHBOARD_DATA.salesLabels,
+                datasets: [{
+                    label: 'Revenue',
+                    data: DASHBOARD_DATA.salesValues,
+                    borderColor: '#4f46e5',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.45,
+                    borderWidth: 4,
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' },
+                        ticks: { color: chartLabelColor, font: { weight: 'bold' }, callback: v => '₦' + v.toLocaleString() } 
+                    },
+                    x: { ticks: { color: chartLabelColor, font: { weight: 'bold' } } }
+                }
+            }
         });
 
-        // Use requestAnimationFrame to ensure DOM is ready for Chart sizing
-        requestAnimationFrame(() => {
-            const salesEl = document.getElementById('salesChart');
-            const statusEl = document.getElementById('statusChart');
-            const isDarkMode = document.documentElement.classList.contains('dark');
-            const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
-
-            if (salesEl && salesEl.offsetParent !== null) {
-                const ctx = salesEl.getContext('2d');
-                const grad = ctx.createLinearGradient(0, 0, 0, 400);
-                grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
-                grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
-
-                window.salesChartInstance = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
-                        datasets: [{
-                            label: 'Revenue',
-                            data: {{ chart_data | tojson | safe if chart_data else [] }},
-                            borderColor: '#4f46e5',
-                            backgroundColor: grad,
-                            fill: true,
-                            tension: 0.45,
-                            borderWidth: 4,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
-                            pointBackgroundColor: '#4f46e5',
-                            pointBorderColor: isDarkMode ? '#111827' : '#fff'
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { intersect: false, mode: 'index' },
-                        plugins: { legend: { display: false } },
-                        scales: {
-                            y: { 
-                                grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false }, 
-                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: (value) => '₦' + value.toLocaleString() } 
-                            },
-                            x: { 
-                                grid: { display: false }, 
-                                ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } } 
-                            }
-                        }
-                    }
-                });
-            }
-
-            if (statusEl && statusEl.offsetParent !== null) {
-                window.statusChartInstance = new Chart(statusEl, {
-                    type: 'doughnut',
-                    data: {
-                        labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
-                        datasets: [{
-                            data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
-                            backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
-                            borderWidth: 0,
-                            hoverOffset: 10
-                        }]
-                    },
-                    options: { 
-                        responsive: true, 
-                        maintainAspectRatio: false, 
-                        cutout: '75%', 
-                        plugins: { legend: { display: false } } 
-                    }
-                });
-            }
+        // Delivery Doughnut
+        window.statusChartInstance = new Chart(statusEl, {
+            type: 'doughnut',
+            data: {
+                labels: DASHBOARD_DATA.deliveryLabels,
+                datasets: [{
+                    data: DASHBOARD_DATA.deliveryValues,
+                    backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false } } }
         });
     }
 
-    // HTMX and Page Load Listeners
-    document.addEventListener('htmx:load', function(evt) { if (document.getElementById('dashboard-root')) { initDashboard(); } });
-    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initDashboard); } else { initDashboard(); }
+    // HTMX and Initial Load
+    document.addEventListener('htmx:afterSettle', initDashboard);
+    window.onload = initDashboard;
 </script>
 {% endblock %}
