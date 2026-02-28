@@ -10,3 +10,6 @@ flask_session/
 flask_session/
 __pycache__/
 *.pyc
+flask_session/
+__pycache__/
+*.pyc
