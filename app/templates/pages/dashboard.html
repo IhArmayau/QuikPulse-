@@ -450,7 +450,7 @@
 </div>
 
 <div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
+    <div class="bg-white dark:bg-slate-900 w-full max-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
         <div class="flex justify-between items-center mb-8">
             <h3 class="text-xl font-black text-slate-900 dark:text-white uppercase">Business <span class="text-indigo-600">Goal</span></h3>
             <button onclick="document.getElementById('goalModal').classList.add('hidden')" class="p-2 text-slate-400"><i class="fas fa-times"></i></button>
@@ -654,11 +654,11 @@
     function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 
     function initDashboard() {
-        // Cleanup existing instances to prevent leaks/double renders
+        // 1. Cleanup existing instances to prevent leaks/ghost clicks
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
 
-        // Selective re-init for Select2 to avoid htmx double-loading issues
+        // 2. Select2 re-init (Standard logic)
         if ($('#productSearch').data('select2')) { $('#productSearch').select2('destroy'); }
         if ($('#customerSearch').data('select2')) { $('#customerSearch').select2('destroy'); }
 
@@ -673,14 +673,15 @@
             dropdownParent: $('#quickSaleModal')
         });
 
-        // Use requestAnimationFrame to ensure DOM is ready for Chart sizing
+        // 3. PWA-Ready Chart Initialization
+        // requestAnimationFrame ensures we wait until the browser is ready to paint
         requestAnimationFrame(() => {
             const salesEl = document.getElementById('salesChart');
             const statusEl = document.getElementById('statusChart');
             const isDarkMode = document.documentElement.classList.contains('dark');
             const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-            // Crucial Check: Only init if the element is visible and has width
+            // Crucial Check: Use clientWidth to ensure PWA hasn't rendered it at 0px
             if (salesEl && salesEl.clientWidth > 0) {
                 const ctx = salesEl.getContext('2d');
                 const grad = ctx.createLinearGradient(0, 0, 0, 400);
@@ -747,10 +748,13 @@
         });
     }
 
-    // HTMX: Fire ONLY after the content is settled and layout is ready
+    // HTMX: Fire AFTER settle, but with a slight delay for PWA hardware transitions
     document.addEventListener('htmx:afterSettle', function(evt) {
         if (document.getElementById('dashboard-root')) {
-            initDashboard();
+            // A 50ms delay + RAF is the industry standard to bypass PWA render lag
+            setTimeout(() => {
+                initDashboard();
+            }, 50);
         }
     });
 
