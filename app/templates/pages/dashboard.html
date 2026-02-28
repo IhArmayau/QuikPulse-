@@ -270,14 +270,18 @@
         </div>
 
         <div class="bg-slate-900 dark:bg-black p-8 rounded-[2rem] md:rounded-[3rem] text-white flex flex-col shadow-2xl">
-            <div class="flex justify-between items-center mb-8">
+            <div class="flex justify-between items-start mb-8">
                 <div>
                     <h3 class="font-black text-[11px] uppercase tracking-widest text-indigo-400">Inventory Forecast</h3>
                     <p class="text-[8px] text-slate-500 font-bold uppercase mt-1">Smart replenishment</p>
                 </div>
-                <span class="px-2 py-1 bg-white/5 rounded text-[8px] font-black text-slate-400 uppercase border border-white/10">AI Estimate</span>
+                
+                <div class="flex bg-white/5 rounded-lg p-1 border border-white/10">
+                    <button onclick="toggleForecast(7)" id="btn-7d" class="px-2 py-1 text-[9px] font-black rounded-md bg-indigo-600 text-white transition-all">7D</button>
+                    <button onclick="toggleForecast(30)" id="btn-30d" class="px-2 py-1 text-[9px] font-black rounded-md text-slate-500 hover:text-white transition-all">30D</button>
+                </div>
             </div>
-            <div class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4 max-h-[450px]">
+            <div id="forecast-scroll-container" class="flex-1 overflow-y-auto custom-scroll pr-2 space-y-4 max-h-[450px]">
                 {% if not forecast_data %}
                 <div class="text-center py-20">
                     <div class="w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-database text-slate-600"></i></div>
@@ -292,8 +296,8 @@
                     </div>
                     <div class="flex justify-between items-end">
                         <div>
-                            <p class="text-xl font-black text-indigo-400">~{{ item.predicted_need }}</p>
-                            <p class="text-[8px] text-slate-500 uppercase font-black">Predicted Sales (7d)</p>
+                            <p class="text-xl font-black text-indigo-400" id="pred-{{ item.product.id }}">~{{ item.predicted_need }}</p>
+                            <p class="text-[8px] text-slate-500 uppercase font-black">Predicted Sales (<span class="days-label">7</span>d)</p>
                         </div>
                         <div class="text-right">
                             <p class="text-xs font-black text-slate-300">{{ item.product.stock_quantity }}</p>
@@ -421,7 +425,7 @@
                     <span id="stockFeedback" class="text-[9px] font-black uppercase text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800">Calculating...</span>
                 </div>
             </div>
-
+            
             <div class="bg-indigo-600 p-6 rounded-2xl shadow-xl shadow-indigo-200 dark:shadow-none">
                 <p class="text-[9px] font-black uppercase text-indigo-100 tracking-widest mb-1">Total Checkout Amount</p>
                 <h4 class="text-3xl font-black text-white">₦<span id="totalValue">0</span></h4>
@@ -480,6 +484,37 @@
     /* GLOBAL RE-INITIALIZATION PREVENTION */
     window.salesChartInstance = window.salesChartInstance || null;
     window.statusChartInstance = window.statusChartInstance || null;
+
+    // --- FORECAST TOGGLE LOGIC ---
+    function toggleForecast(days) {
+        // UI State Update
+        const btn7 = document.getElementById('btn-7d');
+        const btn30 = document.getElementById('btn-30d');
+        const labels = document.querySelectorAll('.days-label');
+        
+        if (days === 7) {
+            btn7.className = "px-2 py-1 text-[9px] font-black rounded-md bg-indigo-600 text-white transition-all";
+            btn30.className = "px-2 py-1 text-[9px] font-black rounded-md text-slate-500 hover:text-white transition-all";
+        } else {
+            btn30.className = "px-2 py-1 text-[9px] font-black rounded-md bg-indigo-600 text-white transition-all";
+            btn7.className = "px-2 py-1 text-[9px] font-black rounded-md text-slate-500 hover:text-white transition-all";
+        }
+
+        labels.forEach(l => l.innerText = days);
+
+        // API Fetch
+        fetch(`/analytics/forecast?days=${days}`)
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) {
+                    data.predictions.forEach(item => {
+                        const el = document.getElementById(`pred-${item.product_id}`);
+                        if(el) el.innerText = `~${item.value}`;
+                    });
+                }
+            })
+            .catch(err => console.error("Forecast update failed", err));
+    }
 
     async function sendNudge(phone, message) {
         if (!phone) {
@@ -653,26 +688,18 @@
     function getSwalBg() { return document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff'; }
     function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 
-    /**
-     * FINAL SOLUTION: Observer-Based Initialization
-     * This waits until the element is actually painted and has dimensions.
-     */
     function initDashboard() {
         const salesCanvas = document.getElementById('salesChart');
         const statusCanvas = document.getElementById('statusChart');
-
         if (!salesCanvas || !statusCanvas) return;
-
-        // 1. Cleanup old instances to prevent memory leaks
+        
         if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
         if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
 
-        // 2. Re-init Select2
-        $('.select2-container').remove(); 
+        $('.select2-container').remove();
         $('#productSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal'), placeholder: "Select Product..." }).on('select2:select', updateCalculation);
         $('#customerSearch').select2({ width: '100%', dropdownParent: $('#quickSaleModal') });
 
-        // 3. Observer for visibility and sizing
         const observer = new ResizeObserver((entries) => {
             for (let entry of entries) {
                 if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
@@ -681,7 +708,6 @@
                 }
             }
         });
-
         observer.observe(salesCanvas.parentElement);
     }
 
@@ -689,7 +715,6 @@
         const isDarkMode = document.documentElement.classList.contains('dark');
         const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-        // Revenue Pulse
         const ctx = salesEl.getContext('2d');
         const grad = ctx.createLinearGradient(0, 0, 0, 400);
         grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
@@ -717,16 +742,15 @@
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
                 scales: {
-                    y: { 
+                    y: {
                         grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9', drawBorder: false },
-                        ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: v => '₦' + v.toLocaleString() } 
+                        ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' }, callback: v => '₦' + v.toLocaleString() }
                     },
                     x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 10, weight: 'bold' } } }
                 }
             }
         });
 
-        // Delivery Analytics
         window.statusChartInstance = new Chart(statusEl, {
             type: 'doughnut',
             data: {
@@ -741,12 +765,10 @@
         });
     }
 
-    // HTMX Settle Handler
     document.addEventListener('htmx:afterSettle', (evt) => {
         if (document.getElementById('dashboard-root')) initDashboard();
     });
 
-    // Initial Load
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initDashboard);
     } else {

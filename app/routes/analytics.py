@@ -1,8 +1,8 @@
-from flask import session, Blueprint, render_template, jsonify, request, flash, redirect, url_for, Response
+from flask import Blueprint, render_template, jsonify, request, flash, redirect, url_for, Response
 from flask_login import login_required, current_user
 from app.models import db, User, Delivery, Invoice, Expense, Branch, InvoiceItem, Product
 from sqlalchemy import func, case, extract, or_
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from werkzeug.security import generate_password_hash
 import csv
 import io
@@ -28,31 +28,38 @@ def dashboard():
 
     has_premium = check_permission('branding')
 
-    # --- PART 1: FINANCIAL ANALYTICS ---
+    # --- PART 1: OPTIMIZED FINANCIAL ANALYTICS ---
+    rev_data_query = db.session.query(
+        extract('month', Invoice.date).label('month'),
+        func.sum(Invoice.total).label('total')
+    ).filter(
+        Invoice.org_id == org_id,
+        Invoice.status == 'Paid',
+        extract('year', Invoice.date) == year
+    )
+    
+    exp_data_query = db.session.query(
+        extract('month', Expense.date).label('month'),
+        func.sum(Expense.amount).label('total')
+    ).filter(
+        Expense.org_id == org_id,
+        extract('year', Expense.date) == year
+    )
+
+    if branch_id:
+        rev_data_query = rev_data_query.filter(Invoice.branch_id == branch_id)
+        exp_data_query = exp_data_query.filter(Expense.branch_id == branch_id)
+
+    rev_map = {int(m): val for m, val in rev_data_query.group_by(extract('month', Invoice.date)).all()}
+    exp_map = {int(m): val for m, val in exp_data_query.group_by(extract('month', Expense.date)).all()}
+
     monthly_stats = []
     total_annual_revenue = 0
     total_annual_expenses = 0
+
     for month in range(1, 13):
-        rev_query = db.session.query(func.sum(Invoice.total)).filter(
-            Invoice.org_id == org_id,
-            Invoice.status == 'Paid',
-            extract('month', Invoice.date) == month,
-            extract('year', Invoice.date) == year
-        )
-        if branch_id:
-            rev_query = rev_query.filter(Invoice.branch_id == branch_id)
-
-        rev = rev_query.scalar() or 0
-
-        exp_query = db.session.query(func.sum(Expense.amount)).filter(
-            Expense.org_id == org_id,
-            extract('month', Expense.date) == month,
-            extract('year', Expense.date) == year
-        )
-        if branch_id:
-            exp_query = exp_query.filter(Expense.branch_id == branch_id)
-
-        exp = exp_query.scalar() or 0
+        rev = rev_map.get(month, 0) or 0
+        exp = exp_map.get(month, 0) or 0
         profit = rev - exp
 
         total_annual_revenue += rev
@@ -84,7 +91,7 @@ def dashboard():
         Product.org_id == org_id,
         Product.stock_quantity <= 10
     ).order_by(Product.stock_quantity.asc()).all()
-
+    
     restock_capital_needed = 0
     if has_premium:
         for item in low_stock_items:
@@ -93,15 +100,12 @@ def dashboard():
 
     # --- PART 4: TEAM PERFORMANCE ---
     staff_base_query = User.query.filter_by(org_id=org_id, is_active=True).filter(User.role != 'admin')
-
     if branch_id:
-        staff_base_query = staff_base_query.filter(
-            or_(User.branch_id == branch_id, User.branch_id == None)
-        )
-
+        staff_base_query = staff_base_query.filter(or_(User.branch_id == branch_id, User.branch_id == None))
+    
     all_staff = staff_base_query.all()
     staff_performance = []
-
+    
     for staff in all_staff:
         stats = db.session.query(
             func.count(Delivery.id).label('total'),
@@ -138,8 +142,7 @@ def dashboard():
         'has_prev': page > 1,
         'has_next': page * per_page < total_results
     }
-
-    # --- PART 5: EXPENSE HISTORY ---
+    
     recent_expenses = Expense.query.filter_by(org_id=org_id).order_by(Expense.date.desc()).limit(10).all()
 
     financial_summary = {
@@ -168,26 +171,47 @@ def dashboard():
         has_premium=has_premium
     )
 
+@analytics_bp.route("/forecast")
+@login_required
+@subscription_required
+def get_forecast():
+    """API Endpoint to provide revenue forecasting based on past 30 days."""
+    days_to_forecast = request.args.get('days', default=7, type=int)
+    org_id = current_user.org_id
+    
+    # Calculate revenue from the last 30 days
+    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
+    
+    past_revenue = db.session.query(func.sum(Invoice.total)).filter(
+        Invoice.org_id == org_id,
+        Invoice.status == 'Paid',
+        Invoice.date >= thirty_days_ago
+    ).scalar() or 0
+    
+    # Daily average
+    daily_avg = past_revenue / 30
+    projected_revenue = daily_avg * days_to_forecast
+    
+    return jsonify({
+        "status": "success",
+        "days": days_to_forecast,
+        "projected_revenue": round(projected_revenue, 2),
+        "daily_avg": round(daily_avg, 2)
+    })
+
 @analytics_bp.route("/add-expense", methods=['POST'])
 @login_required
 @subscription_required
 def add_expense():
-    """Record business outflow (expenses)."""
     amount = request.form.get('amount', type=float)
     note = request.form.get('note', '').strip()
-    
     if not amount or amount <= 0:
         flash("Please enter a valid expense amount.", "danger")
         return redirect(url_for('analytics_bp.dashboard'))
-
     try:
         new_expense = Expense(
-            amount=amount,
-            description=note,
-            date=datetime.now(timezone.utc),
-            org_id=current_user.org_id,
-            branch_id=current_user.branch_id,
-            user_id=current_user.id
+            amount=amount, description=note, date=datetime.now(timezone.utc),
+            org_id=current_user.org_id, branch_id=current_user.branch_id, user_id=current_user.id
         )
         db.session.add(new_expense)
         db.session.commit()
@@ -195,22 +219,18 @@ def add_expense():
     except Exception as e:
         db.session.rollback()
         flash(f"Error logging expense: {str(e)}", "danger")
-
     return redirect(url_for('analytics_bp.dashboard'))
 
 @analytics_bp.route("/edit-expense/<int:expense_id>", methods=['POST'])
 @login_required
 @subscription_required
 def edit_expense(expense_id):
-    """Modify an existing expense."""
     expense = Expense.query.filter_by(id=expense_id, org_id=current_user.org_id).first_or_404()
     amount = request.form.get('amount', type=float)
     note = request.form.get('note', '').strip()
-
     if not amount or amount <= 0:
         flash("Invalid amount.", "danger")
         return redirect(url_for('analytics_bp.dashboard'))
-
     try:
         expense.amount = amount
         expense.description = note
@@ -219,14 +239,12 @@ def edit_expense(expense_id):
     except Exception as e:
         db.session.rollback()
         flash("Error updating record.", "danger")
-    
     return redirect(url_for('analytics_bp.dashboard'))
 
 @analytics_bp.route("/delete-expense/<int:expense_id>", methods=['POST'])
 @login_required
 @subscription_required
 def delete_expense(expense_id):
-    """Remove an expense record."""
     expense = Expense.query.filter_by(id=expense_id, org_id=current_user.org_id).first_or_404()
     try:
         db.session.delete(expense)
@@ -243,23 +261,19 @@ def delete_expense(expense_id):
 def add_staff():
     limit_check = guard_access("users", redirect_to="analytics_bp.dashboard")
     if limit_check: return limit_check
-
     name = request.form.get('name', '').strip()
     username = request.form.get('username', '').strip()
     email = request.form.get('email', '').strip().lower()
     password = request.form.get('password')
     role = request.form.get('role', 'staff').lower()
     branch_id = request.form.get('branch_id')
-
     if not username or not password or not email:
         flash("Required fields missing.", "danger")
         return redirect(url_for('analytics_bp.dashboard'))
-
     if User.query.filter_by(email=email, is_active=True).first() or \
        User.query.filter_by(username=username, is_active=True).first():
         flash("Credentials already in use by an active member.", "warning")
         return redirect(url_for('analytics_bp.dashboard'))
-
     try:
         new_user = User(
             name=name, username=username, email=email,
@@ -284,7 +298,6 @@ def delete_driver(driver_id):
     if driver.id == current_user.id:
         flash("Cannot delete yourself.", "danger")
         return redirect(url_for('analytics_bp.dashboard'))
-
     try:
         suffix = uuid.uuid4().hex[:6]
         driver.email = f"del_{suffix}_{driver.email}"
@@ -304,7 +317,6 @@ def export_financials():
     if not check_permission('branding'):
         flash("Financial exports are available on the Professional Plan.", "info")
         return redirect(url_for('analytics_bp.dashboard'))
-
     org_id = current_user.org_id
     invoices = Invoice.query.filter_by(org_id=org_id).all()
     output = io.StringIO()
