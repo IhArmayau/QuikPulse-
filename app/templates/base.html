@@ -39,11 +39,12 @@
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-192x192.png') }}">
     <meta name="apple-mobile-web-app-status-bar" content="#4f46e5">
     <meta name="apple-mobile-web-app-capable" content="yes">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
     <script>
         tailwind.config = {
@@ -78,13 +79,11 @@
         body:not(.loaded) { opacity: 0; }
         body.loaded { opacity: 1; transition: opacity 0.4s ease-in; }
         .dark body { background-color: #0f172a; color: #f1f5f9; }
-
         #spa-progress {
             position: fixed; top: 0; left: 0; width: 0%; height: 3px;
             background: linear-gradient(90deg, #6366f1, #a855f7);
             z-index: 9999; transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
-
         .nav-link {
             display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem;
             border-radius: 1rem; font-size: 0.875rem; font-weight: 700; color: #64748b;
@@ -97,15 +96,12 @@
             box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
         }
         .nav-link.locked { opacity: 0.5; cursor: not-allowed; pointer-events: none; filter: grayscale(1); }
-
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
-
         .leaflet-container { z-index: 1 !important; border-radius: 1rem; }
         .swal2-popup { border-radius: 1.5rem !important; }
         .dark .swal2-popup { background: #1e293b !important; color: #f1f5f9 !important; border: 1px solid #334155 !important; }
-
         @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         .flash-msg { animation: slideIn 0.4s ease-out forwards; transition: all 0.5s ease; }
     </style>
@@ -201,9 +197,9 @@
                                 {{ (org.name if org else app_name)[0] | upper }}
                             </span>
                             {% if org and org.logo_path %}
-                            <img src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}"
-                                 alt="Logo" class="absolute inset-0 w-full h-full object-cover z-20"
-                                 onerror="this.style.display='none'">
+                                <img src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}"
+                                     alt="Logo" class="absolute inset-0 w-full h-full object-cover z-20"
+                                     onerror="this.style.display='none'">
                             {% endif %}
                         </div>
                     </div>
@@ -363,7 +359,7 @@
                         <div class="flex items-center gap-1">
                             <button @click="darkMode = !darkMode; localStorage.setItem('dark', darkMode)" class="p-1.5 text-slate-400 hover:text-indigo-500 transition-colors" aria-label="Toggle Dark Mode">
                                 <svg x-show="!darkMode" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2.5" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-                                <svg x-show="darkMode" x-cloak class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1z"/></svg>
+                                <svg x-show="darkMode" x-cloak class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1z"/></svg>
                             </button>
                             <a href="{{ url_for('auth_bp.logout') }}" hx-boost="false" rel="external" class="p-1.5 text-rose-400 hover:text-rose-600 transition-transform active:scale-90" title="Sign Out">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 16l4-4m4 4H7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -472,22 +468,22 @@
 
         function displayFlashes() {
             {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                if ("{{ message }}".toLowerCase().includes("branding is a business")) return;
-                if ("{{ message }}".toLowerCase().includes("welcome back")) {
-                    if (sessionStorage.getItem('welcome_shown')) return;
-                    sessionStorage.setItem('welcome_shown', 'true');
-                }
-                Swal.fire({
-                    toast: true, position: 'top-end', showConfirmButton: false, timer: 4000, timerProgressBar: true,
-                    icon: '{{ "success" if category in ["success", "info"] else "error" if category == "danger" else "warning" }}',
-                    title: '{{ message }}',
-                    background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
-                    color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b'
-                });
-                {% endfor %}
-            {% endif %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        if ("{{ message }}".toLowerCase().includes("branding is a business")) return;
+                        if ("{{ message }}".toLowerCase().includes("welcome back")) {
+                            if (sessionStorage.getItem('welcome_shown')) return;
+                            sessionStorage.setItem('welcome_shown', 'true');
+                        }
+                        Swal.fire({
+                            toast: true, position: 'top-end', showConfirmButton: false, timer: 4000, timerProgressBar: true,
+                            icon: '{{ "success" if category in ["success", "info"] else "error" if category == "danger" else "warning" }}',
+                            title: '{{ message }}',
+                            background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
+                            color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b'
+                        });
+                    {% endfor %}
+                {% endif %}
             {% endwith %}
         }
 
@@ -554,10 +550,10 @@
 
         function closeSyncModal() { document.getElementById('sync-success-modal').classList.add('hidden'); }
 
-        // HTMX SPA HANDLERS
         document.addEventListener("htmx:beforeRequest", () => {
             const root = document.querySelector('[x-data]'); if (window.Alpine && root) {
-                try { Alpine.$data(root).sidebarOpen = false; } catch(e) {} }
+                try { Alpine.$data(root).sidebarOpen = false; } catch(e) {}
+            }
             const progress = document.getElementById('spa-progress');
             if (progress) progress.style.width = '30%';
         });
@@ -566,21 +562,37 @@
             window.mapRegistry.killAll();
             if (document.getElementById('picker-map') && typeof initMap === "function") initMap();
             if (document.getElementById('fleet-map-container') && typeof initFleetMap === "function") initFleetMap();
-
-            const progress = document.getElementById('spa-progress'); if (progress) {
+            const progress = document.getElementById('spa-progress');
+            if (progress) {
                 progress.style.width = '100%';
                 setTimeout(() => { progress.style.width = '0%'; }, 300);
             }
-
             if (evt.detail.xhr.responseText.includes('Swal.fire') || evt.detail.xhr.responseText.includes('flash-msg')) {
                 displayFlashes();
                 initAlertDismissal();
             }
         });
 
-        document.addEventListener('htmx:afterSettle', function(evt) { if (document.getElementById('dashboard-root') && typeof initDashboard === 'function') {
-                initDashboard();
+        document.addEventListener('htmx:afterSettle', function(evt) {
+            // UPDATED: FINAL BEST ALTERNATIVE (RESILIENT RETRY LOGIC)
+            if (document.getElementById('dashboard-root')) {
+                // Try immediate initialization
+                if (typeof initDashboard === 'function') {
+                    initDashboard();
+                } else {
+                    // If script hasn't registered function yet, retry for up to 500ms
+                    let retries = 0;
+                    const retryInit = setInterval(() => {
+                        if (typeof initDashboard === 'function') {
+                            initDashboard();
+                            clearInterval(retryInit);
+                        }
+                        if (retries++ > 5) clearInterval(retryInit);
+                    }, 100);
+                }
             }
+
+            // Existing Analytics Check
             if (document.getElementById('analytics-root') && typeof initAnalyticsCharts === 'function') {
                 initAnalyticsCharts();
             }
@@ -605,8 +617,10 @@
             if (window.Alpine && root) { try { Alpine.$data(root).canInstall = true; } catch(e) {} }
         });
 
-        async function triggerPWAInstall() { if (!deferredPrompt) return;
-            deferredPrompt.prompt(); const { outcome } = await deferredPrompt.userChoice;
+        async function triggerPWAInstall() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
             if (outcome === 'accepted') {
                 const root = document.querySelector('[x-data]');
                 if (window.Alpine && root) { try { Alpine.$data(root).canInstall = false; } catch(e) {} }
@@ -615,9 +629,17 @@
         }
 
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register("/sw.js").then(reg => { navigator.serviceWorker.addEventListener('message', event => { const root = document.querySelector('[x-data]'); const alpineData = root ? Alpine.$data(root) : null;
-                    if (event.data.type === 'SYNC_COMPLETED' && alpineData) { updatePendingCount(); showSyncSuccess(event.data.count || 0); }
-                }); }).catch(err => console.error("SW Registration failed", err)); }
+            navigator.serviceWorker.register("/sw.js").then(reg => {
+                navigator.serviceWorker.addEventListener('message', event => {
+                    const root = document.querySelector('[x-data]');
+                    const alpineData = root ? Alpine.$data(root) : null;
+                    if (event.data.type === 'SYNC_COMPLETED' && alpineData) {
+                        updatePendingCount();
+                        showSyncSuccess(event.data.count || 0);
+                    }
+                });
+            }).catch(err => console.error("SW Registration failed", err));
+        }
     </script>
 </body>
 </html>

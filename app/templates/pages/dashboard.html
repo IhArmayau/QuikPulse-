@@ -481,24 +481,25 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-/* 1. GLOBAL STATE & LOCKS */
+/* 1. GLOBAL STATE & EXPOSURE */
 window.salesChartInstance = null;
 window.statusChartInstance = null;
-let dashboardInitLock = false;
+window.dashboardInitLock = false;
 
-/* 2. CORE DASHBOARD INITIALIZER */
-async function initDashboard() {
+/* 2. CORE DASHBOARD INITIALIZER (Attached to window for HTMX visibility) */
+window.initDashboard = async function() {
     const salesCanvas = document.getElementById('salesChart');
     const statusCanvas = document.getElementById('statusChart');
 
-    // BREAK IF: Lock active, canvas missing, or already initialized on this DOM cycle
-    if (dashboardInitLock || !salesCanvas || salesCanvas.dataset.initialized === 'true') return;
+    // BREAK IF: Lock active, canvas missing, or already initialized
+    if (window.dashboardInitLock || !salesCanvas) return;
+    if (salesCanvas.dataset.initialized === 'true') return;
 
-    dashboardInitLock = true;
+    window.dashboardInitLock = true;
     console.log("🚀 Initializing Dashboard Pulse...");
 
     try {
-        // Re-init Select2
+        // Clean up Select2 artifacts to prevent SaaS ghosting
         $('.select2-container').remove(); 
         
         if ($('#productSearch').length) {
@@ -514,7 +515,7 @@ async function initDashboard() {
             });
         }
 
-        // Mark as initialized to prevent redundant runs
+        // Mark as initialized
         salesCanvas.dataset.initialized = 'true';
 
         // Render Charts
@@ -523,7 +524,7 @@ async function initDashboard() {
         console.error("Init Error:", e);
         salesCanvas.dataset.initialized = 'false'; 
     } finally {
-        dashboardInitLock = false;
+        window.dashboardInitLock = false;
     }
 }
 
@@ -761,23 +762,25 @@ function confirmReset() {
 
 /* --- PRODUCTION LIFECYCLE HANDLERS --- */
 
-// 1. Initial Load
-$(document).ready(() => { initDashboard(); });
+// 1. Immediate Execution (For direct page load/refresh)
+if (document.getElementById('dashboard-root')) {
+    window.initDashboard();
+}
 
-// 2. HTMX After-Settle Handler (Debounced to avoid rapid pings)
+// 2. HTMX After-Settle Handler (Debounced)
 let htmxDebounce;
 document.body.addEventListener('htmx:afterSettle', () => { 
     clearTimeout(htmxDebounce);
     htmxDebounce = setTimeout(() => {
         const salesCanvas = document.getElementById('salesChart');
         if (salesCanvas) {
-            salesCanvas.dataset.initialized = 'false'; // Reset stamp for new DOM
-            initDashboard();
+            salesCanvas.dataset.initialized = 'false'; 
+            window.initDashboard();
         }
     }, 50);
 });
 
-// 3. Page Stability Catch
-window.addEventListener('popstate', () => { setTimeout(initDashboard, 100); });
+// 3. Popstate Handler
+window.addEventListener('popstate', () => { setTimeout(window.initDashboard, 100); });
 </script>
 {% endblock %}
