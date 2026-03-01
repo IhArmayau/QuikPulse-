@@ -2,9 +2,11 @@ import requests
 import os
 from flask import current_app
 
-def send_quikflo_sms(to, message):
+def send_quikflo_sms(to, message, *args, **kwargs):
     """
-    Sends SMS via BestBulkSMS API
+    Sends SMS via BestBulkSMS API.
+    *args and **kwargs added to prevent 'positional argument' crashes 
+    if the app passes extra data (like a sender ID).
     """
     token = os.getenv('BULKSMS_TOKEN')
     if not token or token == 'your_secret_api_token_here':
@@ -27,14 +29,13 @@ def send_quikflo_sms(to, message):
     try:
         # BestBulkSMS usually expects form-data/query params rather than JSON
         response = requests.post(url, params=payload, timeout=10)
-        result = response.json()
         
-        # BestBulkSMS returns success if the status key in JSON indicates so
-        # Adjusting check to be compatible with their response structure
+        # We check status_code first to ensure the request actually hit the server
         if response.status_code == 200:
             return True
         else:
-            current_app.logger.error(f"SMS API Error: {result}")
+            # We log the raw text if json parsing fails
+            current_app.logger.error(f"SMS API Error: {response.text}")
             return False
     except Exception as e:
         current_app.logger.error(f"SMS Connection Error: {str(e)}")
