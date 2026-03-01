@@ -273,12 +273,12 @@ def paystack_webhook():
     payload = request.data
     sig_header = request.headers.get('x-paystack-signature')
     if not sig_header: return "No signature", 400
-    
+
     # Securely verify webhook signature using Config
     hash_object = hmac.new(current_app.config['PAYSTACK_SECRET_KEY'].encode('utf-8'), payload, hashlib.sha512)
     expected_signature = hash_object.hexdigest()
     if sig_header != expected_signature: return "Invalid signature", 400
-    
+
     event = request.get_json()
     if event['event'] == 'charge.success':
         data = event['data']
@@ -293,12 +293,13 @@ def paystack_webhook():
             user.plan_id = plan.id
             user.subscription_end = new_expiry
             org = Organization.query.get(user.org_id)
-            
+
             # Updated Admin Notification Contact
             admin_phone = "+2348065395103"
             notification_msg = f"Alert! {org.name} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
             try:
-                send_quikflo_sms(org, admin_phone, notification_msg)
+                # UPDATED CALL (Removed 'org' argument)
+                send_quikflo_sms(admin_phone, notification_msg)
             except: pass
             db.session.commit()
             return "Success", 200
@@ -350,7 +351,8 @@ def process_bulk_sms():
                         Invoice.customer_id == customer.id, Invoice.status == 'Unpaid'
                     ).scalar() or 0
                     personalized_msg = personalized_msg.replace('{balance}', "{:,.2f}".format(float(debt)))
-                if send_quikflo_sms(org, customer.phone, personalized_msg):
+                # UPDATED CALL (Removed 'org' argument)
+                if send_quikflo_sms(customer.phone, personalized_msg):
                     sent_count += 1
         org.growth_credits = (org.growth_credits or 0) - sent_count
         db.session.commit()
@@ -395,7 +397,8 @@ def send_marketing_sms():
     org = Organization.query.get(current_user.org_id)
     if not phone or not message: return jsonify({'success': False, 'message': 'Invalid data'}), 400
     if (org.growth_credits or 0) < 1: return jsonify({'success': False, 'message': 'Insufficient credits'}), 402
-    if send_quikflo_sms(org, phone, message):
+    # UPDATED CALL (Removed 'org' argument)
+    if send_quikflo_sms(phone, message):
         org.growth_credits -= 1
         db.session.commit()
         return jsonify({'success': True})
@@ -445,10 +448,12 @@ def sync_data():
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             try:
                 admin_msg = f"Sannu! Sabon oda {inv_no} ya shigo na ₦{new_inv.total:,.2f}. Duba dashboard dinka don sarrafa shi."
-                if org.phone and send_quikflo_sms(org, org.phone, admin_msg): org.growth_credits = (org.growth_credits or 0) - 1
+                # UPDATED CALL (Removed 'org' argument)
+                if org.phone and send_quikflo_sms(org.phone, admin_msg): org.growth_credits = (org.growth_credits or 0) - 1
                 if referred_by:
                     ref_msg = f"Madalla! An yi amfani da link dinka wajen sayayya a {org.name}. Ka samu sabon maki!"
-                    if send_quikflo_sms(org, referred_by, ref_msg): org.growth_credits = (org.growth_credits or 0) - 1
+                    # UPDATED CALL (Removed 'org' argument)
+                    if send_quikflo_sms(referred_by, ref_msg): org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
         db.session.commit()
@@ -500,7 +505,7 @@ def settings():
                 secure_url = upload_to_cloudinary(cac_file, folder=f"quikflo/{org.slug}/legal")
                 if secure_url:
                     org.cac_path = secure_url
-                    org.is_verified = False  
+                    org.is_verified = False
         db.session.commit()
         flash("Configuration deployed successfully.", "success")
         response = make_response(redirect(url_for('main_bp.settings')))
