@@ -298,7 +298,7 @@ def paystack_webhook():
             admin_phone = "+2348065395103"
             notification_msg = f"Alert! {org.name} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
             try:
-                # UPDATED CALL (Removed 'org' argument)
+                # FIXED: Removed 'org' argument
                 send_quikflo_sms(admin_phone, notification_msg)
             except: pass
             db.session.commit()
@@ -351,7 +351,7 @@ def process_bulk_sms():
                         Invoice.customer_id == customer.id, Invoice.status == 'Unpaid'
                     ).scalar() or 0
                     personalized_msg = personalized_msg.replace('{balance}', "{:,.2f}".format(float(debt)))
-                # UPDATED CALL (Removed 'org' argument)
+                # FIXED: Removed 'org' argument
                 if send_quikflo_sms(customer.phone, personalized_msg):
                     sent_count += 1
         org.growth_credits = (org.growth_credits or 0) - sent_count
@@ -397,7 +397,7 @@ def send_marketing_sms():
     org = Organization.query.get(current_user.org_id)
     if not phone or not message: return jsonify({'success': False, 'message': 'Invalid data'}), 400
     if (org.growth_credits or 0) < 1: return jsonify({'success': False, 'message': 'Insufficient credits'}), 402
-    # UPDATED CALL (Removed 'org' argument)
+    # FIXED: Removed 'org' argument
     if send_quikflo_sms(phone, message):
         org.growth_credits -= 1
         db.session.commit()
@@ -448,11 +448,11 @@ def sync_data():
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             try:
                 admin_msg = f"Sannu! Sabon oda {inv_no} ya shigo na ₦{new_inv.total:,.2f}. Duba dashboard dinka don sarrafa shi."
-                # UPDATED CALL (Removed 'org' argument)
+                # FIXED: Removed 'org' argument
                 if org.phone and send_quikflo_sms(org.phone, admin_msg): org.growth_credits = (org.growth_credits or 0) - 1
                 if referred_by:
                     ref_msg = f"Madalla! An yi amfani da link dinka wajen sayayya a {org.name}. Ka samu sabon maki!"
-                    # UPDATED CALL (Removed 'org' argument)
+                    # FIXED: Removed 'org' argument
                     if send_quikflo_sms(referred_by, ref_msg): org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
