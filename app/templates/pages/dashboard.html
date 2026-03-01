@@ -29,7 +29,7 @@
         border: 1px solid #f1f5f9;
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .stat-card:hover { 
+    .stat-card:hover {
         transform: translateY(-4px);
         box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05);
         border-color: #e0e7ff;
@@ -39,13 +39,13 @@
 
     .growth-gradient { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
 
-    /* Chart Container - Bulletproof Fix */
+    /* Chart Container */
     .chart-container {
         position: relative;
         width: 100%;
     }
 
-    /* Select2 SaaS Overhaul - High Z-Index for Modals */
+    /* Select2 SaaS Overhaul */
     .select2-container--default .select2-selection--single {
         background-color: #f8fafc !important;
         border: 1px solid #e2e8f0 !important;
@@ -66,15 +66,15 @@
         font-size: 0.875rem;
     }
     .dark .select2-container--default .select2-selection--single .select2-selection__rendered { color: #f1f5f9 !important; }
-    
+
     .select2-dropdown {
         border-radius: 1rem !important;
         border: 1px solid #e2e8f0 !important;
         box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important;
-        z-index: 10000 !important; 
+        z-index: 10000 !important;
     }
     .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
-    
+
     .modal-container { max-height: 92vh; overflow-y: auto; }
 </style>
 
@@ -159,7 +159,6 @@
                 class="flex-1 lg:flex-none bg-amber-500 text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg relative">
                 📦 Sync Outbox <span x-text="pendingSyncCount" class="ml-1 bg-white text-amber-600 px-1.5 rounded-md">0</span>
             </button>
-
             {% if current_user.role == 'admin' %}
             <form method="GET" action="{{ url_for('main_bp.dashboard') }}" class="flex-1 lg:flex-none">
                 <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 px-4 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest outline-none focus:ring-2 focus:ring-indigo-500/20">
@@ -171,7 +170,6 @@
             </form>
             <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">🎯 Set Goal</button>
             {% endif %}
-            
             <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-1 active:translate-y-0 transition-all">+ New Quick Sale</button>
         </div>
     </div>
@@ -429,7 +427,6 @@
                     <span id="stockFeedback" class="text-[9px] font-black uppercase text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800">Calculating...</span>
                 </div>
             </div>
-
             <div class="bg-indigo-600 p-6 rounded-2xl shadow-xl shadow-indigo-200 dark:shadow-none">
                 <p class="text-[9px] font-black uppercase text-indigo-100 tracking-widest mb-1">Total Checkout Amount</p>
                 <h4 class="text-3xl font-black text-white">₦<span id="totalValue">0</span></h4>
@@ -448,7 +445,6 @@
                     </label>
                 </div>
             </div>
-
             <div class="pt-4 space-y-3">
                 <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-slate-900 dark:bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-100 transition-all">Finalize & Print Receipt</button>
                 <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:text-rose-500">Close Window</button>
@@ -485,131 +481,140 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-/* 1. GLOBAL STATE */
+/* 1. GLOBAL STATE & LOCKS */
 window.salesChartInstance = null;
 window.statusChartInstance = null;
+let dashboardInitLock = false;
 
-/* 2. SAFE DASHBOARD INITIALIZER */
-function initDashboard() {
+/* 2. CORE DASHBOARD INITIALIZER */
+async function initDashboard() {
     const salesCanvas = document.getElementById('salesChart');
     const statusCanvas = document.getElementById('statusChart');
 
-    if (!salesCanvas || !statusCanvas) return;
+    // BREAK IF: Lock active, canvas missing, or already initialized on this DOM cycle
+    if (dashboardInitLock || !salesCanvas || salesCanvas.dataset.initialized === 'true') return;
 
-    const parent = salesCanvas.parentElement;
-    const rect = parent.getBoundingClientRect();
+    dashboardInitLock = true;
+    console.log("🚀 Initializing Dashboard Pulse...");
 
-    // 🔥 HARD DIMENSION CHECK (prevents blank canvas)
-    if (rect.width === 0 || rect.height === 0) {
-        requestAnimationFrame(initDashboard);
-        return;
+    try {
+        // Re-init Select2
+        $('.select2-container').remove(); 
+        
+        if ($('#productSearch').length) {
+            $('#productSearch').select2({
+                width: '100%',
+                dropdownParent: $('#quickSaleModal'),
+                placeholder: "Select Product..."
+            }).off('select2:select').on('select2:select', updateCalculation);
+
+            $('#customerSearch').select2({
+                width: '100%',
+                dropdownParent: $('#quickSaleModal')
+            });
+        }
+
+        // Mark as initialized to prevent redundant runs
+        salesCanvas.dataset.initialized = 'true';
+
+        // Render Charts
+        await renderCharts(salesCanvas, statusCanvas);
+    } catch (e) { 
+        console.error("Init Error:", e);
+        salesCanvas.dataset.initialized = 'false'; 
+    } finally {
+        dashboardInitLock = false;
     }
-
-    // Clean old Select2 artifacts
-    $('.select2-container').remove();
-
-    // Select2 Init
-    $('#productSearch')
-        .select2({
-            width: '100%',
-            dropdownParent: $('#quickSaleModal'),
-            placeholder: "Select Product..."
-        })
-        .on('select2:select', updateCalculation);
-
-    $('#customerSearch').select2({
-        width: '100%',
-        dropdownParent: $('#quickSaleModal')
-    });
-
-    renderCharts(salesCanvas, statusCanvas);
 }
 
 /* 3. CHART ENGINE */
-function renderCharts(salesEl, statusEl) {
-    // 🔥 DOUBLE-SAFETY DESTROY (prevents ghost instances)
-    if (window.salesChartInstance) {
-        window.salesChartInstance.destroy();
-        window.salesChartInstance = null;
-    }
-    if (window.statusChartInstance) {
-        window.statusChartInstance.destroy();
-        window.statusChartInstance = null;
-    }
+async function renderCharts(salesEl, statusEl) {
+    if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
+    if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
 
     const isDarkMode = document.documentElement.classList.contains('dark');
     const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
+    const branchId = new URLSearchParams(window.location.search).get('branch_id') || '';
 
-    const ctx = salesEl.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 400);
-    grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
-    grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+    let labels, data, deliveryLabels, deliveryData;
 
-    window.salesChartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: {{ chart_labels | tojson | safe if chart_labels else [] }},
-            datasets: [{
-                label: 'Revenue',
-                data: {{ chart_data | tojson | safe if chart_data else [] }},
-                borderColor: '#4f46e5',
-                backgroundColor: grad,
-                fill: true,
-                tension: 0.45,
-                borderWidth: 4,
-                pointRadius: 4,
-                pointBackgroundColor: '#4f46e5',
-                pointBorderColor: isDarkMode ? '#111827' : '#ffffff'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: isDarkMode ? '#1f2937' : '#f1f5f9',
-                        drawBorder: false
+    try {
+        const response = await fetch(`/api/analytics/revenue-pulse?branch_id=${branchId}`);
+        if (!response.ok) throw new Error("API Offline");
+        const apiData = await response.json();
+        
+        labels = apiData.revenue.labels;
+        data = apiData.revenue.data;
+        deliveryLabels = apiData.delivery.labels;
+        deliveryData = apiData.delivery.data;
+    } catch (e) {
+        console.warn("Using Fallback Data");
+        labels = {{ chart_labels | tojson | safe if chart_labels else [] }};
+        data = {{ chart_data | tojson | safe if chart_data else [] }};
+        deliveryLabels = [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}];
+        deliveryData = [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}];
+    }
+
+    if (salesEl) {
+        const ctx = salesEl.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 400);
+        grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
+        grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
+
+        window.salesChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Revenue',
+                    data: data,
+                    borderColor: '#4f46e5',
+                    backgroundColor: grad,
+                    fill: true,
+                    tension: 0.45,
+                    borderWidth: 4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#4f46e5'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' }, 
+                        ticks: { color: chartLabelColor, callback: v => '₦' + v.toLocaleString() } 
                     },
-                    ticks: {
-                        color: chartLabelColor,
-                        font: { size: 10, weight: 'bold' },
-                        callback: v => '₦' + v.toLocaleString()
-                    }
-                },
-                x: {
-                    grid: { display: false },
-                    ticks: {
-                        color: chartLabelColor,
-                        font: { size: 10, weight: 'bold' }
-                    }
+                    x: { grid: { display: false }, ticks: { color: chartLabelColor } }
                 }
             }
-        }
-    });
+        });
+    }
 
-    window.statusChartInstance = new Chart(statusEl, {
-        type: 'doughnut',
-        data: {
-            labels: [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}],
-            datasets: [{
-                data: [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}],
-                backgroundColor: ['#4f46e5', '#1e293b', '#6366f1', '#94a3b8', '#10b981'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '75%',
-            plugins: { legend: { display: false } }
-        }
-    });
+    if (statusEl) {
+        window.statusChartInstance = new Chart(statusEl, {
+            type: 'doughnut',
+            data: {
+                labels: deliveryLabels,
+                datasets: [{
+                    data: deliveryData,
+                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#1e293b'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '75%',
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
 }
 
-/* --- EXISTING BUSINESS LOGIC (Functionality Preserved) --- */
+/* --- LOGIC FUNCTIONS --- */
 
 function toggleForecast(days) {
     const btn7 = document.getElementById('btn-7d');
@@ -649,11 +654,11 @@ async function sendNudge(phone, message) {
     }).then(async (result) => {
         if (result.isConfirmed) {
             const response = await fetch("{{ url_for('main_bp.deduct_credit') }}", { method: 'POST' });
-            if (response.ok) { 
-                window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank'); 
-                location.reload(); 
-            } else { 
-                Swal.fire({ icon: 'warning', title: 'Insufficient Credits' }); 
+            if (response.ok) {
+                window.open(`https://wa.me/${phone}?text=${decodeURIComponent(message)}`, '_blank');
+                location.reload();
+            } else {
+                Swal.fire({ icon: 'warning', title: 'Insufficient Credits' });
             }
         }
     });
@@ -686,22 +691,25 @@ function updateCalculation() {
 }
 
 async function handleQuickSaleSubmit() {
+    const submitBtn = document.getElementById('submitSale');
     const productId = document.getElementById('productSearch').value;
     const qty = parseInt(document.getElementById('saleQty').value);
     const price = parseFloat(document.getElementById('hiddenPrice').value);
     const payMethod = document.querySelector('input[name="payment_method"]:checked').value;
     const customerSearch = document.getElementById('customerSearch');
-    const customerId = customerSearch.value || null;
     const customerOption = customerSearch.options[customerSearch.selectedIndex];
+    const customerId = customerSearch.value || null;
     const customerPhoneRaw = customerOption ? (customerOption.getAttribute('data-phone') || '') : '';
     const customerName = customerOption ? (customerOption.getAttribute('data-name') || 'Walk-in Customer') : 'Walk-in Customer';
-    const urlParams = new URLSearchParams(window.location.search);
-    const branchId = urlParams.get('branch_id');
+    const branchId = new URLSearchParams(window.location.search).get('branch_id');
 
     if (!productId || isNaN(qty) || qty <= 0) {
         Swal.fire({ icon: 'warning', title: 'Selection Missing', background: getSwalBg(), color: getSwalColor() });
         return;
     }
+
+    submitBtn.disabled = true;
+    submitBtn.innerText = "PROCESSING...";
 
     const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
 
@@ -735,7 +743,9 @@ async function handleQuickSaleSubmit() {
             });
         } else { throw new Error(result.error); }
     } catch (err) {
-        Swal.fire({ icon: 'error', title: 'System Error', text: 'Connection failed.' });
+        submitBtn.disabled = false;
+        submitBtn.innerText = "FINALIZE & PRINT RECEIPT";
+        Swal.fire({ icon: 'error', title: 'System Error', text: err.message || 'Connection failed.' });
     }
 }
 
@@ -749,37 +759,25 @@ function confirmReset() {
     Swal.fire({ title: 'RESET TRAFFIC?', icon: 'warning', showCancelButton: true, confirmButtonText: 'YES', background: getSwalBg(), color: getSwalColor() }).then(r => { if(r.isConfirmed) document.getElementById('resetTrafficForm').submit(); });
 }
 
-/* --- LIFECYCLE HANDLERS --- */
+/* --- PRODUCTION LIFECYCLE HANDLERS --- */
 
-/* 4. INITIAL LOAD */
-$(document).ready(function() {
-    requestAnimationFrame(initDashboard);
+// 1. Initial Load
+$(document).ready(() => { initDashboard(); });
+
+// 2. HTMX After-Settle Handler (Debounced to avoid rapid pings)
+let htmxDebounce;
+document.body.addEventListener('htmx:afterSettle', () => { 
+    clearTimeout(htmxDebounce);
+    htmxDebounce = setTimeout(() => {
+        const salesCanvas = document.getElementById('salesChart');
+        if (salesCanvas) {
+            salesCanvas.dataset.initialized = 'false'; // Reset stamp for new DOM
+            initDashboard();
+        }
+    }, 50);
 });
 
-/* 5. HTMX SAFE HANDLER */
-document.body.addEventListener('htmx:afterSwap', function(evt) {
-    if (evt.target.id === "dashboard-root" || evt.target.querySelector('#salesChart')) {
-        setTimeout(() => {
-            requestAnimationFrame(initDashboard);
-        }, 60);
-    }
-});
-
-/* 6. CLEANUP BEFORE HTMX HISTORY CACHE */
-document.body.addEventListener('htmx:beforeHistorySave', () => {
-    if (window.salesChartInstance) {
-        window.salesChartInstance.destroy();
-        window.salesChartInstance = null;
-    }
-    if (window.statusChartInstance) {
-        window.statusChartInstance.destroy();
-        window.statusChartInstance = null;
-    }
-});
-
-/* 7. TURBO SAFE (if enabled) */
-document.addEventListener('turbo:load', () => {
-    requestAnimationFrame(initDashboard);
-});
+// 3. Page Stability Catch
+window.addEventListener('popstate', () => { setTimeout(initDashboard, 100); });
 </script>
 {% endblock %}

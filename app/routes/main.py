@@ -127,12 +127,13 @@ def dashboard():
     total_credits = getattr(org, 'growth_credits', 0) or 0
     total_clicks = db.session.query(func.coalesce(func.sum(Product.clicks), 0)).filter(Product.org_id == org_id).scalar()
 
+    # Chart logic remains here for initial template rendering
     chart_labels, chart_data = [], []
     for i in range(6, -1, -1):
         day = (now - timedelta(days=i)).date()
         chart_labels.append(day.strftime('%a'))
         rev = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(*get_filters(Invoice), func.date(Invoice.date) == day).scalar()
-        chart_data.append(float(rev))
+        chart_data.append(float(rev or 0))
 
     thirty_days_ago = now - timedelta(days=30)
     sales_velocity = db.session.query(InvoiceItem.product_id, func.sum(InvoiceItem.quantity).label('total_sold')).join(Invoice).filter(*get_filters(Invoice), Invoice.date >= thirty_days_ago).group_by(InvoiceItem.product_id).all()
@@ -202,6 +203,42 @@ def dashboard():
         stats={'total_credits': total_credits}, total_clicks=total_clicks, growth_leads=growth_leads
     )
     return render_template("pages/dashboard.html", **render_params)
+
+# --- ANALYTICS API (Fixes Chart Refresh Issue) ---
+@main_bp.route("/api/analytics/revenue-pulse")
+@login_required
+def api_revenue_pulse():
+    org_id = current_user.org_id
+    user_is_admin = has_admin_privileges()
+    requested_branch = request.args.get('branch_id', type=int)
+    branch_id = requested_branch if user_is_admin else current_user.branch_id
+
+    def get_filters(model):
+        f = [model.org_id == org_id]
+        if branch_id:
+            f.append(model.branch_id == branch_id)
+        return f
+
+    now = datetime.now(timezone.utc)
+    chart_labels, chart_data = [], []
+    for i in range(6, -1, -1):
+        day = (now - timedelta(days=i)).date()
+        chart_labels.append(day.strftime('%a'))
+        rev = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(
+            *get_filters(Invoice), 
+            func.date(Invoice.date) == day
+        ).scalar()
+        chart_data.append(float(rev or 0))
+
+    # Existing logic for delivery doughnut chart
+    delivery_raw = db.session.query(func.count(Delivery.id), Delivery.status).filter(
+        *get_filters(Delivery)
+    ).group_by(Delivery.status).all()
+    
+    return jsonify({
+        "revenue": {"labels": chart_labels, "data": chart_data},
+        "delivery": {"labels": [s[1] for s in delivery_raw], "data": [s[0] for s in delivery_raw]}
+    })
 
 # --- BILLING, PAYSTACK & WEBHOOKS ---
 @main_bp.route("/billing")
