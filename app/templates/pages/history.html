@@ -1,16 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-
 <style>
     /* DataTables Overrides for SaaS Branding */
     .dataTables_wrapper .dataTables_filter { margin-bottom: 2rem; float: none !important; text-align: left !important; }
-    .dataTables_wrapper .dataTables_paginate .paginate_button { 
-        padding: 0.5rem 1rem !important; border-radius: 0.75rem !important; border: none !important; 
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        padding: 0.5rem 1rem !important; border-radius: 0.75rem !important; border: none !important;
         font-weight: 800 !important; font-size: 10px !important; text-transform: uppercase !important;
     }
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #4f46e5 !important; color: white !important; }
-    
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #4f46e5 !important; color: white !important; }                          
     /* Print Aesthetics */
     @media print {
         nav, .no-print { display: none !important; }
@@ -84,7 +82,16 @@
                             </td>
                             <td class="block md:table-cell py-2 md:py-6 text-left md:text-center">
                                 <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Timestamp</span>
-                                <span class="text-sm font-bold text-slate-600 dark:text-slate-400">{{ d.last_updated.strftime('%d %b %Y') }}</span>
+                                {# Fix: Changed 'last_updated' to 'date' or 'updated_at' to match your model and added safe formatting #}
+                                <span class="text-sm font-bold text-slate-600 dark:text-slate-400">
+                                    {% if d.date %}
+                                        {{ d.date.strftime('%d %b %Y') }}
+                                    {% elif d.updated_at %}
+                                        {{ d.updated_at.strftime('%d %b %Y') }}
+                                    {% else %}
+                                        N/A
+                                    {% endif %}
+                                </span>
                             </td>
                             <td class="block md:table-cell py-2 md:py-6 text-right no-print">
                                 <div class="flex justify-start md:justify-end gap-4 mt-4 md:mt-0">
