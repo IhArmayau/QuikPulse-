@@ -4,42 +4,45 @@ from flask import current_app
 
 def send_quikflo_sms(to, message, *args, **kwargs):
     """
-    Sends SMS via BestBulkSMS API with Bearer Token Authorization.
+    Sends SMS via BestBulkSMS v2 API.
+    Fixed for 400 Bad Request and Authorization Header issues.
     """
     token = os.getenv('BULKSMS_TOKEN')
     if not token or token == 'your_secret_api_token_here':
-        current_app.logger.error("SMS Not Sent: BULKSMS_TOKEN is missing or default.")
+        current_app.logger.error("SMS Error: BULKSMS_TOKEN not configured.")
         return False
 
-    url = "https://bestbulksms.com.ng/api/sms/send"
+    # v2 API endpoint for BestBulkSMS
+    url = "https://bestbulksms.com.ng/api/v2/sms/send"
 
-    # 1. THE FIX: Add the Authorization Header
+    # 1. HEADERS: Crucial for avoiding the 'Missing Authorization' error
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
         "Accept": "application/json"
     }
 
-    # 2. Updated Payload (Standard BestBulkSMS fields)
+    # 2. PAYLOAD: Standardized for 2026 Nigerian Gateway requirements
+    # Note: Using 'body' instead of 'message' for the v2 JSON spec
     payload = {
         'sender': 'QuikFlo',
         'to': to,
-        'message': message,
-        'type': '0',
-        'routing': '3'  # 3 is usually Corporate/DND route
+        'body': message,
+        'dnd': 2  # Corporate/DND bypass route
     }
 
     try:
-        # Use json=payload and include the headers
+        # We use json=payload to send a clean JSON object
         response = requests.post(url, json=payload, headers=headers, timeout=10)
         
-        if response.status_code == 200 or response.status_code == 201:
+        # Check if successful (200 or 201)
+        if response.status_code in [200, 201]:
             return True
         else:
-            # This will now capture the specific error if it still fails
-            current_app.logger.error(f"SMS API Error: {response.status_code} - {response.text}")
+            # Log the exact error from the server (e.g., 'Insufficient Balance')
+            current_app.logger.error(f"BestBulkSMS Error: {response.status_code} - {response.text}")
             return False
             
     except Exception as e:
-        current_app.logger.error(f"SMS Connection Error: {str(e)}")
+        current_app.logger.error(f"SMS Connection Failed: {str(e)}")
         return False
