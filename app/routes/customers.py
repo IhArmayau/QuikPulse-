@@ -4,37 +4,15 @@ from sqlalchemy import func
 from app.models import Customer, db, Organization, Invoice, Delivery, SubscriptionRequest, MessageLog
 from datetime import datetime, timezone
 import os
-import requests
 from werkzeug.utils import secure_filename
 # Import SaaS guards and the new subscription decorator
 from app.utils.usage_guard import guard_access, check_usage
 from app.decorators import subscription_required
 
+# IMPORT THE FIXED UTILITY (Ensures we use Bearer Token & BestBulkSMS URL)
+from app.utils.sms_service import send_quikflo_sms
+
 customers_bp = Blueprint('customers_bp', __name__, url_prefix='/customers')
-
-# --- Helper: SMS Engine ---
-def send_quikflo_sms(org, recipient_phone, message_text):
-    """Internal helper to hit BulkSMSNigeria API"""
-    api_token = os.getenv('BULKSMS_TOKEN')
-    
-    # If token is missing, we return a tuple to indicate why it failed
-    if not api_token:
-        return False, "API Token not configured in system environment."
-
-    payload = {
-        'api_token': api_token,
-        'from': org.sender_id or 'QUIKFLO',
-        'to': recipient_phone,
-        'body': message_text,
-        'dnd': 2 # Bypass DND for transactional messages
-    }
-    try:
-        response = requests.post('https://www.bulksmsnigeria.com/api/v2/sms/send', data=payload, timeout=10)
-        if response.status_code == 200:
-            return True, "Success"
-        return False, f"Gateway returned status: {response.status_code}"
-    except Exception as e:
-        return False, str(e)
 
 # --- Subscription Receipt Upload ---
 @customers_bp.route("/upload-receipt", methods=['POST'])
@@ -110,19 +88,19 @@ def send_customer_sms(id):
     """Specific route for profile buttons (Receipts/Reminders)"""
     customer = Customer.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
     org = current_user.organization
-    
+
     if org.growth_credits < 1:
         return jsonify({"success": False, "error": "Insufficient SMS credits."}), 402
 
     data = request.get_json()
     message_content = data.get('message')
-    
+
     if not message_content:
         return jsonify({"success": False, "error": "No message content provided."}), 400
 
-    # Call helper and unpack the success status and error message
-    success, error_msg = send_quikflo_sms(org, customer.phone, message_content)
-    
+    # Using the centralized utility with existing organization logic
+    success = send_quikflo_sms(customer.phone, message_content, sender=org.sender_id or 'QuikFlo')
+
     if success:
         org.growth_credits -= 1
         new_log = MessageLog(
@@ -135,9 +113,8 @@ def send_customer_sms(id):
         db.session.add(new_log)
         db.session.commit()
         return jsonify({"success": True})
-    
-    # Return 400 instead of 500 for missing tokens/gateway errors so JS can catch it
-    return jsonify({"success": False, "error": error_msg}), 400
+
+    return jsonify({"success": False, "error": "SMS Gateway error. Please check your token or balance."}), 400
 
 # --- DIRECT MESSAGING & LOGGING (Manual Form) ---
 @customers_bp.route("/message/<int:id>", methods=['POST'])
@@ -146,7 +123,7 @@ def send_customer_sms(id):
 def message_customer(id):
     customer = Customer.query.filter_by(id=id, org_id=current_user.org_id).first_or_404()
     org = current_user.organization
-    
+
     if org.growth_credits < 1:
         return jsonify({"error": "Insufficient SMS credits."}), 402
 
@@ -155,9 +132,10 @@ def message_customer(id):
         return jsonify({"error": "Message content is required."}), 400
 
     personalized_text = message_body.replace("{name}", customer.name or "Customer")
-    
-    success, error_msg = send_quikflo_sms(org, customer.phone, personalized_text)
-    
+
+    # Using the centralized utility
+    success = send_quikflo_sms(customer.phone, personalized_text, sender=org.sender_id or 'QuikFlo')
+
     if success:
         org.growth_credits -= 1
         new_log = MessageLog(
@@ -171,7 +149,7 @@ def message_customer(id):
         db.session.commit()
         return jsonify({"status": "success", "message": f"Message delivered to {customer.name}"})
 
-    return jsonify({"error": error_msg}), 400
+    return jsonify({"error": "Failed to deliver message via gateway."}), 400
 
 # --- Add Customer (Form) ---
 @customers_bp.route("/add", methods=['GET', 'POST'])
