@@ -230,6 +230,11 @@
             </div>
 
             <div class="md:col-span-2">
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Description</label>
+                <textarea name="description" rows="3" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Material, size, or other details..."></textarea>
+            </div>
+
+            <div class="md:col-span-2">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Images</label>
                 <div class="relative group border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-[2rem] p-8 transition-all hover:border-indigo-400 hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 flex flex-col items-center justify-center">
                     <i class="fas fa-cloud-upload-alt text-2xl text-slate-300 mb-2"></i>
@@ -289,13 +294,26 @@
             </div>
 
             <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Cost Price (₦)</label>
-                <input type="number" step="0.01" name="cost_price" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold text-indigo-600 dark:text-indigo-400 outline-none" required>
+                <div class="flex justify-between items-center px-1 mb-2">
+                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Cost Price (₦)</label>
+                    <span id="margin-preview" class="text-[8px] font-black bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded uppercase">Margin: 0%</span>
+                </div>
+                <input type="number" step="0.01" name="cost_price" id="cost_price_input" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold text-indigo-600 dark:text-indigo-400 outline-none" required>
             </div>
 
             <div class="md:col-span-1">
                 <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Selling Price (₦)</label>
-                <input type="number" step="0.01" name="price" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" required>
+                <input type="number" step="0.01" name="price" id="selling_price_input" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" required>
+            </div>
+
+            <div class="md:col-span-1">
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Opening Stock (Qty)</label>
+                <input type="number" name="stock_quantity" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" value="0" required>
+            </div>
+
+            <div class="md:col-span-1">
+                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Min Stock Alert</label>
+                <input type="number" name="min_stock_level" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" value="5" required>
             </div>
 
             <div class="md:col-span-2">
@@ -367,6 +385,26 @@
         const modal = document.getElementById(id);
         if (modal) modal.classList.toggle('hidden');
     }
+
+    // Live Margin Logic
+    const costInput = document.getElementById('cost_price_input');
+    const priceInput = document.getElementById('selling_price_input');
+    const marginLabel = document.getElementById('margin-preview');
+
+    function updateMargin() {
+        const cost = parseFloat(costInput.value) || 0;
+        const price = parseFloat(priceInput.value) || 0;
+        if (price > 0) {
+            const margin = (((price - cost) / price) * 100).toFixed(1);
+            marginLabel.innerText = `Margin: ${margin}%`;
+            marginLabel.classList.toggle('text-emerald-500', margin > 20);
+        } else {
+            marginLabel.innerText = 'Margin: 0%';
+        }
+    }
+
+    costInput.addEventListener('input', updateMargin);
+    priceInput.addEventListener('input', updateMargin);
 
     // Image Preview Logic
     document.getElementById('imageInput').addEventListener('change', function(e) {
