@@ -127,7 +127,6 @@ def dashboard():
     total_credits = getattr(org, 'growth_credits', 0) or 0
     total_clicks = db.session.query(func.coalesce(func.sum(Product.clicks), 0)).filter(Product.org_id == org_id).scalar()
 
-    # Chart logic remains here for initial template rendering
     chart_labels, chart_data = [], []
     for i in range(6, -1, -1):
         day = (now - timedelta(days=i)).date()
@@ -151,6 +150,7 @@ def dashboard():
     hot_products = db.session.query(Product, func.sum(InvoiceItem.quantity).label('total_sold')).join(InvoiceItem).join(Invoice).filter(*get_filters(Product), Invoice.date >= thirty_days_ago).group_by(Product.id).order_by(desc('total_sold')).limit(5).all()
     customers = Customer.query.filter_by(org_id=org_id).all()
     invoices = Invoice.query.filter_by(org_id=org_id).all()
+
     growth_leads = []
     seen_customers = set()
     for customer in customers:
@@ -204,7 +204,7 @@ def dashboard():
     )
     return render_template("pages/dashboard.html", **render_params)
 
-# --- ANALYTICS API (Fixes Chart Refresh Issue) ---
+# --- ANALYTICS API ---
 @main_bp.route("/api/analytics/revenue-pulse")
 @login_required
 def api_revenue_pulse():
@@ -225,16 +225,15 @@ def api_revenue_pulse():
         day = (now - timedelta(days=i)).date()
         chart_labels.append(day.strftime('%a'))
         rev = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(
-            *get_filters(Invoice), 
+            *get_filters(Invoice),
             func.date(Invoice.date) == day
         ).scalar()
         chart_data.append(float(rev or 0))
 
-    # Existing logic for delivery doughnut chart
     delivery_raw = db.session.query(func.count(Delivery.id), Delivery.status).filter(
         *get_filters(Delivery)
     ).group_by(Delivery.status).all()
-    
+
     return jsonify({
         "revenue": {"labels": chart_labels, "data": chart_data},
         "delivery": {"labels": [s[1] for s in delivery_raw], "data": [s[0] for s in delivery_raw]}
@@ -256,7 +255,6 @@ def billing():
 @main_bp.route("/verify-payment")
 @login_required
 def verify_subscription():
-    """Verify subscription payments."""
     reference = request.args.get('reference')
     plan_id = request.args.get('plan_id')
     if not reference:
@@ -283,14 +281,11 @@ def verify_subscription():
 @main_bp.route("/verify-credits", methods=['POST'])
 @login_required
 def verify_credits():
-    """Verify Credit Top-Up payments from Growth Hub via JSON."""
     data = request.get_json()
     reference = data.get('reference')
     credits = data.get('credits')
-
     if not reference:
         return jsonify({"success": False, "message": "Missing reference"}), 400
-
     url = f"https://api.paystack.co/transaction/verify/{reference}"
     headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
@@ -302,7 +297,6 @@ def verify_credits():
             return jsonify({"success": True, "new_balance": org.growth_credits})
     except Exception as e:
         current_app.logger.error(f"PAYMENT VERIFICATION ERROR: {e}")
-
     return jsonify({"success": False, "message": "Verification failed"}), 400
 
 @main_bp.route("/paystack/webhook", methods=['POST'])
@@ -310,12 +304,9 @@ def paystack_webhook():
     payload = request.data
     sig_header = request.headers.get('x-paystack-signature')
     if not sig_header: return "No signature", 400
-
-    # Securely verify webhook signature using Config
     hash_object = hmac.new(current_app.config['PAYSTACK_SECRET_KEY'].encode('utf-8'), payload, hashlib.sha512)
     expected_signature = hash_object.hexdigest()
     if sig_header != expected_signature: return "Invalid signature", 400
-
     event = request.get_json()
     if event['event'] == 'charge.success':
         data = event['data']
@@ -330,16 +321,14 @@ def paystack_webhook():
             user.plan_id = plan.id
             user.subscription_end = new_expiry
             org = Organization.query.get(user.org_id)
-
-            # Updated Admin Notification Contact
             admin_phone = "+2348065395103"
             notification_msg = f"Alert! {org.name} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
             try:
-                # FIXED: Removed 'org' argument
                 send_quikflo_sms(admin_phone, notification_msg)
             except: pass
             db.session.commit()
             return "Success", 200
+    return "Event not handled", 200
 
 # --- THE GROWTH HUB ---
 @main_bp.route("/growth-hub")
@@ -388,7 +377,6 @@ def process_bulk_sms():
                         Invoice.customer_id == customer.id, Invoice.status == 'Unpaid'
                     ).scalar() or 0
                     personalized_msg = personalized_msg.replace('{balance}', "{:,.2f}".format(float(debt)))
-                # FIXED: Removed 'org' argument
                 if send_quikflo_sms(customer.phone, personalized_msg):
                     sent_count += 1
         org.growth_credits = (org.growth_credits or 0) - sent_count
@@ -409,11 +397,14 @@ def store_orders():
         Invoice.referred_by.label('phone'), func.count(Invoice.id).label('count'),
         func.sum(Invoice.total).label('revenue')
     ).filter(Invoice.org_id == org_id, Invoice.referred_by != None, Invoice.referred_by != '').group_by(Invoice.referred_by).order_by(desc('revenue')).all()
+    
     referral_stats = []
     for stat in referral_query:
         msg = f"Sannu! You have referred {stat.count} successful orders to {org.name}. Total value: ₦{stat.revenue:,.2f}. Keep it up!"
-        referral_stats.append({'phone': stat.phone, 'count': stat.count, 'revenue': float(stat.revenue or 0),
-                               'wa_url': f"https://wa.me/{stat.phone}?text={quote(msg)}", 'sms_body': msg})
+        referral_stats.append({
+            'phone': stat.phone, 'count': stat.count, 'revenue': float(stat.revenue or 0),
+            'wa_url': f"https://wa.me/{stat.phone}?text={quote(msg)}", 'sms_body': msg
+        })
     return render_template("pages/store_orders.html", orders=orders, referral_stats=referral_stats, org=org)
 
 @main_bp.route("/store/orders/<int:id>/update-status", methods=['POST'])
@@ -434,7 +425,6 @@ def send_marketing_sms():
     org = Organization.query.get(current_user.org_id)
     if not phone or not message: return jsonify({'success': False, 'message': 'Invalid data'}), 400
     if (org.growth_credits or 0) < 1: return jsonify({'success': False, 'message': 'Insufficient credits'}), 402
-    # FIXED: Removed 'org' argument
     if send_quikflo_sms(phone, message):
         org.growth_credits -= 1
         db.session.commit()
@@ -447,26 +437,34 @@ def sync_data():
     if not check_subscription(): return jsonify({"status": "error", "message": "Subscription required"}), 403
     payload = request.get_json()
     if not payload: return jsonify({"status": "error", "message": "No data received"}), 400
+    
     invoices_to_process = payload.get('invoices') if isinstance(payload, dict) and 'invoices' in payload else [payload]
     org = Organization.query.get(current_user.org_id)
     tax_rate, count = float(org.tax_rate or 0), 0
+    
     try:
         for inv in invoices_to_process:
             if not inv or not isinstance(inv, dict): continue
             inv_no = str(inv.get('invoice_number') or f"QS-{uuid.uuid4().hex[:6].upper()}")
             if Invoice.query.filter_by(org_id=org.id, invoice_number=inv_no).first(): continue
+            
             raw_c_id = inv.get('customer_id')
             customer_id = int(raw_c_id) if (raw_c_id and str(raw_c_id).isdigit()) else None
             target_branch_id = inv.get('branch_id') or current_user.branch_id
             referred_by = inv.get('referred_by')
+            
             if customer_id and referred_by:
                 customer_obj = Customer.query.get(customer_id)
                 if customer_obj and customer_obj.phone == referred_by: referred_by = None
-            new_inv = Invoice(invoice_number=inv_no, status=inv.get('status', 'Paid'), payment_method=inv.get('payment_method', 'Cash'),
-                              org_id=org.id, user_id=current_user.id, customer_id=customer_id, branch_id=target_branch_id,
-                              synced=True, date=datetime.now(timezone.utc), referred_by=referred_by)
+
+            new_inv = Invoice(
+                invoice_number=inv_no, status=inv.get('status', 'Paid'), payment_method=inv.get('payment_method', 'Cash'),
+                org_id=org.id, user_id=current_user.id, customer_id=customer_id, branch_id=target_branch_id,
+                synced=True, date=datetime.now(timezone.utc), referred_by=referred_by
+            )
             db.session.add(new_inv)
             db.session.flush()
+
             subtotal = 0
             for item in inv.get('items', []):
                 p_id = item.get('product_id')
@@ -481,18 +479,21 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
+
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
+            
             try:
                 admin_msg = f"Sannu! Sabon oda {inv_no} ya shigo na ₦{new_inv.total:,.2f}. Duba dashboard dinka don sarrafa shi."
-                # FIXED: Removed 'org' argument
-                if org.phone and send_quikflo_sms(org.phone, admin_msg): org.growth_credits = (org.growth_credits or 0) - 1
+                if org.phone and send_quikflo_sms(org.phone, admin_msg): 
+                    org.growth_credits = (org.growth_credits or 0) - 1
                 if referred_by:
                     ref_msg = f"Madalla! An yi amfani da link dinka wajen sayayya a {org.name}. Ka samu sabon maki!"
-                    # FIXED: Removed 'org' argument
-                    if send_quikflo_sms(referred_by, ref_msg): org.growth_credits = (org.growth_credits or 0) - 1
+                    if send_quikflo_sms(referred_by, ref_msg): 
+                        org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
+            
         db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
@@ -543,6 +544,7 @@ def settings():
                 if secure_url:
                     org.cac_path = secure_url
                     org.is_verified = False
+
         db.session.commit()
         flash("Configuration deployed successfully.", "success")
         response = make_response(redirect(url_for('main_bp.settings')))
@@ -632,7 +634,6 @@ def deduct_credit():
 
 @main_bp.route('/sw.js')
 def serve_sw():
-    """Serves the Service Worker from the root scope."""
     response = make_response(send_from_directory(current_app.static_folder, 'sw.js'))
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/'

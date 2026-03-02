@@ -68,7 +68,6 @@
 
     .brand-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 15px; }
     .brand-logo-img { width: auto; max-width: 55mm; max-height: 25mm; margin: 0 auto 12px auto; object-fit: contain; display: block; }
-    
     .item-table { width: 100%; border-collapse: collapse; margin: 15px 0; }
     .item-table th { text-align: left; border-bottom: 1.5px solid #000; font-size: 11px; padding-bottom: 6px; font-weight: 900; }
     .item-row td { padding: 10px 0; font-size: 13px; vertical-align: top; border-bottom: 0.5px solid #eee; }
@@ -120,12 +119,12 @@
         </div>
 
         <div class="brand-header">
-            <img id="main-logo" 
-                 src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}" 
-                 class="brand-logo-img" 
+            <img id="main-logo"
                  crossorigin="anonymous"
+                 src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}"
+                 class="brand-logo-img"
                  style="{% if not (logo_base64 or (organization and organization.logo_path)) %}display:none;{% endif %}">
-            
+
             <h2 id="receipt-brand-name" style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1;">{{ (organization.name|upper) if organization else 'QUIKFLO STORE' }}</h2>
             <p id="receipt-address" style="font-size: 11px; margin: 6px 0; font-weight: 600; line-height: 1.3;">{{ (organization.address) if (organization and organization.address) else "Digital Sales Receipt" }}</p>
             <p style="font-size: 11px; font-weight: 900;">TEL: <span id="receipt-phone">{{ (organization.phone) if (organization and organization.phone) else "N/A" }}</span></p>
@@ -189,7 +188,7 @@
         <div style="text-align: center; margin-top: 20px;">
             <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
                  style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
-            
+
             <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
@@ -229,23 +228,38 @@
 
     async function logoToBase64() {
         const img = document.getElementById('main-logo');
+        // Prevent re-processing if it's already a Data URL or missing
         if (!img || !img.src || img.src.startsWith('data:')) return;
+
         return new Promise((resolve) => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
             const tempImg = new Image();
             tempImg.crossOrigin = 'Anonymous';
+
             tempImg.onload = function() {
-                canvas.height = tempImg.naturalHeight;
+                const canvas = document.createElement('canvas');
                 canvas.width = tempImg.naturalWidth;
+                canvas.height = tempImg.naturalHeight;
+                const ctx = canvas.getContext('2d');
                 ctx.drawImage(tempImg, 0, 0);
-                const base64 = canvas.toDataURL('image/png');
-                img.src = base64;
-                localStorage.setItem('cached_logo_base64', base64);
-                resolve(base64);
+
+                try {
+                    const base64 = canvas.toDataURL('image/png');
+                    img.src = base64;
+                    localStorage.setItem('cached_logo_base64', base64);
+                    resolve(base64);
+                } catch (e) {
+                    console.error("Canvas Export Failed:", e);
+                    resolve(null);
+                }
             };
-            tempImg.onerror = () => resolve(null);
-            tempImg.src = img.src;
+
+            tempImg.onerror = () => {
+                console.error("Logo failed to load with CORS permissions");
+                resolve(null);
+            };
+
+            // Force cache re-validation for CORS with timestamp
+            tempImg.src = img.src.includes('?') ? img.src + '&t=' + Date.now() : img.src + '?t=' + Date.now();
         });
     }
 
@@ -257,8 +271,15 @@
     document.addEventListener('DOMContentLoaded', async () => {
         const logoEl = document.getElementById('main-logo');
         const cachedLogo = localStorage.getItem('cached_logo_base64');
-        if (cachedLogo && logoEl) { logoEl.src = cachedLogo; }
-        else if (logoEl) { await logoToBase64(); }
+        
+        // Fix: If server already provided Base64 or we have cached Base64, use it and STOP.
+        if (logoEl && logoEl.src.startsWith('data:')) {
+            console.log("Logo pre-loaded as Base64.");
+        } else if (cachedLogo && logoEl) { 
+            logoEl.src = cachedLogo; 
+        } else if (logoEl && logoEl.src) { 
+            await logoToBase64(); 
+        }
 
         const urlParams = new URLSearchParams(window.location.search);
         const isOfflineShell = urlParams.get('offline') === 'true' || "{{ 'true' if is_offline_shell else 'false' }}" === 'true';
@@ -296,10 +317,10 @@
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
         document.getElementById('receipt-payment-method').innerText = data.payment_method || 'Cash';
         document.getElementById('receipt-status').innerText = data.is_paid ? 'Paid' : 'Unpaid';
-        
+
         const now = new Date();
         document.getElementById('receipt-date').innerText = now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true});
-        
+
         let subtotal = 0;
         const itemsHtml = (data.items || []).map(item => {
             const qty = parseFloat(item.qty || 1);
@@ -308,16 +329,16 @@
             subtotal += lineTotal;
             return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || item.name}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
         }).join('');
-        
+
         const taxRate = parseFloat(document.getElementById('receipt-tax-rate').innerText || 0);
         const tax = subtotal * (taxRate / 100);
         const total = subtotal + tax;
-        
+
         document.getElementById('receipt-items-body').innerHTML = itemsHtml;
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-tax-amount').innerText = tax.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
-        
+
         generateQRCode(data.invoice_number || 'offline');
     }
 
@@ -381,24 +402,18 @@
         if (wasOfflineVisible) { offlineBadge.style.display = 'block'; }
     }
 
-    /**
-     * PRODUCTION HELPER: Ensures QR and Logo are fully loaded before capturing
-     */
     async function prepareForExport() {
         await logoToBase64();
-        // Force a small delay to ensure QRCode.js canvas-to-img conversion is finished
         return new Promise(resolve => setTimeout(resolve, 500));
     }
 
     async function downloadPDF() {
         const btn = document.getElementById('pdfBtn');
         const offlineBadge = document.getElementById('offline-badge');
-        
         btn.innerText = "CAPTURING...";
         btn.disabled = true;
 
         await prepareForExport();
-
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
 
@@ -427,12 +442,11 @@
         const invNum = document.getElementById('receipt-invoice-number').innerText;
         const brand = document.getElementById('receipt-brand-name').innerText;
         const offlineBadge = document.getElementById('offline-badge');
-        
+
         btn.innerText = "PREPARING...";
         btn.disabled = true;
 
         await prepareForExport();
-
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
 

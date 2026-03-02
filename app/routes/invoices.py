@@ -4,7 +4,7 @@ from app.models import db, Invoice, InvoiceItem, Product, Customer, StockLog, Or
 from app.utils.usage_guard import get_usage_stats
 from datetime import datetime, timezone, time, timedelta
 from sqlalchemy import or_
-import uuid, csv, io, json, os, qrcode, base64
+import uuid, csv, io, json, os, qrcode, base64, requests
 import cloudinary.uploader
 
 invoices_bp = Blueprint("invoices_bp", __name__, url_prefix="/invoices")
@@ -17,6 +17,7 @@ def get_receipt_context(invoice_id, is_public=False):
             invoice = Invoice.query.get_or_404(invoice_id)
         else:
             invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
+        
         org = Organization.query.get(invoice.org_id)
     except Exception as e:
         current_app.logger.error(f"Receipt Context Error: {e}")
@@ -46,10 +47,21 @@ def get_receipt_context(invoice_id, is_public=False):
     img.save(buf, format='PNG')
     qr_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
 
+    # --- UPDATED LOGO LOGIC FOR SAAS/CLOUDINARY ---
     logo_base64 = None
     l_path = getattr(org, 'logo_path', None)
+    
     if l_path:
-        if not l_path.startswith('http'):
+        # If it's a Cloudinary/External URL, fetch it server-side to bypass CORS
+        if l_path.startswith('http'):
+            try:
+                resp = requests.get(l_path, timeout=5)
+                if resp.status_code == 200:
+                    logo_base64 = base64.b64encode(resp.content).decode('utf-8')
+            except Exception as e:
+                current_app.logger.error(f"External Logo Fetch Error: {e}")
+        else:
+            # Handle local filesystem fallback
             local_logo_path = os.path.join(current_app.root_path, 'static', 'logos', l_path)
             if os.path.exists(local_logo_path):
                 try:
@@ -98,7 +110,6 @@ def invoices():
                            products=products,
                            usage_data=usage,
                            available_branches=available_branches,
-                           # FIX: Fallback to 0 to prevent BuildError in url_for
                            active_branch_id=branch_id or 0,
                            now=datetime.now(timezone.utc))
 
@@ -107,12 +118,10 @@ def invoices():
 def export_csv(branch_id):
     """Exports filtered invoices to CSV for the organization."""
     query = Invoice.query.filter_by(org_id=current_user.org_id)
-    # If branch_id is 0, we export all, otherwise filter by specific branch
     if branch_id and branch_id != 0:
         query = query.filter(Invoice.branch_id == branch_id)
-    
-    invoices_list = query.order_by(Invoice.date.desc()).all()
 
+    invoices_list = query.order_by(Invoice.date.desc()).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['Date', 'Invoice Number', 'Customer', 'Total (NGN)', 'Status', 'Payment Method'])
@@ -219,8 +228,8 @@ def create_api():
     org = Organization.query.get(current_user.org_id)
     data = request.get_json()
     if not data or not data.get('items'):
-        return jsonify({"error": "No items provided"}), 400                   
-    
+        return jsonify({"error": "No items provided"}), 400
+
     target_branch_id = data.get('branch_id') or current_user.branch_id
     try:
         tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
@@ -256,7 +265,7 @@ def create_api():
                 db.session.add(InvoiceItem(invoice_id=new_invoice.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                 product.stock_quantity -= qty
                 db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {new_invoice.invoice_number}"))
-
+                
                 if product.stock_quantity <= (product.min_stock_level or 0):
                     low_stock_alerts.append({"name": product.name, "remaining": product.stock_quantity})
 
@@ -275,9 +284,11 @@ def daily_summary():
     today = datetime.now(timezone.utc).date()
     start, end = datetime.combine(today, time.min, tzinfo=timezone.utc), datetime.combine(today, time.max, tzinfo=timezone.utc)
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
+
     query = Invoice.query.filter(Invoice.org_id == current_user.org_id, Invoice.date >= start, Invoice.date <= end)
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
+
     invoices_today = query.all()
     revenue = sum(float(inv.total or 0) for inv in invoices_today)
     total_cost, total_items = 0, 0
@@ -286,6 +297,7 @@ def daily_summary():
             if item.product:
                 total_cost += float(item.product.cost_price or 0) * item.quantity
                 total_items += item.quantity
+
     summary = {"date": today.strftime("%B %d, %Y"), "revenue": round(revenue, 2), "cost": round(total_cost, 2), "profit": round(revenue - total_cost, 2), "sales_count": len(invoices_today), "items_sold": total_items}
     return render_template("pages/daily_summary.html", summary=summary)
 
@@ -320,12 +332,12 @@ def offline_receipt_shell():
     except Exception:
         pass
     return render_template("pages/receipt.html",
-                          invoice=None,
-                          organization=org,
-                          qr_base64=None,
-                          logo_base64=None,
-                          is_public=False,
-                          is_offline_shell=True)
+                           invoice=None,
+                           organization=org,
+                           qr_base64=None,
+                           logo_base64=None,
+                           is_public=False,
+                           is_offline_shell=True)
 
 @invoices_bp.route("/save_signature/<int:id>", methods=["POST"])
 @login_required
