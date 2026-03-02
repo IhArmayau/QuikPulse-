@@ -1,7 +1,7 @@
 from flask import session, Blueprint, render_template, request, redirect, url_for, flash, make_response, jsonify, current_app
 from flask_login import login_required, current_user
 from app.models import db, Invoice, InvoiceItem, Product, Customer, StockLog, Organization, Branch
-from app.utils.usage_guard import get_usage_stats  # Kept for dashboard stats, removed for enforcement
+from app.utils.usage_guard import get_usage_stats
 from datetime import datetime, timezone, time, timedelta
 from sqlalchemy import or_
 import uuid, csv, io, json, os, qrcode, base64
@@ -30,14 +30,12 @@ def get_receipt_context(invoice_id, is_public=False):
             "db_error": True
         }
 
-    # 1. Calculate Bulk Savings
     total_savings = 0
     for item in invoice.items:
         if item.product and float(item.product.price) > float(item.unit_price):
             savings_per_unit = float(item.product.price) - float(item.unit_price)
             total_savings += (savings_per_unit * item.quantity)
 
-    # 2. QR Code Generation
     verify_url = url_for('invoices_bp.public_receipt', id=invoice.id, _external=True)
     qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=1)
     qr.add_data(verify_url)
@@ -48,7 +46,6 @@ def get_receipt_context(invoice_id, is_public=False):
     img.save(buf, format='PNG')
     qr_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
 
-    # 3. Logo to Base64
     logo_base64 = None
     l_path = getattr(org, 'logo_path', None)
     if l_path:
@@ -62,7 +59,6 @@ def get_receipt_context(invoice_id, is_public=False):
                     current_app.logger.error(f"Logo Base64 Error: {e}")
 
     qr_url = getattr(invoice, 'qr_code_url', None) or ""
-
     return {
         "invoice": invoice,
         "organization": org,
@@ -91,41 +87,130 @@ def invoices():
 
     pagination = query.order_by(Invoice.date.desc()).paginate(page=page, per_page=15, error_out=False)
     usage = get_usage_stats(current_user.org_id, "invoices_per_month")
-
     customers = Customer.query.filter_by(org_id=current_user.org_id).order_by(Customer.name).all()
     products = Product.query.filter_by(org_id=current_user.org_id).all()
     available_branches = Branch.query.filter_by(org_id=current_user.org_id).all() if current_user.role == 'admin' else []
 
     return render_template("pages/invoices.html",
-                          invoices=pagination.items,
-                          pagination=pagination,
-                          customers=customers,
-                          products=products,
-                          usage_data=usage,
-                          available_branches=available_branches,
-                          active_branch_id=branch_id,
-                          now=datetime.now(timezone.utc))
+                           invoices=pagination.items,
+                           pagination=pagination,
+                           customers=customers,
+                           products=products,
+                           usage_data=usage,
+                           available_branches=available_branches,
+                           # FIX: Fallback to 0 to prevent BuildError in url_for
+                           active_branch_id=branch_id or 0,
+                           now=datetime.now(timezone.utc))
 
-@invoices_bp.route("/export/csv")
+@invoices_bp.route("/export_csv/<int:branch_id>")
 @login_required
-def export_csv():
-    branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
-    si = io.StringIO()
-    cw = csv.writer(si)
-    cw.writerow(['Invoice #', 'Date', 'Customer', 'Total', 'Status', 'Payment', 'Branch'])
-
+def export_csv(branch_id):
+    """Exports filtered invoices to CSV for the organization."""
     query = Invoice.query.filter_by(org_id=current_user.org_id)
-    if branch_id:
-        query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
-
+    # If branch_id is 0, we export all, otherwise filter by specific branch
+    if branch_id and branch_id != 0:
+        query = query.filter(Invoice.branch_id == branch_id)
+    
     invoices_list = query.order_by(Invoice.date.desc()).all()
-    for inv in invoices_list:
-        cw.writerow([inv.invoice_number, inv.date.strftime('%Y-%m-%d'), inv.customer.name if inv.customer else 'Walk-in', inv.total, inv.status, inv.payment_method, inv.branch.name if inv.branch else 'Global'])
 
-    output = make_response(si.getvalue())
-    output.headers["Content-Disposition"] = f"attachment; filename=sales_{datetime.now().strftime('%Y%m%d')}.csv"
-    output.headers["Content-type"] = "text/csv"
-    return output
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Date', 'Invoice Number', 'Customer', 'Total (NGN)', 'Status', 'Payment Method'])
+
+    for inv in invoices_list:
+        writer.writerow([
+            inv.date.strftime('%Y-%m-%d %H:%M'),
+            inv.invoice_number,
+            inv.customer.name if inv.customer else 'Guest',
+            f"{inv.total:,.2f}",
+            inv.status,
+            inv.payment_method
+        ])
+
+    response = make_response(output.getvalue())
+    response.headers["Content-Disposition"] = f"attachment; filename=invoices_{datetime.now().strftime('%Y%m%d')}.csv"
+    response.headers["Content-type"] = "text/csv"
+    return response
+
+# --- NEW: PROVISION SERVICE PAGE (GUI FOR ADDING INVOICE) ---
+@invoices_bp.route("/add", methods=["GET", "POST"])
+@login_required
+def add_invoice():
+    org = Organization.query.get(current_user.org_id)
+    if request.method == "POST":
+        try:
+            target_branch_id = current_user.branch_id
+            tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
+
+            product_ids = request.form.getlist('product_id[]')
+            qtys = request.form.getlist('qty[]')
+            prices = request.form.getlist('price[]')
+
+            new_invoice = Invoice(
+                invoice_number=request.form.get('invoice_num'),
+                total=0,
+                status="Paid",
+                payment_method="Cash",
+                date=datetime.now(timezone.utc),
+                org_id=org.id,
+                branch_id=target_branch_id,
+                user_id=current_user.id,
+                customer_id=request.form.get('customer_id') or None
+            )
+            db.session.add(new_invoice)
+            db.session.flush()
+
+            subtotal_sum = 0
+            for i in range(len(product_ids)):
+                if not product_ids[i]: continue
+
+                p_id = int(product_ids[i])
+                qty = float(qtys[i] or 0)
+                price = float(prices[i] or 0)
+
+                product = Product.query.with_for_update().filter_by(id=p_id, org_id=org.id).first()
+                if product and qty > 0:
+                    line_total = round(qty * price, 2)
+                    subtotal_sum += line_total
+
+                    db.session.add(InvoiceItem(
+                        invoice_id=new_invoice.id,
+                        product_id=product.id,
+                        quantity=qty,
+                        unit_price=price,
+                        subtotal=line_total
+                    ))
+
+                    product.stock_quantity -= qty
+                    db.session.add(StockLog(
+                        product_id=product.id,
+                        user_id=current_user.id,
+                        change_amount=-qty,
+                        reason=f"Sale: {new_invoice.invoice_number}"
+                    ))
+
+            tax_amount = round(subtotal_sum * (tax_rate / 100), 2)
+            new_invoice.total = subtotal_sum + tax_amount
+            new_invoice.tax_amount = tax_amount
+            new_invoice.tax_rate = tax_rate
+
+            db.session.commit()
+            return redirect(url_for('invoices_bp.view_invoice', id=new_invoice.id))
+
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f"Manual Invoice Error: {str(e)}")
+            flash("Error creating invoice. Please check inputs.", "danger")
+            return redirect(url_for('invoices_bp.add_invoice'))
+
+    products = Product.query.filter_by(org_id=current_user.org_id).all()
+    customers = Customer.query.filter_by(org_id=current_user.org_id).order_by(Customer.name).all()
+    organization = Organization.query.get(current_user.org_id)
+    return render_template("pages/add_invoice.html",
+                           products=products,
+                           customers=customers,
+                           organization=organization,
+                           now=datetime.now())
 
 # --- API & CREATION ---
 @invoices_bp.route("/create_api", methods=["POST"])
@@ -134,8 +219,8 @@ def create_api():
     org = Organization.query.get(current_user.org_id)
     data = request.get_json()
     if not data or not data.get('items'):
-        return jsonify({"error": "No items provided"}), 400
-
+        return jsonify({"error": "No items provided"}), 400                   
+    
     target_branch_id = data.get('branch_id') or current_user.branch_id
     try:
         tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
@@ -154,7 +239,6 @@ def create_api():
         subtotal_sum = 0
         low_stock_alerts = []
         for item in data.get('items', []):
-            # Guard against invalid number inputs which cause 500 errors
             try:
                 qty = int(item.get('qty') or 0)
                 price = float(item.get('price') or 0)
@@ -162,7 +246,6 @@ def create_api():
                 continue
 
             product = Product.query.with_for_update().filter_by(id=item.get('product_id'), org_id=org.id).first()
-
             if product and qty > 0:
                 if product.stock_quantity < qty:
                     db.session.rollback()
@@ -179,7 +262,6 @@ def create_api():
 
         tax_amount = round(subtotal_sum * (tax_rate / 100), 2)
         new_invoice.total, new_invoice.tax_amount, new_invoice.tax_rate = subtotal_sum + tax_amount, tax_amount, tax_rate
-
         db.session.commit()
         return jsonify({"status": "success", "invoice_number": new_invoice.invoice_number, "id": new_invoice.id, "low_stock_alerts": low_stock_alerts}), 201
     except Exception as e:
@@ -187,18 +269,15 @@ def create_api():
         current_app.logger.error(f"Invoice API Error: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
-# --- SUMMARY & DEBTORS ---
 @invoices_bp.route("/daily-summary")
 @login_required
 def daily_summary():
     today = datetime.now(timezone.utc).date()
     start, end = datetime.combine(today, time.min, tzinfo=timezone.utc), datetime.combine(today, time.max, tzinfo=timezone.utc)
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
-
     query = Invoice.query.filter(Invoice.org_id == current_user.org_id, Invoice.date >= start, Invoice.date <= end)
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
-
     invoices_today = query.all()
     revenue = sum(float(inv.total or 0) for inv in invoices_today)
     total_cost, total_items = 0, 0
@@ -207,7 +286,6 @@ def daily_summary():
             if item.product:
                 total_cost += float(item.product.cost_price or 0) * item.quantity
                 total_items += item.quantity
-
     summary = {"date": today.strftime("%B %d, %Y"), "revenue": round(revenue, 2), "cost": round(total_cost, 2), "profit": round(revenue - total_cost, 2), "sales_count": len(invoices_today), "items_sold": total_items}
     return render_template("pages/daily_summary.html", summary=summary)
 
@@ -216,15 +294,12 @@ def daily_summary():
 def debtors():
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
     query = Invoice.query.filter_by(org_id=current_user.org_id, status="Unpaid")
-
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
-
     invoices_list = query.all()
     total_debt = sum(inv.total for inv in invoices_list)
     return render_template("pages/debtors.html", invoices=invoices_list, total_debt=total_debt)
 
-# --- RECEIPT VIEWS ---
 @invoices_bp.route("/receipt/<int:id>")
 @login_required
 def view_invoice(id):
@@ -236,7 +311,6 @@ def public_receipt(id):
     context = get_receipt_context(id, is_public=True)
     return render_template("pages/receipt.html", **context, is_public=True)
 
-# --- OFFLINE RECEIPT SHELL ---
 @invoices_bp.route("/receipt/offline")
 def offline_receipt_shell():
     org = None
@@ -245,7 +319,6 @@ def offline_receipt_shell():
             org = Organization.query.get(current_user.org_id)
     except Exception:
         pass
-
     return render_template("pages/receipt.html",
                           invoice=None,
                           organization=org,
@@ -254,7 +327,6 @@ def offline_receipt_shell():
                           is_public=False,
                           is_offline_shell=True)
 
-# --- UTILS ---
 @invoices_bp.route("/save_signature/<int:id>", methods=["POST"])
 @login_required
 def save_signature(id):

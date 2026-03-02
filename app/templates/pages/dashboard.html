@@ -39,41 +39,40 @@
 
     .growth-gradient { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); }
 
-    /* Chart Container */
-    .chart-container {
-        position: relative;
-        width: 100%;
-    }
-
-    /* Select2 SaaS Overhaul */
-    .select2-container--default .select2-selection--single {
-        background-color: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 0.75rem !important;
-        height: 54px !important;
+    /* Replacement CSS Charts */
+    .css-bar-container {
         display: flex;
-        align-items: center;
-        transition: all 0.2s;
+        align-items: flex-end;
+        justify-content: space-between;
+        height: 250px;
+        gap: 12px;
+        padding-top: 60px;
+        overflow-x: auto;
     }
-    .dark .select2-container--default .select2-selection--single {
-        background-color: #1f2937 !important;
-        border: 1px solid #374151 !important;
+    .css-bar {
+        flex: 1;
+        background: #4f46e5;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        position: relative;
+        transition: height 1s ease-out;
+        min-width: 35px;
     }
-    .select2-container--default .select2-selection--single .select2-selection__rendered {
-        color: inherit !important;
-        padding-left: 15px !important;
-        font-weight: 600;
-        font-size: 0.875rem;
+    .dark .css-bar { background: #6366f1; }
+    .css-bar:hover { filter: brightness(1.2); }
+    
+    .css-bar::after {
+        content: attr(data-value);
+        position: absolute;
+        top: -35px;
+        left: 50%;
+        transform: translateX(-50%) rotate(-30deg);
+        font-size: 8px;
+        font-weight: 900;
+        color: #64748b;
+        white-space: nowrap;
     }
-    .dark .select2-container--default .select2-selection--single .select2-selection__rendered { color: #f1f5f9 !important; }
-
-    .select2-dropdown {
-        border-radius: 1rem !important;
-        border: 1px solid #e2e8f0 !important;
-        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1) !important;
-        z-index: 10000 !important;
-    }
-    .dark .select2-dropdown { background-color: #111827 !important; border-color: #374151 !important; }
+    .dark .css-bar::after { color: #94a3b8; }
 
     .modal-container { max-height: 92vh; overflow-y: auto; }
 </style>
@@ -170,7 +169,10 @@
             </form>
             <button onclick="document.getElementById('goalModal').classList.remove('hidden')" class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white px-5 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">🎯 Set Goal</button>
             {% endif %}
-            <button onclick="document.getElementById('quickSaleModal').classList.remove('hidden')" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-1 active:translate-y-0 transition-all">+ New Quick Sale</button>
+            
+            <a href="{{ url_for('invoices_bp.add_invoice') }}" class="w-full lg:w-auto bg-indigo-600 text-white px-8 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:-translate-y-1 active:translate-y-0 transition-all text-center">
+                + New Quick Sale
+            </a>
         </div>
     </div>
 
@@ -264,12 +266,23 @@
                     <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tight">Revenue Pulse</h3>
                     <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">Last 7 Days activity</p>
                 </div>
-                <div class="text-right hidden sm:block">
-                    <span class="text-9px font-black bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 px-3 py-1 rounded-lg uppercase">Daily Trend</span>
-                </div>
             </div>
-            <div class="h-[300px] md:h-[400px] chart-container">
-                <canvas id="salesChart"></canvas>
+            
+            <div class="css-bar-container custom-scroll">
+                {% if chart_data %}
+                    {% set max_val = (chart_data | max) * 1.2 %}
+                    {% for val in chart_data %}
+                    <div class="flex-1 flex flex-col items-center group h-full">
+                        <div class="css-bar w-full group-hover:bg-indigo-400" 
+                             data-value="₦{{ "{:,.0f}".format(val) }}"
+                             style="height: {{ (val / max_val * 100) if max_val > 0 else 5 }}%">
+                        </div>
+                        <span class="text-[8px] font-black text-slate-400 uppercase mt-4 tracking-tighter">{{ chart_labels[loop.index0] }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="w-full flex items-center justify-center text-slate-300 font-black uppercase text-xs">No Recent Activity</div>
+                {% endif %}
             </div>
         </div>
 
@@ -364,10 +377,25 @@
         </div>
 
         {# Delivery Stats #}
-        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 flex flex-col items-center justify-center shadow-sm">
-            <h3 class="font-black text-slate-900 dark:text-white text-[10px] uppercase tracking-[0.2em] mb-8">Delivery Analytics</h3>
-            <div class="h-[200px] w-full relative">
-                <canvas id="statusChart"></canvas>
+        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 flex flex-col shadow-sm">
+            <h3 class="font-black text-slate-900 dark:text-white text-[10px] uppercase tracking-[0.2em] mb-8 text-center">Delivery Analytics</h3>
+            <div class="w-full space-y-5">
+                {% if delivery_stats %}
+                    {% set total_d = delivery_stats|map(attribute=0)|sum %}
+                    {% for count, status in delivery_stats %}
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-[8px] font-black uppercase tracking-widest">
+                            <span class="text-slate-400">{{ status }}</span>
+                            <span class="text-slate-900 dark:text-white">{{ count }}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div class="h-full bg-indigo-600 rounded-full" style="width: {{ (count / total_d * 100) if total_d > 0 else 0 }}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-10 text-[9px] font-black text-slate-300 uppercase">No Data</div>
+                {% endif %}
             </div>
             <div class="mt-8 grid grid-cols-2 gap-4 w-full">
                 <div class="text-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">
@@ -383,76 +411,7 @@
     </div>
 </div>
 
-{# MODALS #}
-<div id="quickSaleModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-[2rem] md:rounded-[3rem] p-8 md:p-12 shadow-2xl modal-container custom-scroll border border-white/10">
-        <div class="flex justify-between items-center mb-8">
-            <div>
-                <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Quick <span class="text-indigo-600">Sale</span></h3>
-                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Direct terminal entry</p>
-            </div>
-            <button onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-10 h-10 flex items-center justify-center rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 hover:text-rose-500 transition-colors">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        <form id="quickSaleForm" class="space-y-6">
-            <input type="hidden" id="hiddenPrice">
-
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Select Customer</label>
-                <select id="customerSearch" class="w-full">
-                    <option value="" selected>Walk-in Customer</option>
-                    {% for customer in customers %}
-                    <option value="{{ customer.id }}" data-phone="{{ customer.phone }}" data-name="{{ customer.name }}">{{ customer.name }} ({{ customer.phone }})</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="space-y-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Product to sell</label>
-                <select id="productSearch" class="w-full" required>
-                    <option value="" disabled selected>Start typing product name...</option>
-                    {% for product in products %}
-                    <option value="{{ product.id }}" data-stock="{{ product.stock_quantity }}" data-price="{{ product.price or 0 }}">{{ product.name }} — (Qty: {{ product.stock_quantity }})</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-2">
-                    <label class="text-[10px] font-black uppercase text-slate-400 px-1">Quantity</label>
-                    <input type="number" id="saleQty" value="1" min="1" oninput="updateCalculation()" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-sm font-black outline-none focus:ring-2 focus:ring-indigo-500/20 dark:text-white">
-                </div>
-                <div class="flex flex-col justify-end pb-3">
-                    <span id="stockFeedback" class="text-[9px] font-black uppercase text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-800">Calculating...</span>
-                </div>
-            </div>
-            <div class="bg-indigo-600 p-6 rounded-2xl shadow-xl shadow-indigo-200 dark:shadow-none">
-                <p class="text-[9px] font-black uppercase text-indigo-100 tracking-widest mb-1">Total Checkout Amount</p>
-                <h4 class="text-3xl font-black text-white">₦<span id="totalValue">0</span></h4>
-            </div>
-
-            <div class="space-y-3">
-                <label class="text-[10px] font-black uppercase text-slate-400 px-1">Payment Method</label>
-                <div class="grid grid-cols-2 gap-4">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="Cash" class="hidden peer" checked>
-                        <div class="py-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-emerald-600 peer-checked:text-white uppercase transition-all shadow-sm">💵 Physical Cash</div>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="payment_method" value="Transfer" class="hidden peer">
-                        <div class="py-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-center font-black text-[10px] peer-checked:bg-indigo-600 peer-checked:text-white uppercase transition-all shadow-sm">🏦 Bank Transfer</div>
-                    </label>
-                </div>
-            </div>
-            <div class="pt-4 space-y-3">
-                <button type="button" id="submitSale" onclick="handleQuickSaleSubmit()" class="w-full py-5 bg-slate-900 dark:bg-indigo-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-100 transition-all">Finalize & Print Receipt</button>
-                <button type="button" onclick="document.getElementById('quickSaleModal').classList.add('hidden')" class="w-full py-3 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:text-rose-500">Close Window</button>
-            </div>
-        </form>
-    </div>
-</div>
-
+{# GOAL MODAL #}
 <div id="goalModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
     <div class="bg-white dark:bg-slate-900 w-full max-md rounded-[2.5rem] p-10 shadow-2xl border border-white/10">
         <div class="flex justify-between items-center mb-8">
@@ -477,146 +436,8 @@
 </div>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <script>
-/* 1. GLOBAL STATE & EXPOSURE */
-window.salesChartInstance = null;
-window.statusChartInstance = null;
-window.dashboardInitLock = false;
-
-/* 2. CORE DASHBOARD INITIALIZER (Attached to window for HTMX visibility) */
-window.initDashboard = async function() {
-    const salesCanvas = document.getElementById('salesChart');
-    const statusCanvas = document.getElementById('statusChart');
-
-    // BREAK IF: Lock active, canvas missing, or already initialized
-    if (window.dashboardInitLock || !salesCanvas) return;
-    if (salesCanvas.dataset.initialized === 'true') return;
-
-    window.dashboardInitLock = true;
-    console.log("🚀 Initializing Dashboard Pulse...");
-
-    try {
-        // Clean up Select2 artifacts to prevent SaaS ghosting
-        $('.select2-container').remove(); 
-        
-        if ($('#productSearch').length) {
-            $('#productSearch').select2({
-                width: '100%',
-                dropdownParent: $('#quickSaleModal'),
-                placeholder: "Select Product..."
-            }).off('select2:select').on('select2:select', updateCalculation);
-
-            $('#customerSearch').select2({
-                width: '100%',
-                dropdownParent: $('#quickSaleModal')
-            });
-        }
-
-        // Mark as initialized
-        salesCanvas.dataset.initialized = 'true';
-
-        // Render Charts
-        await renderCharts(salesCanvas, statusCanvas);
-    } catch (e) { 
-        console.error("Init Error:", e);
-        salesCanvas.dataset.initialized = 'false'; 
-    } finally {
-        window.dashboardInitLock = false;
-    }
-}
-
-/* 3. CHART ENGINE */
-async function renderCharts(salesEl, statusEl) {
-    if (window.salesChartInstance) { window.salesChartInstance.destroy(); window.salesChartInstance = null; }
-    if (window.statusChartInstance) { window.statusChartInstance.destroy(); window.statusChartInstance = null; }
-
-    const isDarkMode = document.documentElement.classList.contains('dark');
-    const chartLabelColor = isDarkMode ? '#94a3b8' : '#64748b';
-    const branchId = new URLSearchParams(window.location.search).get('branch_id') || '';
-
-    let labels, data, deliveryLabels, deliveryData;
-
-    try {
-        const response = await fetch(`/api/analytics/revenue-pulse?branch_id=${branchId}`);
-        if (!response.ok) throw new Error("API Offline");
-        const apiData = await response.json();
-        
-        labels = apiData.revenue.labels;
-        data = apiData.revenue.data;
-        deliveryLabels = apiData.delivery.labels;
-        deliveryData = apiData.delivery.data;
-    } catch (e) {
-        console.warn("Using Fallback Data");
-        labels = {{ chart_labels | tojson | safe if chart_labels else [] }};
-        data = {{ chart_data | tojson | safe if chart_data else [] }};
-        deliveryLabels = [{% if delivery_stats %}{% for s in delivery_stats %}'{{ s[1] }}',{% endfor %}{% endif %}];
-        deliveryData = [{% if delivery_stats %}{% for s in delivery_stats %}{{ s[0] }},{% endfor %}{% endif %}];
-    }
-
-    if (salesEl) {
-        const ctx = salesEl.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 0, 400);
-        grad.addColorStop(0, 'rgba(79, 70, 229, 0.25)');
-        grad.addColorStop(1, 'rgba(79, 70, 229, 0)');
-
-        window.salesChartInstance = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Revenue',
-                    data: data,
-                    borderColor: '#4f46e5',
-                    backgroundColor: grad,
-                    fill: true,
-                    tension: 0.45,
-                    borderWidth: 4,
-                    pointRadius: 4,
-                    pointBackgroundColor: '#4f46e5'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { 
-                        beginAtZero: true, 
-                        grid: { color: isDarkMode ? '#1f2937' : '#f1f5f9' }, 
-                        ticks: { color: chartLabelColor, callback: v => '₦' + v.toLocaleString() } 
-                    },
-                    x: { grid: { display: false }, ticks: { color: chartLabelColor } }
-                }
-            }
-        });
-    }
-
-    if (statusEl) {
-        window.statusChartInstance = new Chart(statusEl, {
-            type: 'doughnut',
-            data: {
-                labels: deliveryLabels,
-                datasets: [{
-                    data: deliveryData,
-                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#1e293b'],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: { legend: { display: false } }
-            }
-        });
-    }
-}
-
-/* --- LOGIC FUNCTIONS --- */
-
+/* CORE LOGIC */
 function toggleForecast(days) {
     const btn7 = document.getElementById('btn-7d');
     const btn30 = document.getElementById('btn-30d');
@@ -665,91 +486,6 @@ async function sendNudge(phone, message) {
     });
 }
 
-function updateCalculation() {
-    const select = document.getElementById('productSearch');
-    const qtyInput = document.getElementById('saleQty');
-    const feedback = document.getElementById('stockFeedback');
-    const totalDisplay = document.getElementById('totalValue');
-    const submitBtn = document.getElementById('submitSale');
-    if (!select || !select.value) return;
-    const selectedOption = select.options[select.selectedIndex];
-    const availableStock = parseInt(selectedOption.getAttribute('data-stock') || 0);
-    const unitPrice = parseFloat(selectedOption.getAttribute('data-price') || 0);
-    const requestedQty = parseInt(qtyInput.value || 0);
-    document.getElementById('hiddenPrice').value = unitPrice;
-    totalDisplay.innerText = (unitPrice * requestedQty).toLocaleString();
-    if (requestedQty > availableStock) {
-        feedback.innerText = `Insufficient Stock!`;
-        feedback.className = "text-[9px] font-black uppercase text-rose-500 py-2 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/30";
-        submitBtn.disabled = true;
-        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-    } else {
-        feedback.innerText = "Stock Available ✅";
-        feedback.className = "text-[9px] font-black uppercase text-emerald-500 py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30";
-        submitBtn.disabled = false;
-        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-    }
-}
-
-async function handleQuickSaleSubmit() {
-    const submitBtn = document.getElementById('submitSale');
-    const productId = document.getElementById('productSearch').value;
-    const qty = parseInt(document.getElementById('saleQty').value);
-    const price = parseFloat(document.getElementById('hiddenPrice').value);
-    const payMethod = document.querySelector('input[name="payment_method"]:checked').value;
-    const customerSearch = document.getElementById('customerSearch');
-    const customerOption = customerSearch.options[customerSearch.selectedIndex];
-    const customerId = customerSearch.value || null;
-    const customerPhoneRaw = customerOption ? (customerOption.getAttribute('data-phone') || '') : '';
-    const customerName = customerOption ? (customerOption.getAttribute('data-name') || 'Walk-in Customer') : 'Walk-in Customer';
-    const branchId = new URLSearchParams(window.location.search).get('branch_id');
-
-    if (!productId || isNaN(qty) || qty <= 0) {
-        Swal.fire({ icon: 'warning', title: 'Selection Missing', background: getSwalBg(), color: getSwalColor() });
-        return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.innerText = "PROCESSING...";
-
-    const payload = { branch_id: branchId, customer_id: customerId, is_paid: true, payment_method: payMethod, items: [{ product_id: productId, qty: qty, price: price }] };
-
-    if (!navigator.onLine) {
-        if (typeof db !== 'undefined') await db.outbox.add({ type: 'invoice', url: "{{ url_for('invoices_bp.create_api') }}", data: payload, customerName: customerName, timestamp: new Date().getTime() });
-        Swal.fire({ icon: 'info', title: 'Offline Mode', text: 'Saved to outbox.' }).then(() => location.reload());
-        return;
-    }
-
-    Swal.fire({ title: 'Finalizing Sale...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-    try {
-        const response = await fetch("{{ url_for('invoices_bp.create_api') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        const result = await response.json();
-        if (response.ok) {
-            const sanitizedPhone = customerPhoneRaw.replace(/\D/g, '');
-            let swalConfig = {
-                icon: 'success', title: 'SALE SUCCESSFUL', html: `Invoice <b>${result.invoice_number}</b>`,
-                showCancelButton: true, confirmButtonText: '🖨️ Print Receipt', cancelButtonText: 'Finish',
-                confirmButtonColor: '#4f46e5', background: getSwalBg(), color: getSwalColor()
-            };
-            if (sanitizedPhone.length >= 7 && customerId) {
-                swalConfig.showDenyButton = true; swalConfig.denyButtonText = '🟢 WhatsApp'; swalConfig.denyButtonColor = '#10b981';
-            }
-            Swal.fire(swalConfig).then((choice) => {
-                if (choice.isConfirmed) { window.open(`/invoices/receipt/${result.id}`, '_blank'); }
-                else if (choice.isDenied) {
-                    const waMsg = encodeURIComponent(`Hello ${customerName}, thanks for your purchase! Receipt: ${window.location.origin}/invoices/receipt/${result.id}`);
-                    window.open(`https://wa.me/${sanitizedPhone}?text=${waMsg}`, '_blank');
-                }
-                window.location.reload();
-            });
-        } else { throw new Error(result.error); }
-    } catch (err) {
-        submitBtn.disabled = false;
-        submitBtn.innerText = "FINALIZE & PRINT RECEIPT";
-        Swal.fire({ icon: 'error', title: 'System Error', text: err.message || 'Connection failed.' });
-    }
-}
-
 function getSwalBg() { return document.documentElement.classList.contains('dark') ? '#111827' : '#ffffff'; }
 function getSwalColor() { return document.documentElement.classList.contains('dark') ? '#ffffff' : '#1e293b'; }
 function dismissBroadcast(id) {
@@ -759,28 +495,5 @@ function dismissBroadcast(id) {
 function confirmReset() {
     Swal.fire({ title: 'RESET TRAFFIC?', icon: 'warning', showCancelButton: true, confirmButtonText: 'YES', background: getSwalBg(), color: getSwalColor() }).then(r => { if(r.isConfirmed) document.getElementById('resetTrafficForm').submit(); });
 }
-
-/* --- PRODUCTION LIFECYCLE HANDLERS --- */
-
-// 1. Immediate Execution (For direct page load/refresh)
-if (document.getElementById('dashboard-root')) {
-    window.initDashboard();
-}
-
-// 2. HTMX After-Settle Handler (Debounced)
-let htmxDebounce;
-document.body.addEventListener('htmx:afterSettle', () => { 
-    clearTimeout(htmxDebounce);
-    htmxDebounce = setTimeout(() => {
-        const salesCanvas = document.getElementById('salesChart');
-        if (salesCanvas) {
-            salesCanvas.dataset.initialized = 'false'; 
-            window.initDashboard();
-        }
-    }, 50);
-});
-
-// 3. Popstate Handler
-window.addEventListener('popstate', () => { setTimeout(window.initDashboard, 100); });
 </script>
 {% endblock %}

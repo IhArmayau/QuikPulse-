@@ -11,17 +11,16 @@
         #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 10mm; }
     }
     .rounded-brand { border-radius: 2rem; }
-    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
 </style>
 
-<div class="max-w-6xl mx-auto px-4 py-10 no-print">
+<div class="max-w-6xl mx-auto px-4 py-10 no-print" id="provisioning-root">
     <div class="mb-10 flex items-end justify-between">
         <div>
             <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">Provision Service</h1>
             <p class="text-slate-500 font-medium">Instance: <span class="text-indigo-600 font-bold tracking-widest text-xs uppercase">{{ current_user.branch.name or 'Global HQ' }}</span></p>
         </div>
-        <a href="{{ url_for('invoices_bp.invoices') }}" class="bg-slate-100 text-slate-500 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
+        <a href="{{ url_for('invoices_bp.invoices') }}" 
+           class="relative z-50 bg-slate-100 text-slate-500 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
             Cancel & Return
         </a>
     </div>
@@ -30,10 +29,6 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div class="lg:col-span-2 space-y-6">
                 <div class="bg-white p-8 rounded-brand border border-slate-200 shadow-sm">
-                    <div class="flex justify-between items-center mb-8">
-                        <h3 class="text-[10px] font-black uppercase text-indigo-500 tracking-[0.2em]">License Selection</h3>
-                    </div>
-
                     <div id="itemsContainer" class="space-y-4">
                         <div class="grid grid-cols-12 gap-4 px-4 hidden md:grid">
                             <div class="col-span-6 text-[9px] font-black uppercase text-slate-400 tracking-widest">Subscription Plan</div>
@@ -41,9 +36,9 @@
                             <div class="col-span-3 text-[9px] font-black uppercase text-slate-400 tracking-widest">Unit Rate</div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-3xl border border-slate-100 item-row group hover:border-indigo-200 transition-all">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-3xl border border-slate-100 item-row">
                             <div class="col-span-1 md:col-span-6">
-                                <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-3 outline-none focus:ring-4 focus:ring-indigo-50" required>
+                                <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-3 outline-none" required>
                                     <option value="" data-price="0">Select Plan...</option>
                                     {% for p in products %}
                                     <option value="{{ p.id }}" data-price="{{ p.price }}" data-name="{{ p.name }}">{{ p.name }}</option>
@@ -51,22 +46,22 @@
                                 </select>
                             </div>
                             <div class="col-span-1 md:col-span-2">
-                                <input type="number" name="qty[]" value="1" min="1" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black text-center p-3 outline-none focus:ring-4 focus:ring-indigo-50">
+                                <input type="number" name="qty[]" value="1" min="1" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black text-center p-3 outline-none">
                             </div>
                             <div class="col-span-1 md:col-span-3">
                                 <div class="relative">
                                     <span class="absolute left-4 top-3 text-slate-400 text-sm font-bold">₦</span>
-                                    <input type="number" name="price[]" step="0.01" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black pl-8 p-3 outline-none focus:ring-4 focus:ring-indigo-50 unit-price">
+                                    <input type="number" name="price[]" step="0.01" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black pl-8 p-3 unit-price">
                                 </div>
                             </div>
                             <div class="col-span-1 text-right">
-                                <button type="button" onclick="removeRow(this)" class="w-10 h-10 flex items-center justify-center rounded-xl text-slate-300 hover:bg-red-50 hover:text-red-500 transition-all">✕</button>
+                                <button type="button" onclick="removeRow(this)" class="text-slate-300 hover:text-red-500">✕</button>
                             </div>
                         </div>
                     </div>
 
-                    <button type="button" onclick="addRow()" class="mt-8 flex items-center gap-3 text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50 px-6 py-4 rounded-2xl hover:bg-indigo-600 hover:text-white transition-all">
-                        <span>+</span> Add Subscription Line
+                    <button type="button" onclick="addRow()" class="mt-8 text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50 px-6 py-4 rounded-2xl hover:bg-indigo-600 hover:text-white transition-all">
+                        + Add Subscription Line
                     </button>
                 </div>
             </div>
@@ -77,9 +72,9 @@
                     <div class="space-y-6">
                         <div>
                             <label class="text-[9px] font-black text-slate-400 uppercase block mb-2 tracking-widest">Client Account</label>
-                            <select name="customer_id" id="customer_id" class="w-full bg-slate-50 border-none rounded-2xl text-sm font-bold p-4 outline-none focus:ring-4 focus:ring-indigo-50" required>
+                            <select name="customer_id" id="customer_id" class="w-full bg-slate-50 border-none rounded-2xl text-sm font-bold p-4 outline-none" required>
                                 {% for c in customers %}
-                                <option value="{{ c.id }}" data-name="{{ c.name }}" data-phone="{{ c.phone }}">{{ c.name }}</option>
+                                <option value="{{ c.id }}" data-name="{{ c.name }}">{{ c.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -94,7 +89,7 @@
                             <span class="text-3xl font-black text-indigo-600 tracking-tighter" id="totalLabel">₦0.00</span>
                         </div>
                     </div>
-                    <button type="submit" id="submitBtn" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-1 transition-all uppercase tracking-widest text-xs">
+                    <button type="submit" id="submitBtn" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl hover:bg-indigo-700 transition-all uppercase tracking-widest text-xs">
                         Generate & Deploy
                     </button>
                 </div>
@@ -106,143 +101,102 @@
 <div id="printableInvoice" class="hidden font-sans"></div>
 
 <script>
+(function() {
     const db = new Dexie("QuikFloOffline");
     db.version(1).stores({ outbox: '++id, type, data, timestamp' });
 
-    // Logo Caching Logic
-    document.addEventListener('DOMContentLoaded', () => {
-        const logoUrl = "{% if organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}";
-        if (logoUrl) {
-            const img = new Image();
-            img.crossOrigin = "Anonymous";
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                canvas.getContext('2d').drawImage(img, 0, 0);
-                localStorage.setItem('cached_logo_base64', canvas.toDataURL('image/png'));
-            };
-            img.src = logoUrl;
-        }
-    });
+    // Function to attach all logic
+    window.initProvisioning = function() {
+        const form = document.getElementById('invoiceForm');
+        if (!form || form.getAttribute('data-init') === 'true') return;
+        
+        console.log("Provisioning System Active");
+        window.calculateTotal(); 
+        form.setAttribute('data-init', 'true');
 
-    function addRow() {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.innerText = "PROCESSING...";
+            submitBtn.disabled = true;
+
+            const totalAmount = window.calculateTotal();
+            const custSelect = document.getElementById('customer_id');
+            const invoiceNum = document.getElementById('inv_num_val').value;
+
+            const itemsList = [];
+            document.querySelectorAll('.item-row').forEach(row => {
+                const sel = row.querySelector('select');
+                if(sel.value) {
+                    itemsList.push({
+                        product_id: sel.value,
+                        product_name: sel.options[sel.selectedIndex].getAttribute('data-name'),
+                        qty: parseFloat(row.querySelector('input[name="qty[]"]').value) || 0,
+                        price: parseFloat(row.querySelector('input[name="price[]"]').value) || 0,
+                        subtotal: (parseFloat(row.querySelector('input[name="qty[]"]').value) || 0) * (parseFloat(row.querySelector('input[name="price[]"]').value) || 0)
+                    });
+                }
+            });
+
+            if (!navigator.onLine) {
+                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+                return;
+            }
+
+            try {
+                const formData = new FormData(this);
+                const response = await fetch(this.action, { method: 'POST', body: formData });
+                if (response.ok) { window.location.href = response.url; } 
+                else { await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount); }
+            } catch (err) {
+                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+            }
+        });
+    };
+
+    window.calculateTotal = function() {
+        let total = 0;
+        document.querySelectorAll('.item-row').forEach(row => {
+            const q = parseFloat(row.querySelector('input[name="qty[]"]').value) || 0;
+            const p = parseFloat(row.querySelector('input[name="price[]"]').value) || 0;
+            total += (q * p);
+        });
+        const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
+        const label = document.getElementById('totalLabel');
+        if(label) label.innerText = formatted;
+        return total;
+    };
+
+    window.updatePrice = function(select) {
+        const row = select.closest('.item-row');
+        row.querySelector('.unit-price').value = select.options[select.selectedIndex].getAttribute('data-price') || 0;
+        window.calculateTotal();
+    };
+
+    window.addRow = function() {
         const container = document.getElementById('itemsContainer');
         const rows = document.getElementsByClassName('item-row');
         const newRow = rows[0].cloneNode(true);
         newRow.querySelectorAll('input').forEach(i => i.value = i.name === 'qty[]' ? 1 : '');
         newRow.querySelector('select').selectedIndex = 0;
         container.appendChild(newRow);
-    }
+        window.calculateTotal();
+    };
 
-    function removeRow(btn) {
+    window.removeRow = function(btn) {
         const rows = document.getElementsByClassName('item-row');
         if (rows.length > 1) btn.closest('.item-row').remove();
-        calculateTotal();
-    }
-
-    function updatePrice(select) {
-        const row = select.closest('.item-row');
-        const priceInput = row.querySelector('.unit-price');
-        priceInput.value = select.options[select.selectedIndex].getAttribute('data-price');
-        calculateTotal();
-    }
-
-    function calculateTotal() {
-        let total = 0;
-        document.querySelectorAll('.item-row').forEach(row => {
-            const qty = row.querySelector('input[name="qty[]"]').value || 0;
-            const price = row.querySelector('input[name="price[]"]').value || 0;
-            total += (parseFloat(qty) * parseFloat(price));
-        });
-        const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
-        document.getElementById('totalLabel').innerText = formatted;
-        return total;
-    }
-
-    document.getElementById('invoiceForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const submitBtn = document.getElementById('submitBtn');
-        submitBtn.innerText = "PROCESSING...";
-        submitBtn.disabled = true;
-
-        const custSelect = document.getElementById('customer_id');
-        const invoiceNum = document.getElementById('inv_num_val').value;
-        const totalAmount = calculateTotal();
-
-        // 1. Map Clean Item Data for Receipt
-        const itemsList = [];
-        document.querySelectorAll('.item-row').forEach(row => {
-            const sel = row.querySelector('select');
-            const q = row.querySelector('input[name="qty[]"]').value;
-            const p = row.querySelector('input[name="price[]"]').value;
-            if(sel.value) {
-                // IMPORTANT: Use data-name to avoid the "Item" or "Service/Product" fallback
-                const pName = sel.options[sel.selectedIndex].getAttribute('data-name');
-                itemsList.push({
-                    product_id: sel.value,
-                    product_name: pName, 
-                    qty: parseFloat(q),
-                    price: parseFloat(p),
-                    subtotal: (parseFloat(q) * parseFloat(p))
-                });
-            }
-        });
-
-        // 2. Prepare Receipt Object for LocalStorage
-        const receiptData = {
-            org_name: "{{ organization.name or 'QUIKPULSE HQ' }}", // From your Screenshot 1
-            invoice_number: invoiceNum,
-            customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
-            total: totalAmount,
-            tax_amount: 0,
-            items: itemsList,
-            date: new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
-            is_paid: true,
-            payment_method: 'Cash'
-        };
-
-        localStorage.setItem('last_pos_invoice', JSON.stringify(receiptData));
-
-        // 3. Connection-Aware Submission
-        if (!navigator.onLine) {
-            await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
-            return;
-        }
-
-        try {
-            const formData = new FormData(this);
-            const response = await fetch(this.action, {
-                method: 'POST',
-                body: formData
-            });
-
-            if (response.ok) {
-                window.location.href = response.url;
-            } else {
-                // If server is 500ing, save offline
-                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
-            }
-        } catch (err) {
-            await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
-        }
-    });
+        window.calculateTotal();
+    };
 
     async function saveOffline(invNum, custId, items, total) {
-        await db.outbox.add({
-            type: 'invoice',
-            data: {
-                invoice_number: invNum,
-                customer_id: custId,
-                items: items,
-                total: total
-            },
-            timestamp: Date.now()
-        });
-        // Short delay to ensure localStorage is committed
-        setTimeout(() => {
-            window.location.href = "{{ url_for('invoices_bp.receipt', id=0) }}".replace('0', 'offline');
-        }, 200);
+        await db.outbox.add({ type: 'invoice', data: { invoice_number: invNum, customer_id: custId, items: items, total: total }, timestamp: Date.now() });
+        window.location.href = "{{ url_for('invoices_bp.view_invoice', id=0) }}".replace('0', 'offline');
     }
+
+    // WATCHDOG: Ensure it runs even if the page was swapped via AJAX
+    setInterval(window.initProvisioning, 500);
+    window.initProvisioning();
+})();
 </script>
 {% endblock %}
