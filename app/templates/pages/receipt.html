@@ -311,7 +311,6 @@
         document.getElementById('receipt-payment-method').innerText = data.payment_method || 'Cash';
         document.getElementById('receipt-status').innerText = data.is_paid ? 'Paid' : 'Unpaid';
 
-        // Ensure logo shows offline if we have it cached
         const cachedLogo = localStorage.getItem('cached_logo_base64');
         const logoEl = document.getElementById('main-logo');
         if (cachedLogo && logoEl) {
@@ -405,7 +404,9 @@
 
     async function prepareForExport() {
         await logoToBase64();
-        return new Promise(resolve => setTimeout(resolve, 500));
+        // Return height in mm
+        const element = document.getElementById('receiptArea');
+        return (element.scrollHeight * 0.264583) + 10;
     }
 
     async function downloadPDF() {
@@ -414,7 +415,7 @@
         btn.innerText = "CAPTURING...";
         btn.disabled = true;
 
-        await prepareForExport();
+        const calculatedHeight = await prepareForExport();
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
 
@@ -423,8 +424,8 @@
             margin: 0,
             filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 3, useCORS: true, letterRendering: true, logging: false },
-            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
+            html2canvas: { scale: 3, useCORS: true, letterRendering: true, logging: false, scrollY: 0 },
+            jsPDF: { unit: 'mm', format: [80, calculatedHeight], orientation: 'portrait' }
         };
 
         try {
@@ -447,7 +448,7 @@
         btn.innerText = "PREPARING...";
         btn.disabled = true;
 
-        await prepareForExport();
+        const calculatedHeight = await prepareForExport();
         const wasOfflineVisible = (offlineBadge.style.display === 'block');
         offlineBadge.style.display = 'none';
 
@@ -456,8 +457,8 @@
             margin: 0,
             filename: `Receipt_${invNum}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, logging: false },
-            jsPDF: { unit: 'mm', format: [80, (element.offsetHeight * 0.2645) + 5], orientation: 'portrait' }
+            html2canvas: { scale: 2, useCORS: true, logging: false, scrollY: 0 },
+            jsPDF: { unit: 'mm', format: [80, calculatedHeight], orientation: 'portrait' }
         };
 
         try {
