@@ -239,13 +239,13 @@
                             </select>
                         </div>
                     </div>
+
                     <div>
                         <div class="flex justify-between items-center mb-4">
                             <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em]">Inventory Items</h4>
                             <button type="button" onclick="addRow()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-[9px] font-black uppercase shadow-lg shadow-indigo-100 dark:shadow-none hover:bg-slate-900 transition-all">+ Add Item</button>
                         </div>
                         <div id="lineItemsContainer" class="space-y-4">
-                            {# Template Row #}
                             <div class="grid grid-cols-12 gap-3 items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 line-item-row">
                                 <div class="col-span-12 md:col-span-6">
                                     <input type="text" list="productList" onchange="updateRowPrice(this)" class="product-search-input w-full bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl text-xs font-bold p-3 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" placeholder="Type product name...">
@@ -346,13 +346,10 @@
     window.initInvoicesPage = function() {
         console.log("Invoices Logic Awakened");
         if (navigator.onLine) syncOfflineTransactions();
-        
-        // Reset POS inputs if navigating
         const custInput = document.getElementById('custSearchInput');
         if(custInput) custInput.value = "";
     };
 
-    // Listen for both normal load and HTMX swaps
     document.addEventListener('DOMContentLoaded', window.initInvoicesPage);
     document.addEventListener('htmx:afterSettle', window.initInvoicesPage);
 
@@ -376,7 +373,7 @@
                 remainingQueue.push(invoiceData);
             }
         }
-        
+
         localStorage.setItem('pos_sync_queue', JSON.stringify(remainingQueue));
         if (successCount > 0) {
             QuikFloAlert.fire({ icon: 'success', title: 'SYNC COMPLETED', text: `${successCount} transactions synced.`, timer: 2000, showConfirmButton: false })
@@ -462,8 +459,13 @@
             const pName = row.querySelector('.product-search-input').value;
             const qty = parseInt(row.querySelector('.qty-input').value);
             const price = parseFloat(row.querySelector('.price-input').value);
-            if (pId && qty > 0) {
-                items.push({ product_id: pId, product_name: pName, qty, price });
+            if (pName && qty > 0) { // Check pName for offline fallback
+                items.push({ 
+                    product_id: pId || null, 
+                    product_name: pName, 
+                    qty: qty, 
+                    price: price 
+                });
                 subtotal += (qty * price);
             }
         });
@@ -473,7 +475,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         let activeBranchId = urlParams.get('branch_id') || "{{ current_user.branch_id or '' }}";
         const grandTotal = subtotal * (1 + (ORG_TAX_RATE / 100));
-
+        
         const invoiceData = {
             invoice_number: "SALE-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
             customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
@@ -486,17 +488,36 @@
             date: new Date().toISOString()
         };
 
+        // --- OFFLINE LOGIC ---
         if (!navigator.onLine) {
-            appendOfflineRowToTable(invoiceData);
+            // 1. Sync Queue for backend later
             const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
             queue.push(invoiceData);
             localStorage.setItem('pos_sync_queue', JSON.stringify(queue));
+            
+            // 2. Hydration key for receipt.html
+            localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+
+            appendOfflineRowToTable(invoiceData);
             toggleModal('invoiceModal', false);
-            QuikFloAlert.fire({ icon: 'info', title: 'OFFLINE SUCCESS', text: 'Cached. Print?', showCancelButton: true, confirmButtonText: 'Print Receipt' })
-            .then((choice) => { if (choice.isConfirmed) window.open("/invoices/receipt/0?offline=true", "_blank"); else window.location.reload(); });
+            
+            QuikFloAlert.fire({ 
+                icon: 'info', 
+                title: 'OFFLINE SUCCESS', 
+                text: 'Cached. Print Receipt?', 
+                showCancelButton: true, 
+                confirmButtonText: 'Print Now' 
+            }).then((choice) => { 
+                if (choice.isConfirmed) {
+                    window.open("/invoices/receipt/0?offline=true", "_blank"); 
+                } else {
+                    window.location.reload(); 
+                }
+            });
             return;
         }
 
+        // --- ONLINE LOGIC ---
         QuikFloAlert.fire({ title: 'Syncing...', didOpen: () => { Swal.showLoading(); }});
 
         try {
@@ -510,11 +531,16 @@
                 const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
                 toggleModal('invoiceModal', false);
                 QuikFloAlert.fire({
-                    icon: 'success', title: 'TRANSACTION SAVED',
+                    icon: 'success', 
+                    title: 'TRANSACTION SAVED',
                     html: `<div id="success_qr_container" class="flex flex-col items-center my-6"></div>`,
-                    showCancelButton: true, confirmButtonText: 'Print Receipt',
+                    showCancelButton: true, 
+                    confirmButtonText: 'Print Receipt',
                     didOpen: () => generateRobustQR(document.getElementById('success_qr_container'), receiptUrl)
-                }).then((choice) => { if (choice.isConfirmed) window.open(receiptUrl, '_blank'); window.location.reload(); });
+                }).then((choice) => { 
+                    if (choice.isConfirmed) window.open(receiptUrl, '_blank'); 
+                    window.location.reload(); 
+                });
             } else {
                 throw new Error(result.error || "Sync rejected.");
             }
