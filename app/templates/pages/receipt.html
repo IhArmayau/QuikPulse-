@@ -228,20 +228,17 @@
 
     async function logoToBase64() {
         const img = document.getElementById('main-logo');
-        // Prevent re-processing if it's already a Data URL or missing
         if (!img || !img.src || img.src.startsWith('data:')) return;
 
         return new Promise((resolve) => {
             const tempImg = new Image();
             tempImg.crossOrigin = 'Anonymous';
-
             tempImg.onload = function() {
                 const canvas = document.createElement('canvas');
                 canvas.width = tempImg.naturalWidth;
                 canvas.height = tempImg.naturalHeight;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(tempImg, 0, 0);
-
                 try {
                     const base64 = canvas.toDataURL('image/png');
                     img.src = base64;
@@ -252,13 +249,10 @@
                     resolve(null);
                 }
             };
-
             tempImg.onerror = () => {
                 console.error("Logo failed to load with CORS permissions");
                 resolve(null);
             };
-
-            // Force cache re-validation for CORS with timestamp
             tempImg.src = img.src.includes('?') ? img.src + '&t=' + Date.now() : img.src + '?t=' + Date.now();
         });
     }
@@ -271,14 +265,13 @@
     document.addEventListener('DOMContentLoaded', async () => {
         const logoEl = document.getElementById('main-logo');
         const cachedLogo = localStorage.getItem('cached_logo_base64');
-        
-        // Fix: If server already provided Base64 or we have cached Base64, use it and STOP.
+
         if (logoEl && logoEl.src.startsWith('data:')) {
-            console.log("Logo pre-loaded as Base64.");
-        } else if (cachedLogo && logoEl) { 
-            logoEl.src = cachedLogo; 
-        } else if (logoEl && logoEl.src) { 
-            await logoToBase64(); 
+            localStorage.setItem('cached_logo_base64', logoEl.src);
+        } else if (cachedLogo && logoEl) {
+            logoEl.src = cachedLogo;
+        } else if (logoEl && logoEl.src) {
+            await logoToBase64();
         }
 
         const urlParams = new URLSearchParams(window.location.search);
@@ -317,6 +310,14 @@
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
         document.getElementById('receipt-payment-method').innerText = data.payment_method || 'Cash';
         document.getElementById('receipt-status').innerText = data.is_paid ? 'Paid' : 'Unpaid';
+
+        // Ensure logo shows offline if we have it cached
+        const cachedLogo = localStorage.getItem('cached_logo_base64');
+        const logoEl = document.getElementById('main-logo');
+        if (cachedLogo && logoEl) {
+            logoEl.src = cachedLogo;
+            logoEl.style.display = 'block';
+        }
 
         const now = new Date();
         document.getElementById('receipt-date').innerText = now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: true});
