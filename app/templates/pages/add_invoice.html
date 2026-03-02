@@ -83,12 +83,14 @@
                             <input type="text" name="invoice_num" id="inv_num_val" value="INV-{{ now.strftime('%y%m%H%M%S') }}" class="w-full bg-slate-100 border-none rounded-2xl text-sm font-mono font-black text-slate-500 p-4" readonly>
                         </div>
                     </div>
+
                     <div class="mt-10 pt-8 border-t border-slate-100">
                         <div class="flex justify-between items-end mb-2">
                             <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Calculated Billing</span>
                             <span class="text-3xl font-black text-indigo-600 tracking-tighter" id="totalLabel">₦0.00</span>
                         </div>
                     </div>
+
                     <button type="submit" id="submitBtn" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl hover:bg-indigo-700 transition-all uppercase tracking-widest text-xs">
                         Generate & Deploy
                     </button>
@@ -105,13 +107,11 @@
     const db = new Dexie("QuikFloOffline");
     db.version(1).stores({ outbox: '++id, type, data, timestamp' });
 
-    // Function to attach all logic
     window.initProvisioning = function() {
         const form = document.getElementById('invoiceForm');
         if (!form || form.getAttribute('data-init') === 'true') return;
-        
-        console.log("Provisioning System Active");
-        window.calculateTotal(); 
+
+        window.calculateTotal();
         form.setAttribute('data-init', 'true');
 
         form.addEventListener('submit', async function(e) {
@@ -132,24 +132,39 @@
                         product_id: sel.value,
                         product_name: sel.options[sel.selectedIndex].getAttribute('data-name'),
                         qty: parseFloat(row.querySelector('input[name="qty[]"]').value) || 0,
-                        price: parseFloat(row.querySelector('input[name="price[]"]').value) || 0,
-                        subtotal: (parseFloat(row.querySelector('input[name="qty[]"]').value) || 0) * (parseFloat(row.querySelector('input[name="price[]"]').value) || 0)
+                        price: parseFloat(row.querySelector('input[name="price[]"]').value) || 0
                     });
                 }
             });
 
+            const invoiceData = {
+                invoice_number: invoiceNum,
+                customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
+                items: itemsList,
+                total: totalAmount,
+                date: new Date().toISOString(),
+                is_paid: true, // SaaS provisions are usually active
+                payment_method: 'Transfer'
+            };
+
+            // Capture for the offline receipt shell
+            localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+
             if (!navigator.onLine) {
-                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+                await saveOffline(invoiceData);
                 return;
             }
 
             try {
                 const formData = new FormData(this);
                 const response = await fetch(this.action, { method: 'POST', body: formData });
-                if (response.ok) { window.location.href = response.url; } 
-                else { await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount); }
+                if (response.ok) { 
+                    window.location.href = response.url; 
+                } else { 
+                    await saveOffline(invoiceData); 
+                }
             } catch (err) {
-                await saveOffline(invoiceNum, custSelect.value, itemsList, totalAmount);
+                await saveOffline(invoiceData);
             }
         });
     };
@@ -189,12 +204,12 @@
         window.calculateTotal();
     };
 
-    async function saveOffline(invNum, custId, items, total) {
-        await db.outbox.add({ type: 'invoice', data: { invoice_number: invNum, customer_id: custId, items: items, total: total }, timestamp: Date.now() });
-        window.location.href = "{{ url_for('invoices_bp.view_invoice', id=0) }}".replace('0', 'offline');
+    async function saveOffline(data) {
+        await db.outbox.add({ type: 'invoice', data: data, timestamp: Date.now() });
+        // Redirect to the receipt page with the offline flag
+        window.location.href = "/invoices/receipt/0?offline=true";
     }
 
-    // WATCHDOG: Ensure it runs even if the page was swapped via AJAX
     setInterval(window.initProvisioning, 500);
     window.initProvisioning();
 })();
