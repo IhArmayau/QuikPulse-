@@ -66,7 +66,7 @@ def public_shop(slug):
             Product.category == main_cat,
             Product.is_visible_on_store == True,
             Product.network_visibility == True,
-            Organization.growth_credits > 0, # <--- Ads depend on credits
+            Organization.growth_credits > 0,
             Organization.city == org.city,
             Organization.is_active == True
         ).order_by(func.random()).limit(4).all()
@@ -82,7 +82,7 @@ def public_shop(slug):
 def track_order(slug, order_no):
     org = Organization.query.filter_by(slug=slug).first_or_404()
     order = Invoice.query.filter_by(invoice_number=order_no, org_id=org.id).first_or_404()
-
+    
     msg = f"Hello {org.name}, I am submitting proof of payment for Order #{order.invoice_number}."
     wa_phone = org.whatsapp_number or org.phone or ""
     clean_phone = wa_phone.replace('+', '').replace(' ', '')
@@ -99,7 +99,7 @@ def get_partner_stats(slug):
     phone = request.args.get('phone', '').strip()
     if not phone:
         return jsonify({"success": False, "message": "Phone number required"}), 400
-
+        
     stats = db.session.query(
         func.count(Invoice.id), func.sum(Invoice.total)
     ).filter(
@@ -117,11 +117,53 @@ def get_partner_stats(slug):
 @storefront_bp.route('/s/<slug>/reviews/<int:product_id>')
 def get_reviews(slug, product_id):
     org = Organization.query.filter_by(slug=slug).first_or_404()
-    reviews = Review.query.filter_by(product_id=product_id).order_by(Review.id.desc()).all()
+    # Get only approved reviews for the UI
+    reviews = Review.query.filter_by(product_id=product_id, is_approved=True).order_by(Review.id.desc()).all()
+    
+    # Calculate average for the frontend star headers
+    avg_rating = db.session.query(func.avg(Review.rating)).filter_by(product_id=product_id, is_approved=True).scalar() or 0
+    
     return jsonify({
         "success": True,
-        "reviews": [{"user": r.customer_name, "rating": r.rating, "comment": r.comment} for r in reviews]
+        "average": float(avg_rating),
+        "reviews": [{
+            "customer": r.customer_name, 
+            "rating": r.rating, 
+            "comment": r.comment,
+            "date": r.created_at.strftime('%d %b %Y') if hasattr(r, 'created_at') else "Recently"
+        } for r in reviews]
     })
+
+@storefront_bp.route('/s/<slug>/reviews/submit', methods=['POST'])
+def submit_review(slug):
+    org = Organization.query.filter_by(slug=slug).first_or_404()
+    data = request.get_json()
+    
+    # CHECK: Has this phone number actually bought this product and paid?
+    verified_purchase = db.session.query(Invoice).join(Customer).join(InvoiceItem).filter(
+        Customer.phone == data.get('phone'),
+        InvoiceItem.product_id == data.get('product_id'),
+        Invoice.status.in_(['paid', 'delivered', 'processed']),
+        Invoice.org_id == org.id
+    ).first()
+
+    if not verified_purchase:
+        return jsonify({"success": False, "message": "Only verified buyers can leave reviews."}), 403
+
+    try:
+        new_review = Review(
+            product_id=data.get('product_id'),
+            customer_name=data.get('name'),
+            rating=int(data.get('rating')),
+            comment=data.get('comment'),
+            is_approved=True # Auto-approve verified buyers
+        )
+        db.session.add(new_review)
+        db.session.commit()
+        return jsonify({"success": True, "message": "Review posted successfully!"})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Could not save review."}), 500
 
 # ==========================
 # ORDERING LOGIC
@@ -138,10 +180,11 @@ def place_order(slug):
         referral_phone = str(data.get('referral_id', '')).strip()
         lat, lng = data.get('lat'), data.get('lng')
         customer_address = data.get('address', 'Online Store Order')
-        
-        final_referral = referral_phone if referral_phone and referral_phone != customer_phone else None
-        primary_user_id = org.users[0].id if org.users else 1
 
+        # Logic: Referral is only valid if it's not the customer themselves
+        final_referral = referral_phone if referral_phone and referral_phone != customer_phone else None
+        primary_user_id = org.users[0].id if org.users else 1                 
+        
         customer = Customer.query.filter_by(phone=customer_phone, org_id=org.id).first()
         if not customer:
             customer = Customer(name=data.get('name'), phone=customer_phone, org_id=org.id, user_id=primary_user_id)
@@ -173,15 +216,13 @@ def place_order(slug):
             ))
             product.stock_quantity -= qty
             items_added = True
-
+                                                
         if not items_added:
             db.session.rollback()
             return None
 
-        new_invoice.total = running_total
+        new_invoice.total = running_total                                     
         
-        # NOTE: Reward logic (org.growth_credits += 2) removed per user request.
-
         db.session.add(Delivery(
             order_number=order_no, org_id=org.id, customer_id=customer.id,
             user_id=primary_user_id, status="Pending", invoice_id=new_invoice.id,
@@ -231,7 +272,6 @@ def update_order_status(invoice_id):
     invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
     org = Organization.query.get(current_user.org_id)
     new_status = (request.get_json() or {}).get('status')
-
     if not new_status:
         return jsonify({"success": False, "error": "No status"}), 400
 
@@ -239,15 +279,13 @@ def update_order_status(invoice_id):
         invoice.status = new_status
         if new_status == 'processed':
             delivery = Delivery.query.filter_by(invoice_id=invoice.id).first()
-            if delivery: delivery.status = 'Ready for Dispatch'
+            if delivery: delivery.status = 'Ready for Dispatch'               
             
-            # SMS logic consumes credits if the balance is above 0.
             if invoice.customer and invoice.customer.phone and (org.growth_credits or 0) > 0:
                 tracking_url = f"https://{org.slug}.quikflo.io/s/{org.slug}/track/{invoice.invoice_number}"
                 msg = f"Sannu {invoice.customer.name}, oda #{invoice.invoice_number} ya shirya! {tracking_url}"
                 if send_quikflo_sms(org, invoice.customer.phone, msg):
-                    org.growth_credits -= 1
-
+                    org.growth_credits -= 1                                   
         db.session.commit()
         return jsonify({"success": True})
     except Exception as e:

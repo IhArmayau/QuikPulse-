@@ -56,12 +56,12 @@
                 <span class="text-slate-200">|</span>
                 <div class="flex items-center gap-3">
                     <p class="text-slate-500 font-bold text-[11px] uppercase tracking-widest">{{ customer.phone }}</p>
-                    
+
                     {% set wa_clean = customer.phone|replace('+', '')|replace(' ', '') %}
                     {% if wa_clean.startswith('0') %}{% set wa_final = '234' ~ wa_clean[1:] %}{% else %}{% set wa_final = wa_clean %}{% endif %}
-                    
-                    <a href="https://wa.me/{{ wa_final }}?text=Sannu%20{{ customer.name }},%20muna%20magana%20ne%20daga%20{{ current_user.organization.name }}" 
-                       target="_blank" 
+
+                    <a href="https://wa.me/{{ wa_final }}?text=Sannu%20{{ customer.name }},%20muna%20magana%20ne%20daga%20{{ current_user.organization.name }}"
+                       target="_blank"
                        class="flex items-center gap-1.5 bg-emerald-500 text-white px-3 py-1.5 rounded-full hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-100 no-print">
                         <i class="fab fa-whatsapp text-xs"></i>
                         <span class="text-[9px] font-black uppercase tracking-widest">Chat</span>
@@ -121,15 +121,15 @@
                 <div class="bg-slate-50/50 border-b border-slate-100 px-10 py-6">
                     <h3 class="text-[10px] font-black text-slate-900 uppercase tracking-[0.2em]">Transaction History</h3>
                 </div>
-                <div class="p-10">
+                <div class="p-10 overflow-x-auto">
                     <table class="w-full text-left">
                         <thead>
                             <tr class="text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50">
                                 <th class="pb-4">Ref</th>
                                 <th class="pb-4">Date</th>
                                 <th class="pb-4 text-right">Value</th>
-                                <th class="pb-4 text-right">Status</th>
-                                <th class="pb-4 text-right no-print">Action</th>
+                                <th class="pb-4 text-center">Status</th>
+                                <th class="pb-4 text-right no-print min-w-[140px]">Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-50">
@@ -138,16 +138,16 @@
                                 <td class="py-5 font-mono font-black text-xs text-indigo-600">#{{ inv.invoice_number }}</td>
                                 <td class="py-5 text-xs font-bold text-slate-500">{{ inv.date.strftime('%d %b, %Y') }}</td>
                                 <td class="py-5 text-xs font-black text-slate-900 text-right">₦{{ "{:,.2f}".format(inv.total) }}</td>
-                                <td class="py-5 text-right">
+                                <td class="py-5 text-center">
                                     <span class="text-[9px] font-black uppercase tracking-tighter px-2 py-1 rounded {% if inv.status == 'Paid' %}bg-emerald-50 text-emerald-600{% else %}bg-amber-50 text-amber-600{% endif %}">{{ inv.status }}</span>
                                 </td>
                                 <td class="py-5 text-right no-print">
                                     {% if inv.status == 'Paid' %}
-                                    <button onclick="sendHausaReceipt('{{ inv.invoice_number }}', '{{ inv.total }}')" class="bg-emerald-50 text-emerald-600 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all">
+                                    <button onclick="sendHausaReceipt('{{ inv.invoice_number }}', '{{ inv.total }}')" class="bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all whitespace-nowrap">
                                         Confirm Payment
                                     </button>
                                     {% else %}
-                                    <button onclick="sendHausaReminder('{{ inv.total }}', '{{ inv.invoice_number }}')" class="bg-rose-50 text-rose-600 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all">
+                                    <button onclick="sendHausaReminder('{{ inv.total }}', '{{ inv.invoice_number }}')" class="bg-rose-50 text-rose-600 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all whitespace-nowrap">
                                         Send Reminder
                                     </button>
                                     {% endif %}
@@ -192,17 +192,16 @@
 <form id="deleteCustomerForm" action="{{ url_for('customers_bp.delete_customer', id=customer.id) }}" method="POST" class="hidden"></form>
 
 <script>
-    // 1. GLOBAL CONFIGURATION (survives HTMX swaps)
+    // 1. GLOBAL CONFIGURATION
     window.bizBank = "{{ current_user.organization.bank_name or 'N/A' }}";
     window.bizAcc = "{{ current_user.organization.account_number or '0000000000' }}";
     window.bizWhatsApp = "{{ current_user.organization.whatsapp_number or '' }}";
 
-    // 2. MAP INITIALIZATION (Crucial for HTMX)
+    // 2. MAP INITIALIZATION
     function initCustomerMap() {
         const container = document.getElementById('customerMap');
         if (!container) return;
 
-        // Cleanup existing map instance to avoid "Map already initialized" error
         if (window.currentProfileMap) {
             window.currentProfileMap.remove();
             window.currentProfileMap = null;
@@ -211,30 +210,28 @@
         const lat = {{ customer.latitude if customer.latitude else 12.0022 }};
         const lng = {{ customer.longitude if customer.longitude else 8.5920 }};
 
-        window.currentProfileMap = L.map('customerMap', { 
-            zoomControl: false, 
-            attributionControl: false, 
-            scrollWheelZoom: false 
+        window.currentProfileMap = L.map('customerMap', {
+            zoomControl: false,
+            attributionControl: false,
+            scrollWheelZoom: false
         }).setView([lat, lng], 14);
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { 
-            maxZoom: 20 
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            maxZoom: 20
         }).addTo(window.currentProfileMap);
 
-        const customIcon = L.divIcon({ 
-            className: 'custom-div-icon', 
-            html: "<div style='background-color:#4f46e5; height:24px; width:24px; border:4px solid white; border-radius:50%; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);'></div>", 
-            iconSize: [24, 24], 
-            iconAnchor: [12, 12] 
+        const customIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: "<div style='background-color:#4f46e5; height:24px; width:24px; border:4px solid white; border-radius:50%; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);'></div>",
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
         });
 
         L.marker([lat, lng], {icon: customIcon}).addTo(window.currentProfileMap);
-
-        // Fix for Leaflet gray tiles issue in dynamic containers
         setTimeout(() => { window.currentProfileMap.invalidateSize(); }, 300);
     }
 
-    // 3. ATTACH TO WINDOW TO REMAIN INTERACTIVE
+    // 3. ACTIONS
     window.formatNaira = (amount) => new Intl.NumberFormat('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 
     window.sendHausaReceipt = function(invNum, amount) {
@@ -283,9 +280,9 @@
                     } else { throw new Error(data.error || "Gateway Failure"); }
                 })
                 .catch(err => {
-                    Swal.fire({ 
-                        icon: 'error', 
-                        title: 'SMS Failed', 
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'SMS Failed',
                         text: err.message || 'Gateway Error.',
                         footer: `<a href="https://wa.me/${waPhone}?text=${encodeURIComponent(content)}" target="_blank" class="text-emerald-600 font-black uppercase text-xs">Send via WhatsApp</a>`,
                         customClass: { popup: 'rounded-[2rem]' }
@@ -307,12 +304,11 @@
         }).then((result) => { if (result.isConfirmed) { document.getElementById('deleteCustomerForm').submit(); } });
     };
 
-    // 4. THE HTMX EVENT LISTENERS (The Fix)
+    // 4. EVENT LISTENERS
     document.addEventListener('htmx:afterOnLoad', function() {
         initCustomerMap();
     });
 
-    // Fallback for initial direct page load
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initCustomerMap);
     } else {

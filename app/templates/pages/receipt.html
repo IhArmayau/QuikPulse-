@@ -72,6 +72,26 @@
     .item-table th { text-align: left; border-bottom: 1.5px solid #000; font-size: 11px; padding-bottom: 6px; font-weight: 900; }
     .item-row td { padding: 10px 0; font-size: 13px; vertical-align: top; border-bottom: 0.5px solid #eee; }
 
+    /* Professional Total Block Styling */
+    .total-row-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        flex-wrap: wrap; /* Wraps amount if too large for the line */
+        gap: 8px;
+        border-top: 2px dashed #000;
+        padding-top: 10px;
+    }
+
+    #receipt-total-container {
+        text-align: right;
+        flex: 1;
+        min-width: 120px;
+        font-weight: 900;
+        font-size: 24px;
+        word-break: break-all;
+    }
+
     .sticky-actions-bar {
         position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
         width: 92%; max-width: 420px; background: #1e293b; padding: 16px;
@@ -168,9 +188,11 @@
                 <span><span class="curr-sym">₦</span><span id="receipt-tax-amount">{{ "{:,.2f}".format(invoice.tax_amount or 0) if (invoice and invoice.tax_amount) else '0.00' }}</span></span>
             </div>
 
-            <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: 24px; border-top: 2px dashed #000; padding-top: 10px;">
-                <span>TOTAL</span>
-                <span><span class="curr-sym">₦</span><span id="receipt-total">{{ "{:,.2f}".format(invoice.total) if (invoice and invoice.total) else '0.00' }}</span></span>
+            <div class="total-row-container">
+                <span style="font-weight: 900; font-size: 24px;">TOTAL</span>
+                <div id="receipt-total-container">
+                    <span class="curr-sym">₦</span><span id="receipt-total">{{ "{:,.2f}".format(invoice.total) if (invoice and invoice.total) else '0.00' }}</span>
+                </div>
             </div>
 
             {% if total_savings and total_savings > 0 %}
@@ -262,6 +284,21 @@
         else { window.location.href = "{{ url_for('invoices_bp.invoices') }}"; }
     }
 
+    // Professional dynamic text scaling for long totals
+    function autoScaleTotal() {
+        const totalEl = document.getElementById('receipt-total');
+        const container = document.getElementById('receipt-total-container');
+        if (!totalEl) return;
+        const length = totalEl.innerText.replace(/,/g, '').length;
+        if (length > 12) {
+            container.style.fontSize = '18px';
+        } else if (length > 10) {
+            container.style.fontSize = '21px';
+        } else {
+            container.style.fontSize = '24px';
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
         const logoEl = document.getElementById('main-logo');
         const cachedLogo = localStorage.getItem('cached_logo_base64');
@@ -302,6 +339,7 @@
             const invNum = document.getElementById('receipt-invoice-number').innerText;
             if (invNum !== 'OFFLINE') generateQRCode(invNum);
         }
+        autoScaleTotal();
     });
 
     function hydrateReceipt(data) {
@@ -340,6 +378,7 @@
         document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
 
         generateQRCode(data.invoice_number || 'offline');
+        autoScaleTotal();
     }
 
     function generateQRCode(textValue) {
@@ -359,6 +398,7 @@
         document.querySelectorAll('.curr-sym').forEach(el => el.innerText = symbol);
         document.querySelectorAll('.currency-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        autoScaleTotal();
     }
 
     function openSigPad() {
@@ -404,7 +444,6 @@
 
     async function prepareForExport() {
         await logoToBase64();
-        // Return height in mm
         const element = document.getElementById('receiptArea');
         return (element.scrollHeight * 0.264583) + 10;
     }

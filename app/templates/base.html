@@ -26,13 +26,13 @@
     sidebarOpen: false,
     searchQuery: '',
     canInstall: false,
-    orgAddress: '{{ org.address if org else '' }}'
+    orgAddress: '{{ org.address if org else '' }}',
+    orgLogo: '{{ org.logo_path if org and org.logo_path else '' }}'
 }" :class="{ 'dark': darkMode }" @online.window="isOnline = true" @offline.window="isOnline = false" x-init="updatePendingCount()">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ app_name }} | Command Center</title>
-
     <meta name="description" content="QuikFlo SaaS Command Center - Operations Management">
     <meta name="theme-color" content="#4f46e5">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -61,12 +61,12 @@
     </script>
     <script defer src="{{ url_for('static', filename='js/alpine.js') }}"></script>
     <script src="{{ url_for('static', filename='js/dexie.js') }}"></script>
-    
+
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
-
+    
     <style>
         [x-cloak] { display: none !important; }
         :root { --brand-indigo: #4f46e5; }
@@ -81,13 +81,13 @@
         body:not(.loaded) { opacity: 0; }
         body.loaded { opacity: 1; transition: opacity 0.4s ease-in; }
         .dark body { background-color: #0f172a; color: #f1f5f9; }
-        
+
         #spa-progress {
             position: fixed; top: 0; left: 0; width: 0%; height: 3px;
             background: linear-gradient(90deg, #6366f1, #a855f7);
             z-index: 9999; transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        
+
         .nav-link {
             display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem;
             border-radius: 1rem; font-size: 0.875rem; font-weight: 700; color: #64748b;
@@ -100,23 +100,21 @@
             box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
         }
         .nav-link.locked { opacity: 0.5; cursor: not-allowed; pointer-events: none; filter: grayscale(1); }
-        
+
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
-        
+
         .leaflet-container { z-index: 1 !important; border-radius: 1rem; }
         .swal2-popup { border-radius: 1.5rem !important; }
         .dark .swal2-popup { background: #1e293b !important; color: #f1f5f9 !important; border: 1px solid #334155 !important; }
-        
+
         @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         .flash-msg { animation: slideIn 0.4s ease-out forwards; transition: all 0.5s ease; }
     </style>
 </head>
-<body class="antialiased"
-      onload="document.body.classList.add('loaded')"
-      hx-boost="true"
-      hx-target="#main-content"
+<body class="antialiased" onload="document.body.classList.add('loaded')"
+      hx-boost="true" hx-target="#main-content"
       hx-select="#main-content"
       hx-swap="innerHTML show:window:top"
       hx-headers='{"X-CSRFToken": "{{ csrf_token() if csrf_token else "" }}"}'>
@@ -190,7 +188,7 @@
 
     {% set is_public = (request.endpoint == 'tracking_bp.public_track' or request.endpoint == 'invoices_bp.public_receipt') %}
     {% set show_sidebar = (current_user.is_authenticated and not is_public) %}
-    
+
     <div class="flex min-h-screen w-full">
         {% if show_sidebar %}
         <aside id="main-sidebar"
@@ -200,14 +198,14 @@
                 <div id="sidebar-logo-brand-container" class="flex items-center gap-4 mb-8 px-1">
                     <div id="sidebar-logo-container" class="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700 flex-shrink-0 relative flex items-center justify-center p-1.5">
                         <div class="w-full h-full rounded-xl bg-indigo-600 flex items-center justify-center overflow-hidden relative">
-                            <span class="text-white font-black text-2xl">
+                            <span class="text-white font-black text-2xl" x-show="!orgLogo">
                                 {{ (org.name if org else app_name)[0] | upper }}
                             </span>
-                            {% if org and org.logo_path %}
-                                <img src="{{ org.logo_path if org.logo_path.startswith('http') else url_for('static', filename='uploads/logos/' + org.logo_path) }}"
+                            <template x-if="orgLogo">
+                                <img :src="orgLogo.startsWith('http') ? orgLogo : '{{ url_for('static', filename='uploads/logos/') }}' + orgLogo"
                                      alt="Logo" class="absolute inset-0 w-full h-full object-cover z-20"
-                                     onerror="this.style.display='none'">
-                            {% endif %}
+                                     @error="orgLogo = ''">
+                            </template>
                         </div>
                     </div>
                     <div class="flex flex-col min-w-0">
@@ -320,18 +318,6 @@
                         </div>
                     </div>
 
-                    {% if is_admin and (not org or not org.logo_path) %}
-                    <div class="mt-4 px-2">
-                        <a href="{{ url_for('main_bp.billing') }}" class="block p-3 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-md group transition-all hover:scale-[1.02]">
-                            <p class="text-[9px] font-black text-white/70 uppercase tracking-tighter mb-1">Brand Your Store</p>
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-bold text-white leading-tight">Add custom logo & branding</span>
-                                <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 7l5 5m0 0l-5 5m5-5H6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            </div>
-                        </a>
-                    </div>
-                    {% endif %}
-
                     <div x-show="pendingSyncCount > 0" class="mt-4 px-2">
                         <button @click="triggerManualSync()" class="w-full flex items-center justify-between bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50 p-3 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all">
                             <div class="flex items-center gap-2">
@@ -351,13 +337,6 @@
                     </div>
                     {% endif %}
                     
-                    <template x-if="orgAddress">
-                        <div class="mb-4 px-3 flex items-start gap-2 opacity-60">
-                            <svg class="w-3 h-3 text-slate-400 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            <p class="text-[8px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tight leading-tight" x-text="orgAddress"></p>
-                        </div>
-                    </template>
-
                     <div class="flex items-center gap-3 p-2 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                         <div class="shrink-0 w-9 h-9 bg-indigo-600 text-white rounded-xl flex items-center justify-center relative shadow-sm">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
@@ -429,14 +408,12 @@
                 const root = document.querySelector('[x-data]');
                 const alpineData = root ? Alpine.$data(root) : null;
                 const pendingItems = await db.outbox.toArray();
-                
-                if (pendingItems.length === 0) { 
-                    if (alpineData) alpineData.isSyncing = false; 
-                    return; 
-                }
 
+                if (pendingItems.length === 0) {
+                    if (alpineData) alpineData.isSyncing = false;
+                    return;
+                }
                 if (alpineData) alpineData.isSyncing = true;
-                
                 try {
                     for (const item of pendingItems) {
                         let endpoint = item.url || "/api/sync";
@@ -452,7 +429,6 @@
                             };
                             endpoint = routes[item.type] || endpoint;
                         }
-                        
                         const response = await fetch(endpoint, {
                             method: 'POST',
                             headers: {
@@ -462,10 +438,10 @@
                             },
                             body: JSON.stringify(item.data)
                         });
-                        
+
                         if (response.ok) await db.outbox.delete(item.id);
                     }
-                    
+
                     if (alpineData) {
                         alpineData.isSyncing = false;
                         await updatePendingCount();
@@ -473,9 +449,9 @@
                         if (finalCount === 0) showSyncSuccess(pendingItems.length);
                     }
                     this.refreshCaches();
-                } catch (err) { 
-                    console.error("Sync failed:", err); 
-                    if (alpineData) alpineData.isSyncing = false; 
+                } catch (err) {
+                    console.error("Sync failed:", err);
+                    if (alpineData) alpineData.isSyncing = false;
                 }
             },
             refreshCaches: async function() {
@@ -491,27 +467,62 @@
             }
         };
 
-        // UTILITIES
+        // UTILITIES - UPDATED TO FIX GHOST ALERTS
         function displayFlashes() {
-            {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                if ("{{ message }}".toLowerCase().includes("branding is a business")) return;
-                if ("{{ message }}".toLowerCase().includes("welcome back")) {
-                    if (sessionStorage.getItem('welcome_shown')) return;
+            // Select all flash messages currently in the DOM
+            const flashElements = document.querySelectorAll('.flash-msg');
+            
+            flashElements.forEach(el => {
+                const categoryEl = el.querySelector('p:first-child');
+                const messageEl = el.querySelector('p:last-child');
+                
+                if (!categoryEl || !messageEl) return;
+                
+                const category = categoryEl.innerText.toLowerCase();
+                const message = messageEl.innerText;
+
+                // Existing logic to skip certain messages
+                if (message.toLowerCase().includes("branding is a business")) {
+                    el.remove();
+                    return;
+                }
+                if (message.toLowerCase().includes("welcome back")) {
+                    if (sessionStorage.getItem('welcome_shown')) {
+                        el.remove();
+                        return;
+                    }
                     sessionStorage.setItem('welcome_shown', 'true');
                 }
+
+                // Show SweetAlert
                 Swal.fire({
-                    toast: true, position: 'top-end', showConfirmButton: false, timer: 4000, timerProgressBar: true,
-                    icon: '{{ "success" if category in ["success", "info"] else "error" if category == "danger" else "warning" }}',
-                    title: '{{ message }}',
+                    toast: true, 
+                    position: 'top-end', 
+                    showConfirmButton: false, 
+                    timer: 4000, 
+                    timerProgressBar: true,
+                    icon: category === 'success' ? 'success' : (category === 'danger' ? 'error' : 'warning'),
+                    title: message,
                     background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
                     color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b'
                 });
-                {% endfor %}
-            {% endif %}
-            {% endwith %}
+
+                // IMPORTANT: Remove the message element from DOM immediately 
+                // so it cannot be re-detected on next HTMX swap.
+                el.remove();
+            });
         }
+
+        // HX-TRIGGER Listener (For Python headers like HX-Trigger: {"swal": "Deleted"})
+        document.body.addEventListener("swal", (evt) => {
+            Swal.fire({
+                toast: true, position: 'top-end', showConfirmButton: false, timer: 3000,
+                icon: 'success',
+                title: evt.detail.value,
+                background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
+                color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b'
+            });
+        });
 
         function initAlertDismissal() {
             document.querySelectorAll('.flash-msg').forEach(alert => {
@@ -524,7 +535,6 @@
                 }, 4000);
             });
         }
-
         window.mapRegistry = {
             killAll: function() {
                 if (window.fleetRefreshInterval) {
@@ -543,7 +553,6 @@
                 });
             }
         };
-
         async function updatePendingCount() {
             const count = await db.outbox.count();
             const root = document.querySelector('[x-data]');
@@ -565,7 +574,6 @@
             }
             await SyncManager.pushLocalDataToServer();
         }
-
         function showSyncSuccess(count) {
             const modal = document.getElementById('sync-success-modal');
             if (modal) {
@@ -578,33 +586,38 @@
 
         // HTMX EVENTS
         document.addEventListener("htmx:beforeRequest", () => {
-            const root = document.querySelector('[x-data]'); 
+            const root = document.querySelector('[x-data]');
             if (window.Alpine && root) {
                 try { Alpine.$data(root).sidebarOpen = false; } catch(e) {}
             }
             const progress = document.getElementById('spa-progress');
             if (progress) progress.style.width = '30%';
         });
-
         document.addEventListener("htmx:afterOnLoad", (evt) => {
             window.mapRegistry.killAll();
             if (document.getElementById('picker-map') && typeof initMap === "function") initMap();
             if (document.getElementById('fleet-map-container') && typeof initFleetMap === "function") initFleetMap();
-            
+
             const progress = document.getElementById('spa-progress');
             if (progress) {
                 progress.style.width = '100%';
                 setTimeout(() => { progress.style.width = '0%'; }, 300);
             }
             
-            if (evt.detail.xhr.responseText.includes('Swal.fire') || evt.detail.xhr.responseText.includes('flash-msg')) {
-                displayFlashes();
-                initAlertDismissal();
+            // Check if there are new flash messages in the swapped content
+            if (evt.detail.xhr.responseText.includes('flash-msg')) {
+                // Wait slightly for DOM settlement before consuming flashes
+                setTimeout(displayFlashes, 50);
+            }
+            
+            const newLogo = evt.detail.xhr.getResponseHeader('X-New-Logo');
+            if (newLogo) {
+                const root = document.querySelector('[x-data]');
+                if (window.Alpine && root) { Alpine.$data(root).orgLogo = newLogo; }
             }
         });
 
         document.addEventListener('htmx:afterSettle', function(evt) {
-            // Re-trigger view-specific scripts like Analytics charts if they exist
             if (document.getElementById('analytics-root') && typeof initAnalyticsCharts === 'function') {
                 initAnalyticsCharts();
             }

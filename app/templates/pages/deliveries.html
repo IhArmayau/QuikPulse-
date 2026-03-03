@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
 <style>
     :root {
         --indigo-primary: #6366f1;
@@ -28,63 +27,151 @@
         background: #0f172a !important;
     }
 
-    @media (min-width: 768px) { #fleet-map-container { height: 550px !important; } }
+    @media (min-width: 768px) {
+        #fleet-map-container {
+            height: 550px !important;
+        }
+    }
 
     .leaflet-container {
         border-radius: 2.2rem;
         height: 100% !important;
         width: 100% !important;
+        background: transparent !important;
     }
 
-    .leaflet-routing-container, .leaflet-routing-error { display: none !important; }
+    .leaflet-routing-container,
+    .leaflet-routing-error {
+        display: none !important;
+    }
 
     /* Custom UI Overlays */
     .contact-badge {
-        display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9;
-        padding: 8px 14px; border-radius: 14px; font-size: 11px; font-weight: 800;
-        color: #475569; border: 1px solid #e2e8f0; text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f1f5f9;
+        padding: 8px 14px;
+        border-radius: 14px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        text-decoration: none;
     }
 
-    .dark .contact-badge { background: #1e293b; border-color: #334155; color: #94a3b8; }
+    .dark .contact-badge {
+        background: #1e293b;
+        border-color: #334155;
+        color: #94a3b8;
+    }
 
     .nav-btn {
-        display: inline-flex; align-items: center; gap: 6px; background: var(--indigo-primary);
-        color: white !important; padding: 8px 14px; border-radius: 14px; font-size: 11px;
-        font-weight: 800; text-transform: uppercase; text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--indigo-primary);
+        color: white !important;
+        padding: 8px 14px;
+        border-radius: 14px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        text-decoration: none;
         box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.2);
     }
 
     .map-label {
-        background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); padding: 6px 14px;
-        border-radius: 12px; font-size: 10px; font-weight: 800; color: #0f172a;
-        text-transform: uppercase; display: flex; align-items: center; gap: 6px;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); white-space: nowrap;
-        border: 1px solid rgba(255, 255, 255, 0.5); z-index: 1000;
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(8px);
+        padding: 6px 14px;
+        border-radius: 12px;
+        font-size: 10px;
+        font-weight: 800;
+        color: #0f172a;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        white-space: nowrap;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        z-index: 1000;
     }
 
-    .dark .map-label { background: rgba(15, 23, 42, 0.9); color: white; border-color: #334155; }
-    .label-pilot { border-bottom: 3px solid #f59e0b; }
-    .label-client { border-bottom: 3px solid var(--indigo-primary); }
+    .dark .map-label {
+        background: rgba(15, 23, 42, 0.9);
+        color: white;
+        border-color: #334155;
+    }
+
+    .label-pilot {
+        border-bottom: 3px solid #f59e0b;
+    }
+
+    .label-client {
+        border-bottom: 3px solid var(--indigo-primary);
+    }
 
     @keyframes pulse-ring {
         0% { transform: scale(.33); opacity: 1; }
         80%, 100% { opacity: 0; }
     }
-    .truck-node-container { position: relative; }
-    .truck-node-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.3); }
-    .truck-node-pulse { position: absolute; top: -13px; left: -13px; width: 40px; height: 40px; border-radius: 50%; animation: pulse-ring 2s infinite; }
 
-    .map-recenter-btn {
-        position: absolute; bottom: 20px; right: 20px; z-index: 1000;
-        background: white; border: none; padding: 12px; border-radius: 15px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer; font-size: 18px;
+    .truck-node-container {
+        position: relative;
     }
 
-    .dark .map-recenter-btn { background: #1e293b; color: white; }
+    .truck-node-dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid white;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .truck-node-pulse {
+        position: absolute;
+        top: -13px;
+        left: -13px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        animation: pulse-ring 2s infinite;
+    }
+
+    .map-recenter-btn {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: white;
+        border: none;
+        padding: 12px;
+        border-radius: 15px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        cursor: pointer;
+        font-size: 18px;
+    }
+
+    .dark .map-recenter-btn {
+        background: #1e293b;
+        color: white;
+    }
+
     .map-fit-btn {
-        position: absolute; bottom: 80px; right: 20px; z-index: 1000;
-        background: var(--indigo-primary); color: white; border: none; padding: 12px; border-radius: 15px;
-        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3); cursor: pointer; font-size: 18px;
+        position: absolute;
+        bottom: 80px;
+        right: 20px;
+        z-index: 1000;
+        background: var(--indigo-primary);
+        color: white;
+        border: none;
+        padding: 12px;
+        border-radius: 15px;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        cursor: pointer;
+        font-size: 18px;
     }
 
     /* Responsive Logic */
@@ -92,24 +179,62 @@
         .responsive-table thead { display: none; }
         .responsive-table tbody { display: grid; grid-template-columns: 1fr; gap: 1rem; }
         .delivery-row {
-            background: white !important; border-radius: 2rem !important;
-            border: 1px solid #e2e8f0 !important; display: flex; flex-direction: column;
-            padding: 1.5rem !important; margin-bottom: 0.5rem;
+            background: white !important;
+            border-radius: 2rem !important;
+            border: 1px solid #e2e8f0 !important;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem !important;
+            margin-bottom: 0.5rem;
         }
-        .dark .delivery-row { background: #0f172a !important; border-color: #1e293b !important; }
-        .delivery-row td { display: block; padding: 0.5rem 0 !important; width: 100%; border: none !important; }
+        .dark .delivery-row {
+            background: #0f172a !important;
+            border-color: #1e293b !important;
+        }
+        .delivery-row td {
+            display: block;
+            padding: 0.5rem 0 !important;
+            width: 100%;
+            border: none !important;
+        }
         .dispatch-wrapper {
-            display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start !important;
-            padding-top: 1rem !important; border-top: 1px dashed #e2e8f0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: flex-start !important;
+            padding-top: 1rem !important;
+            border-top: 1px dashed #e2e8f0;
         }
-        .dark .dispatch-wrapper { border-color: #334155; }
+        .dark .dispatch-wrapper {
+            border-color: #334155;
+        }
     }
 
-    .progress-bar-container { background: #f1f5f9; border-radius: 999px; height: 10px; width: 100%; overflow: hidden; }
-    .dark .progress-bar-container { background: #1e293b; }
-    .progress-bar-fill { height: 100%; transition: width 1s cubic-bezier(0.4, 0, 0.2, 1); }
-    .btn-action { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; }
-    .btn-action:active { transform: scale(0.95); }
+    .progress-bar-container {
+        background: #f1f5f9;
+        border-radius: 999px;
+        height: 10px;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .dark .progress-bar-container {
+        background: #1e293b;
+    }
+
+    .progress-bar-fill {
+        height: 100%;
+        transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .btn-action {
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+    }
+
+    .btn-action:active {
+        transform: scale(0.95);
+    }
 </style>
 
 <div class="pb-24">
@@ -123,11 +248,13 @@
             <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
                 <div class="relative w-full sm:w-72">
                     <input type="text" id="fleetSearch" onkeyup="filterFleet()" placeholder="Search Pilot or Order #"
-                           class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
+                        class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
                 </div>
                 <div class="flex gap-2 w-full sm:w-auto">
-                    <button onclick="toggleMapMode()" id="map-toggle-btn" class="flex-1 sm:flex-none bg-slate-900 dark:bg-slate-800 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest btn-action">🛰️ Satellite</button>
-                    <a href="{{ url_for('deliveries_bp.add_delivery') }}" class="flex-1 sm:flex-none bg-indigo-600 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest text-center shadow-lg shadow-indigo-100 dark:shadow-none btn-action">+ New Shipment</a>
+                    <button onclick="toggleMapMode()" id="map-toggle-btn"
+                        class="flex-1 sm:flex-none bg-slate-900 dark:bg-slate-800 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest btn-action">🛰️ Satellite</button>
+                    <a href="{{ url_for('deliveries_bp.add_delivery') }}"
+                        class="flex-1 sm:flex-none bg-indigo-600 text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest text-center shadow-lg shadow-indigo-100 dark:shadow-none btn-action">+ New Shipment</a>
                 </div>
             </div>
         </div>
@@ -145,8 +272,10 @@
                     <h2 class="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">Awaiting Dispatch ({{ unassigned|length }})</h2>
                 </div>
                 <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl w-fit">
-                    <button @click="dispatchView = 'grid'" :class="dispatchView === 'grid' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'" class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">Grid</button>
-                    <button @click="dispatchView = 'list'" :class="dispatchView === 'list' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'" class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">List</button>
+                    <button @click="dispatchView = 'grid'" :class="dispatchView === 'grid' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'"
+                        class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">Grid</button>
+                    <button @click="dispatchView = 'list'" :class="dispatchView === 'list' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'"
+                        class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">List</button>
                 </div>
             </div>
 
@@ -249,7 +378,7 @@
 
 <script>
     /**
-     * DASHBOARD LIVE STATE
+     * DASHBOARD LIVE STATE - Standardized like tracking.html
      */
     window.fleetLiveState = window.fleetLiveState || {
         map: null,
@@ -268,7 +397,7 @@
     const deliveryTokens = { {% for d in deliveries if d.driver %} "{{ d.id }}": "{{ d.tracking_token }}", {% endfor %} };
     const CSRF_TOKEN = "{{ csrf_token() if csrf_token else '' }}";
     const isDarkMode = () => document.documentElement.classList.contains('dark');
-
+    
     const FleetAlert = Swal.mixin({
         customClass: {
             popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
@@ -282,12 +411,13 @@
     });
 
     /**
-     * MAP OPERATIONS
+     * MAP OPERATIONS - Cleaned to match stable tracking.html
      */
     window.initFleetMap = function() {
         const container = document.getElementById('fleet-map-container');
         if (!container) return;
 
+        // Clean removal of previous instances to prevent blank boxes
         if (window.fleetLiveState.map) {
             window.fleetLiveState.map.off();
             window.fleetLiveState.map.remove();
@@ -298,9 +428,14 @@
         }
 
         const state = window.fleetLiveState;
-        state.map = L.map('fleet-map-container', { zoomControl: false, attributionControl: false }).setView([12.0022, 8.5920], 13);
+        state.map = L.map('fleet-map-container', { 
+            zoomControl: false, 
+            attributionControl: false 
+        }).setView([12.0022, 8.5920], 13);
+
         (state.isSatellite ? state.tiles.sat : state.tiles.std).addTo(state.map);
 
+        // Force layout settle - Pro move from tracking.html
         const settleMap = () => {
             if(state.map) {
                 state.map.invalidateSize();
@@ -308,7 +443,7 @@
             }
         };
 
-        setTimeout(settleMap, 400);
+        setTimeout(settleMap, 300);
         setTimeout(settleMap, 1000);
     };
 
@@ -318,55 +453,85 @@
         window.fleetLiveState.syncInterval = setInterval(syncFleet, 5000);
     }
 
+    /**
+     * SYNC ENGINE - Fail-safe routing and container checks
+     */
     function syncFleet() {
         const state = window.fleetLiveState;
-        if (!state.map || !document.getElementById('fleet-map-container')) return;
+        const mapContainer = document.getElementById('fleet-map-container');
+        if (!state.map || !mapContainer || mapContainer.offsetWidth === 0) return;
+
+        // Ensure map is aware of its current container size
+        state.map.invalidateSize();
 
         Object.keys(deliveryTokens).forEach((id, index) => {
             const token = deliveryTokens[id];
-            fetch(`/deliveries/track/api/${token}`).then(res => res.json()).then(data => {
-                if (!data.lat || !data.lng) return;
+            fetch(`/deliveries/track/api/${token}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.lat || !data.lng) return;
 
-                const color = routeColors[index % routeColors.length];
-                const currentPos = L.latLng(data.lat, data.lng);
-                const destPos = L.latLng(data.dest_lat, data.dest_lng);
+                    const color = routeColors[index % routeColors.length];
+                    const currentPos = L.latLng(data.lat, data.lng);
+                    const destPos = L.latLng(data.dest_lat, data.dest_lng);
 
-                updateTableRowUI(token, data, color);
+                    updateTableRowUI(token, data, color);
 
-                if (!state.markers[id]) {
-                    state.markers[id] = L.marker(currentPos, {
-                        icon: L.divIcon({
-                            className: 'truck-node-container',
-                            html: `<div class="truck-node-pulse" style="background: ${color}44"></div><div class="truck-node-dot" style="background: ${color}"></div><div class="map-label label-pilot">${data.driver_name || 'Pilot'}</div>`,
-                            iconSize: [14,14], iconAnchor: [7,7]
-                        })
-                    }).addTo(state.map);
-                } else {
-                    state.markers[id].setLatLng(currentPos);
-                }
+                    // 1. Update/Create Truck Marker
+                    if (!state.markers[id]) {
+                        state.markers[id] = L.marker(currentPos, {
+                            icon: L.divIcon({
+                                className: 'truck-node-container',
+                                html: `<div class="truck-node-pulse" style="background: ${color}44"></div>
+                                       <div class="truck-node-dot" style="background: ${color}"></div>
+                                       <div class="map-label label-pilot">${data.driver_name || 'Pilot'}</div>`,
+                                iconSize: [14, 14],
+                                iconAnchor: [7, 7]
+                            })
+                        }).addTo(state.map);
+                    } else {
+                        state.markers[id].setLatLng(currentPos);
+                    }
 
-                const recipientName = data.recipient_info ? data.recipient_info.split('|')[0].replace('Customer: ', '') : `#${data.order_number}`;
-                if (!state.destMarkers[id]) {
-                    state.destMarkers[id] = L.marker(destPos, {
-                        icon: L.divIcon({
-                            className: 'dest-node-container',
-                            html: `<div class="map-label label-client">${recipientName}</div><svg width="30" height="30" viewBox="0 0 24 24" fill="${color}"><path d="M12 2C8.13 2 5 5.13 5 9C5 14.25 12 22 12 22C12 22 19 14.25 19 9C19 5.13 15.87 2 12 2z"/><circle fill="white" cx="12" cy="9" r="2.5"/></svg>`,
-                            iconSize: [30,30], iconAnchor: [15,30]
-                        })
-                    }).addTo(state.map);
-                }
+                    // 2. Update/Create Destination Marker
+                    const recipientName = data.recipient_info ? data.recipient_info.split('|')[0].replace('Customer: ', '') : `#${data.order_number}`;
+                    if (!state.destMarkers[id]) {
+                        state.destMarkers[id] = L.marker(destPos, {
+                            icon: L.divIcon({
+                                className: 'dest-node-container',
+                                html: `<div class="map-label label-client">${recipientName}</div>
+                                       <svg width="30" height="30" viewBox="0 0 24 24" fill="${color}">
+                                           <path d="M12 2C8.13 2 5 5.13 5 9C5 14.25 12 22 12 22C12 22 19 14.25 19 9C19 5.13 15.87 2 12 2z"/>
+                                           <circle fill="white" cx="12" cy="9" r="2.5"/>
+                                       </svg>`,
+                                iconSize: [30, 30],
+                                iconAnchor: [15, 30]
+                            })
+                        }).addTo(state.map);
+                    }
 
-                if (!state.routing[id]) {
-                    state.routing[id] = L.Routing.control({
-                        waypoints: [currentPos, destPos],
-                        router: L.Routing.osrmv1({ serviceUrl: `https://router.project-osrm.org/route/v1` }),
-                        lineOptions: { styles: [{ color: color, opacity: 0.6, weight: 6, dashArray: '10, 15' }] },
-                        createMarker: () => null, addWaypoints: false, show: false
-                    }).addTo(state.map);
-                } else {
-                    state.routing[id].setWaypoints([currentPos, destPos]);
-                }
-            }).catch(e => console.warn("Fleet Sync Failed ID:" + id, e));
+                    // 3. Routing (OSRM) - Handled with caution to prevent blank maps
+                    if (!state.routing[id]) {
+                        try {
+                            state.routing[id] = L.Routing.control({
+                                waypoints: [currentPos, destPos],
+                                router: L.Routing.osrmv1({ 
+                                    serviceUrl: `https://router.project-osrm.org/route/v1` 
+                                }),
+                                lineOptions: { 
+                                    styles: [{ color: color, opacity: 0.6, weight: 6, dashArray: '10, 15' }] 
+                                },
+                                createMarker: () => null,
+                                addWaypoints: false,
+                                show: false,
+                                fitSelectedRoutes: false
+                            }).addTo(state.map);
+                        } catch (re) { console.warn("Routing engine throttle for ID:" + id); }
+                    } else {
+                        state.routing[id].setWaypoints([currentPos, destPos]);
+                    }
+                })
+                .catch(e => console.warn("Fleet Sync Failed ID:" + id));
         });
     }
 
@@ -425,7 +590,9 @@
 
     function openAssignModal(deliveryId, orderNum) {
         FleetAlert.fire({
-            title: 'DISPATCH CONTROL', text: `Assign Pilot to Order #${orderNum}`, input: 'select',
+            title: 'DISPATCH CONTROL',
+            text: `Assign Pilot to Order #${orderNum}`,
+            input: 'select',
             inputOptions: { {% for d in drivers %} '{{ d.id }}': '👨‍✈️ {{ d.username }}', {% endfor %} },
             showCancelButton: true
         }).then((res) => { if (res.isConfirmed && res.value) fetch(`/deliveries/assign/${deliveryId}/${res.value}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => location.reload()); });
@@ -462,6 +629,12 @@
         if (document.getElementById('fleet-map-container')) initFleetMap();
     });
 
+    // Final entry point
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('fleet-map-container')) initFleetMap();
+    });
+
+    // Handle initial state if scripts load fast
     if (document.getElementById('fleet-map-container')) initFleetMap();
 </script>
 {% endblock %}
