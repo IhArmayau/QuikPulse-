@@ -46,7 +46,6 @@
 
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
     <script>
         tailwind.config = {
@@ -467,21 +466,17 @@
             }
         };
 
-        // UTILITIES - UPDATED TO FIX GHOST ALERTS
+        // FLASH HANDLING
         function displayFlashes() {
-            // Select all flash messages currently in the DOM
             const flashElements = document.querySelectorAll('.flash-msg');
-            
             flashElements.forEach(el => {
                 const categoryEl = el.querySelector('p:first-child');
                 const messageEl = el.querySelector('p:last-child');
-                
                 if (!categoryEl || !messageEl) return;
                 
                 const category = categoryEl.innerText.toLowerCase();
                 const message = messageEl.innerText;
 
-                // Existing logic to skip certain messages
                 if (message.toLowerCase().includes("branding is a business")) {
                     el.remove();
                     return;
@@ -494,7 +489,6 @@
                     sessionStorage.setItem('welcome_shown', 'true');
                 }
 
-                // Show SweetAlert
                 Swal.fire({
                     toast: true, 
                     position: 'top-end', 
@@ -506,14 +500,10 @@
                     background: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
                     color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b'
                 });
-
-                // IMPORTANT: Remove the message element from DOM immediately 
-                // so it cannot be re-detected on next HTMX swap.
                 el.remove();
             });
         }
 
-        // HX-TRIGGER Listener (For Python headers like HX-Trigger: {"swal": "Deleted"})
         document.body.addEventListener("swal", (evt) => {
             Swal.fire({
                 toast: true, position: 'top-end', showConfirmButton: false, timer: 3000,
@@ -535,6 +525,7 @@
                 }, 4000);
             });
         }
+
         window.mapRegistry = {
             killAll: function() {
                 if (window.fleetRefreshInterval) {
@@ -553,6 +544,7 @@
                 });
             }
         };
+
         async function updatePendingCount() {
             const count = await db.outbox.count();
             const root = document.querySelector('[x-data]');
@@ -574,6 +566,7 @@
             }
             await SyncManager.pushLocalDataToServer();
         }
+
         function showSyncSuccess(count) {
             const modal = document.getElementById('sync-success-modal');
             if (modal) {
@@ -593,6 +586,7 @@
             const progress = document.getElementById('spa-progress');
             if (progress) progress.style.width = '30%';
         });
+
         document.addEventListener("htmx:afterOnLoad", (evt) => {
             window.mapRegistry.killAll();
             if (document.getElementById('picker-map') && typeof initMap === "function") initMap();
@@ -604,9 +598,7 @@
                 setTimeout(() => { progress.style.width = '0%'; }, 300);
             }
             
-            // Check if there are new flash messages in the swapped content
             if (evt.detail.xhr.responseText.includes('flash-msg')) {
-                // Wait slightly for DOM settlement before consuming flashes
                 setTimeout(displayFlashes, 50);
             }
             
@@ -614,12 +606,6 @@
             if (newLogo) {
                 const root = document.querySelector('[x-data]');
                 if (window.Alpine && root) { Alpine.$data(root).orgLogo = newLogo; }
-            }
-        });
-
-        document.addEventListener('htmx:afterSettle', function(evt) {
-            if (document.getElementById('analytics-root') && typeof initAnalyticsCharts === 'function') {
-                initAnalyticsCharts();
             }
         });
 
@@ -635,7 +621,7 @@
         window.addEventListener('online', () => SyncManager.pushLocalDataToServer());
         setInterval(updatePendingCount, 5000);
 
-        // PWA INSTALLATION logic
+        // PWA INSTALLATION
         let deferredPrompt;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
