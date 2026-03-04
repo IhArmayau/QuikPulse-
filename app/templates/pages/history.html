@@ -14,7 +14,7 @@
         nav, .no-print { display: none !important; }
         .bg-slate-50 { background: white !important; }
         .dark { color-scheme: light; }
-        .shadow-xl { shadow: none !important; border: 1px solid #e2e8f0 !important; }
+        .shadow-xl { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
     }
 </style>
 
@@ -93,19 +93,22 @@
                             </td>
                             <td class="block md:table-cell py-2 md:py-6 text-right no-print">
                                 <div class="flex justify-start md:justify-end gap-4 mt-4 md:mt-0">
-                                    {# UPDATED EXPORT PDF LINK #}
-                                    <a href="{{ url_for('tracking_bp.export_pdf', delivery_id=d.id) }}" 
-                                       hx-boost="false" 
+                                    <a href="{{ url_for('tracking_bp.export_pdf', delivery_id=d.id) }}"
+                                       hx-boost="false"
                                        rel="external"
                                        download
                                        class="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl hover:bg-indigo-600 hover:text-white transition-all">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                                     </a>
-                                    <form action="{{ url_for('deliveries_bp.delete_delivery', delivery_id=d.id) }}" method="POST" onsubmit="return confirm('Purge record #{{ d.order_number }}?');">
-                                        <button class="p-2.5 bg-rose-50 dark:bg-rose-900/20 text-rose-500 rounded-xl hover:bg-rose-600 hover:text-white transition-all">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                        </button>
-                                    </form>
+                                    
+                                    {# UPDATED PURGE BUTTON #}
+                                    <button type="button" 
+                                            onclick="confirmPurge('{{ d.order_number }}', 'purge-form-{{ d.id }}')"
+                                            class="p-2.5 bg-rose-50 dark:bg-rose-900/20 text-rose-500 rounded-xl hover:bg-rose-600 hover:text-white transition-all">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                    
+                                    <form id="purge-form-{{ d.id }}" action="{{ url_for('deliveries_bp.delete_delivery', delivery_id=d.id) }}" method="POST" class="hidden"></form>
                                 </div>
                             </td>
                         </tr>
@@ -131,8 +134,37 @@
                 paginate: { previous: "←", next: "→" }
             }
         });
-        // Custom styling for the generated search input
         $('.dataTables_filter input').addClass('w-full md:w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-3 text-[10px] font-black uppercase tracking-[0.2em] outline-none focus:ring-2 focus:ring-indigo-500 transition-all dark:text-white');
     });
+
+    /**
+     * Production-Ready Purge Confirmation
+     */
+    async function confirmPurge(ref, formId) {
+        const isDark = document.documentElement.classList.contains('dark');
+        
+        const result = await Swal.fire({
+            title: 'PURGE RECORD?',
+            text: `Confirming removal of audit reference #${ref}. This action cannot be reversed.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'PURGE DATA',
+            cancelButtonText: 'CANCEL',
+            background: isDark ? '#0f172a' : '#ffffff',
+            color: isDark ? '#ffffff' : '#000000',
+            customClass: {
+                title: 'text-sm font-black uppercase tracking-widest',
+                popup: 'rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-2xl',
+                confirmButton: 'rounded-xl font-black text-[10px] tracking-widest px-8 py-4 uppercase',
+                cancelButton: 'rounded-xl font-black text-[10px] tracking-widest px-8 py-4 uppercase'
+            }
+        });
+
+        if (result.isConfirmed) {
+            document.getElementById(formId).submit();
+        }
+    }
 </script>
 {% endblock %}
