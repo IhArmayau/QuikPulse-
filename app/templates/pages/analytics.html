@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
     .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -10,7 +9,12 @@
     .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
     .swal2-popup { border-radius: 2.5rem !important; padding: 2rem !important; font-family: inherit; }
     .dark .swal2-popup { background: #0f172a !important; color: #f8fafc !important; border: 1px solid #1e293b; }
-    canvas { max-width: 100% !important; }
+    
+    @keyframes barUp {
+        from { height: 0; opacity: 0; }
+        to { opacity: 1; }
+    }
+    .animate-bar { animation: barUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 </style>
 
 <div class="transition-colors duration-300 pb-24">
@@ -61,11 +65,52 @@
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
                         <div>
                             <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter">Profitability Trail</h3>
-                            <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1">Revenue vs. Operating Expenses</p>
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1">Revenue vs. Expenses</p>
                         </div>
                     </div>
-                    <div class="h-[350px] md:h-[450px] w-full relative">
-                        <canvas id="financialChart"></canvas>
+                    
+                    <div class="h-[350px] md:h-[450px] w-full flex items-end justify-between gap-2 md:gap-4 px-2 overflow-x-auto custom-scrollbar pb-4 relative">
+                        {% if monthly_stats %}
+                            {% set total_exp = monthly_stats|map(attribute='expenses')|sum %}
+                            {% set avg_exp = total_exp / monthly_stats|length %}
+                            {% set max_val = monthly_stats|map(attribute='revenue')|max %}
+                            {% if max_val == 0 %}{% set max_val = 1 %}{% endif %}
+                            
+                            <div class="absolute left-0 right-0 border-t-2 border-dashed border-slate-200 dark:border-slate-800 z-0 pointer-events-none" 
+                                 style="bottom: {{ (avg_exp / max_val * 75) + 12 }}%;">
+                                <span class="absolute right-0 -top-4 text-[7px] font-black text-slate-400 uppercase tracking-widest bg-white dark:bg-slate-900 px-2">Avg Outflow</span>
+                            </div>
+
+                            {% set vars = namespace(prev_rev=0) %}
+                            {% for s in monthly_stats %}
+                                {% set trend = 0 %}
+                                {% if vars.prev_rev > 0 %}
+                                    {% set trend = ((s.revenue - vars.prev_rev) / vars.prev_rev * 100)|round(1) %}
+                                {% endif %}
+                                
+                                <div class="flex-1 min-w-[55px] flex flex-col items-center group h-full justify-end relative z-10">
+                                    {% if vars.prev_rev > 0 %}
+                                    <div class="absolute top-4 flex items-center gap-0.5 px-2 py-1 rounded-full text-[7px] font-black {{ 'bg-emerald-100 text-emerald-600' if trend >= 0 else 'bg-rose-100 text-rose-600' }} opacity-0 group-hover:opacity-100 transition-all duration-300 transform -translate-y-2 group-hover:translate-y-0">
+                                        {{ '↑' if trend >= 0 else '↓' }} {{ trend|abs }}%
+                                    </div>
+                                    {% endif %}
+
+                                    <div class="flex flex-col items-center gap-1 w-full h-full justify-end">
+                                        <div class="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[8px] px-2 py-1 rounded mb-2 absolute translate-y-[-150%] z-20 pointer-events-none whitespace-nowrap">
+                                            R: ₦{{ "{:,.0f}".format(s.revenue) }} | E: ₦{{ "{:,.0f}".format(s.expenses) }}
+                                        </div>
+                                        <div class="flex items-end gap-1 w-full h-[75%]">
+                                            <div class="flex-1 bg-indigo-600 rounded-t-lg transition-all duration-700 animate-bar" 
+                                                 style="height: {{ (s.revenue / max_val * 100) if max_val > 0 else 5 }}%"></div>
+                                            <div class="flex-1 bg-slate-100 dark:bg-slate-800 rounded-t-lg transition-all duration-700 animate-bar" 
+                                                 style="height: {{ (s.expenses / max_val * 100) if max_val > 0 else 2 }}%"></div>
+                                        </div>
+                                        <span class="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase mt-3 tracking-tighter">{{ s.month[:3] }}</span>
+                                    </div>
+                                </div>
+                                {% set vars.prev_rev = s.revenue %}
+                            {% endfor %}
+                        {% endif %}
                     </div>
                 </div>
 
@@ -171,8 +216,27 @@
                 <div class="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-[3rem] border border-slate-100 dark:border-slate-800 shadow-sm h-fit transition-all">
                     <h3 class="font-black text-slate-900 dark:text-white text-xl uppercase tracking-tighter mb-1">Top Categories</h3>
                     <p class="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mb-10">Revenue Share</p>
-                    <div class="h-[300px] w-full flex items-center justify-center relative">
-                        <canvas id="categoryChart"></canvas>
+                    
+                    <div class="space-y-6">
+                        {% if category_stats %}
+                            {% set total_cat_rev = category_stats|map(attribute='revenue')|sum %}
+                            {% for c in category_stats %}
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">{{ c.category }}</span>
+                                    <span class="text-[10px] font-black text-indigo-600">₦{{ "{:,.0f}".format(c.revenue) }}</span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-50 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-indigo-600 rounded-full transition-all duration-1000" 
+                                         style="width: {{ (c.revenue / total_cat_rev * 100) if total_cat_rev > 0 else 0 }}%"></div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="py-12 text-center">
+                                <p class="text-[10px] font-black text-slate-300 dark:text-slate-600 uppercase italic">No data found</p>
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -208,7 +272,7 @@
     </div>
 </div>
 
-{# MODAL: Add Staff #}
+{# MODALS #}
 <div id="addStaffModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[100] px-4">
     <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
@@ -240,7 +304,6 @@
     </div>
 </div>
 
-{# MODAL: Record Expense #}
 <div id="addExpenseModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[100] px-4">
     <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-2 bg-rose-600"></div>
@@ -256,7 +319,6 @@
     </div>
 </div>
 
-{# MODAL: Edit Expense #}
 <div id="editExpenseModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center z-[110] px-4">
     <div class="bg-white dark:bg-slate-900 rounded-[3rem] p-8 md:p-12 max-w-md w-full shadow-2xl border border-white/10 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
@@ -273,9 +335,6 @@
 </div>
 
 <script>
-    // Global variable management to prevent chart collision
-    window.charts = window.charts || {};
-
     function toggleModal(id, show) {
         const modal = document.getElementById(id);
         if (show) modal.classList.remove('hidden');
@@ -307,109 +366,20 @@
         });
     }
 
-    function initAnalyticsCharts() {
-        // Cleanup existing charts
-        if (window.charts.financial) window.charts.financial.destroy();
-        if (window.charts.category) window.charts.category.destroy();
-
-        const finCanvas = document.getElementById('financialChart');
-        const catCanvas = document.getElementById('categoryChart');
-        
-        if (!finCanvas || !catCanvas) return;
-
-        const isDark = document.documentElement.classList.contains('dark');
-        const gridColor = isDark ? '#1e293b' : '#f1f5f9';
-        const labelColor = isDark ? '#64748b' : '#94a3b8';
-
-        // Flash Messages via SweetAlert
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: '{{ "success" if category == "success" else "error" }}',
-                    title: '{{ message }}',
-                    showConfirmButton: false,
-                    timer: 3000,
-                    timerProgressBar: true
-                });
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        // 1. Financial Bar Chart
-        window.charts.financial = new Chart(finCanvas.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: [{% for s in monthly_stats %}"{{ s.month }}"{% if not loop.last %}, {% endif %}{% endfor %}],
-                datasets: [
-                    {
-                        label: 'Revenue',
-                        data: [{% for s in monthly_stats %}{{ s.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                        backgroundColor: '#4f46e5',
-                        borderRadius: 6
-                    },
-                    {
-                        label: 'Expenses',
-                        data: [{% for s in monthly_stats %}{{ s.expenses }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                        backgroundColor: isDark ? '#334155' : '#e2e8f0',
-                        borderRadius: 6
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { grid: { color: gridColor }, ticks: { color: labelColor, font: { weight: '700', size: 10 } } },
-                    x: { grid: { display: false }, ticks: { color: labelColor, font: { weight: '700', size: 10 } } }
-                }
-            }
-        });
-
-        // 2. Category Doughnut Chart
-        window.charts.category = new Chart(catCanvas.getContext('2d'), {
-            type: 'doughnut',
-            data: {
-                labels: [{% for c in category_stats %}"{{ c.category }}"{% if not loop.last %}, {% endif %}{% endfor %}],
-                datasets: [{
-                    data: [{% for c in category_stats %}{{ c.revenue }}{% if not loop.last %}, {% endif %}{% endfor %}],
-                    backgroundColor: ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#6366f1'],
-                    borderWidth: isDark ? 4 : 2,
-                    borderColor: isDark ? '#0f172a' : '#ffffff',
-                    cutout: '75%'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        display: true,
-                        position: 'bottom',
-                        labels: { color: labelColor, font: { size: 10, weight: '800' }, padding: 20, usePointStyle: true }
-                    }
-                }
-            }
-        });
-    }
-
-    // Execution Listeners
-    document.addEventListener('DOMContentLoaded', initAnalyticsCharts);
-    
-    // Support for HTMX dynamic loading
-    document.addEventListener('htmx:afterSettle', (evt) => {
-        if (document.getElementById('financialChart')) {
-            setTimeout(initAnalyticsCharts, 100);
-        }
-    });
-
-    // Cleanup before HTMX swaps to avoid memory leaks
-    document.addEventListener('htmx:beforeSwap', () => {
-        if (window.charts.financial) window.charts.financial.destroy();
-        if (window.charts.category) window.charts.category.destroy();
-    });
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: '{{ "success" if category == "success" else "error" }}',
+                title: '{{ message }}',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true
+            });
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
 </script>
 {% endblock %}

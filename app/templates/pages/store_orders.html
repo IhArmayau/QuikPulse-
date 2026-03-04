@@ -8,10 +8,10 @@
 
 <div class="max-w-6xl mx-auto py-10 px-6" 
      id="web-orders-root" 
-     x-data="webOrdersHandler()"
+     x-data="webOrdersHandler()" 
      hx-get="{{ url_for('storefront.manage_orders') }}" 
      hx-trigger="every 15s" 
-     hx-select="#polling-content"
+     hx-select="#polling-content" 
      hx-target="#web-orders-root"
      hx-swap="innerHTML">
 
@@ -25,10 +25,10 @@
                 <div class="mt-4 relative group">
                     <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
                     <input type="text" 
-                           id="order-search-field"
-                           x-model="searchQuery"
-                           hx-preserve="true"
-                           placeholder="SEARCH CUSTOMER OR INVOICE..."
+                           id="order-search-field" 
+                           x-model="searchQuery" 
+                           hx-preserve="true" 
+                           placeholder="SEARCH CUSTOMER OR INVOICE..." 
                            class="bg-slate-50 dark:bg-slate-800 border-none rounded-2xl py-3 pl-12 pr-6 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 transition-all w-full md:w-80 shadow-inner">
                 </div>
             </div>
@@ -47,7 +47,7 @@
                 {% set inv_no = order.invoice_number|lower %}
                 
                 <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-8 rounded-[3rem] shadow-sm hover:shadow-xl transition-all group relative overflow-hidden"
-                     x-show="!searchQuery || '{{ cust_name }}'.includes(searchQuery.toLowerCase()) || '{{ inv_no }}'.includes(searchQuery.toLowerCase())"
+                     x-show="!searchQuery || '{{ cust_name }}'.includes(searchQuery.toLowerCase()) || '{{ inv_no }}'.includes(searchQuery.toLowerCase())" 
                      x-transition>
                     
                     <div class="flex flex-wrap justify-between items-center gap-6">
@@ -81,10 +81,10 @@
                     <div x-show="openOrder === '{{ order.id }}'" x-collapse x-cloak class="mt-8 pt-8 border-t border-dashed border-slate-100 dark:border-slate-800">
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {% for item in order.items %}
-                            <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl">
-                                <span class="text-xs font-black text-slate-700 dark:text-white uppercase tracking-tight">{{ item.product.name }} (x{{ item.quantity }})</span>
-                                <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.subtotal) }}</span>
-                            </div>
+                                <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl">
+                                    <span class="text-xs font-black text-slate-700 dark:text-white uppercase tracking-tight">{{ item.product.name }} (x{{ item.quantity }})</span>
+                                    <span class="text-xs font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(item.subtotal) }}</span>
+                                </div>
                             {% endfor %}
                         </div>
                     </div>
@@ -92,14 +92,20 @@
                     {# Actions #}
                     <div class="mt-8 flex flex-wrap gap-3">
                         {% if order.status == 'pending' %}
-                        <button @click="processOrder('{{ order.id }}')" class="bg-indigo-600 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-700">
+                        <button @click="processOrder('{{ order.id }}')" class="bg-indigo-600 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-700 transition-all">
                             Process Order
                         </button>
                         {% endif %}
-                        <a href="{{ url_for('deliveries_bp.deliveries', order_no=order.invoice_number) }}" class="flex-1 bg-slate-900 text-white py-4 rounded-2xl text-center text-[10px] font-black uppercase tracking-[0.2em]">
+                        
+                        {# FIX: Disable hx-boost for the Dispatch button to prevent the blank page/map load error #}
+                        <a href="{{ url_for('deliveries_bp.deliveries', order_no=order.invoice_number) }}" 
+                           hx-boost="false" 
+                           rel="external" 
+                           class="flex-1 bg-slate-900 text-white py-4 rounded-2xl text-center text-[10px] font-black uppercase tracking-[0.2em] hover:bg-slate-800 transition-all">
                             Dispatch
                         </a>
-                        <button @click="purgeOrder('{{ order.id }}')" class="px-6 py-4 bg-rose-50 text-rose-600 rounded-2xl">
+
+                        <button @click="purgeOrder('{{ order.id }}')" class="px-6 py-4 bg-rose-50 text-rose-600 rounded-2xl hover:bg-rose-100 transition-colors">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </div>
@@ -114,62 +120,78 @@
 </div>
 
 <script>
-window.webOrdersHandler = function() {
-    return {
-        searchQuery: '',
-        openOrder: null,
-        toggleOrder(id) {
-            this.openOrder = (this.openOrder === id) ? null : id;
-        },
-        async processOrder(id) {
-            const result = await Swal.fire({
-                title: 'PROCESS ORDER?',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#4f46e5'
-            });
-            if (result.isConfirmed) {
-                await this.executeAction(`/store/orders/${id}/update-status`, { status: 'processed' }, 'PROCESSED');
-            }
-        },
-        async purgeOrder(id) {
-            const result = await Swal.fire({
-                title: 'DELETE?',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#e11d48'
-            });
-            if (result.isConfirmed) {
-                await this.executeAction(`/invoices/api/delete/${id}`, {}, 'DELETED', 'POST');
-            }
-        },
-        async executeAction(url, body, successMsg, method = 'POST') {
-            try {
-                const res = await fetch(url, {
-                    method: method,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
+    // Define the handler on the window to ensure accessibility during HTMX swaps
+    window.webOrdersHandler = function() {
+        return {
+            searchQuery: '',
+            openOrder: null,
+            toggleOrder(id) {
+                this.openOrder = (this.openOrder === id) ? null : id;
+            },
+            async processOrder(id) {
+                const result = await Swal.fire({
+                    title: 'PROCESS ORDER?',
+                    text: 'Confirming this order for dispatch preparation.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#4f46e5',
+                    cancelButtonColor: '#64748b'
                 });
-                const data = await res.json();
-                if (data.success) {
-                    // Manually trigger HTMX refresh
-                    htmx.trigger('#web-orders-root', 'refresh');
-                    Swal.fire({ icon: 'success', title: successMsg, toast: true, position: 'top-end', timer: 1500, showConfirmButton: false });
+                if (result.isConfirmed) {
+                    await this.executeAction(`/store/orders/${id}/update-status`, { status: 'processed' }, 'ORDER PROCESSED');
                 }
-            } catch (e) {
-                console.error(e);
+            },
+            async purgeOrder(id) {
+                const result = await Swal.fire({
+                    title: 'PERMANENTLY DELETE?',
+                    text: 'This action cannot be undone.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#e11d48',
+                    cancelButtonColor: '#64748b'
+                });
+                if (result.isConfirmed) {
+                    await this.executeAction(`/invoices/api/delete/${id}`, {}, 'ORDER REMOVED', 'POST');
+                }
+            },
+            async executeAction(url, body, successMsg, method = 'POST') {
+                try {
+                    const res = await fetch(url, {
+                        method: method,
+                        headers: { 
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+                        },
+                        body: JSON.stringify(body)
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        // Refresh the UI
+                        htmx.trigger('#web-orders-root', 'refresh');
+                        Swal.fire({ 
+                            icon: 'success', 
+                            title: successMsg, 
+                            toast: true, 
+                            position: 'top-end', 
+                            timer: 2000, 
+                            showConfirmButton: false 
+                        });
+                    }
+                } catch (e) {
+                    console.error("Action Failed:", e);
+                    Swal.fire({ icon: 'error', title: 'Action Failed' });
+                }
             }
         }
     }
-}
 
-// Critical for SaaS apps using HTMX + Alpine
-document.addEventListener('htmx:afterSwap', function(evt) {
-    if (window.Alpine) {
-        window.Alpine.discoverUninitializedComponents((el) => {
-            window.Alpine.initTree(el);
-        });
-    }
-});
+    // Re-initialize Alpine components after HTMX swaps the order list
+    document.addEventListener('htmx:afterSwap', function(evt) {
+        if (window.Alpine && evt.detail.target.id === 'web-orders-root') {
+            window.Alpine.discoverUninitializedComponents((el) => {
+                window.Alpine.initTree(el);
+            });
+        }
+    });
 </script>
 {% endblock %}
