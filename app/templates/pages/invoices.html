@@ -3,6 +3,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
 <style>
     /* Professional Layout Overrides */
     @media print {
@@ -13,6 +14,7 @@
     }
     .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+
     .status-pulse {
         width: 8px; height: 8px; background: #22c55e; border-radius: 50%;
         display: inline-block; animation: pulse-green 2s infinite;
@@ -23,6 +25,7 @@
         70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
         100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
     }
+
     /* POS Search Dropdown Styles */
     .search-opt {
         padding: 12px 20px;
@@ -39,7 +42,7 @@
     .dark #customerSelectOptions { background: #1e293b; border-color: #334155; }
 </style>
 
-<div class="pb-24">
+<div class="pb-24" id="invoice-main-container">
     <div class="max-w-7xl mx-auto px-4 lg:px-8 py-4 no-print">
         {# --- HEADER SECTION --- #}
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
@@ -52,16 +55,9 @@
                     <a href="{{ url_for('invoices_bp.daily_summary', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-indigo-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-indigo-50">📈</span> Daily
                     </a>
-                    
-                    {# UPDATED EXPORT LINK TO PREVENT BLANK PAGE #}
-                    <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" 
-                       hx-boost="false" 
-                       rel="external"
-                       download
-                       class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-emerald-600 transition-colors">
+                    <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" hx-boost="false" rel="external" download class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-emerald-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-emerald-50">📊</span> Export
                     </a>
-
                     <a href="{{ url_for('invoices_bp.debtors', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-rose-50">💸</span> Debtors
                     </a>
@@ -329,7 +325,7 @@
 <script>
     const ORG_TAX_RATE = parseFloat("{{ current_user.organization.tax_rate or 0 }}");
     const isDarkMode = () => document.documentElement.classList.contains('dark');
-
+    
     const QuikFloAlert = Swal.mixin({
         customClass: {
             popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
@@ -342,24 +338,32 @@
         color: isDarkMode() ? '#f8fafc' : '#0f172a'
     });
 
-    // --- HTMX & GLOBAL INITIALIZER ---
+    function refreshInvoiceUI() {
+        htmx.ajax('GET', window.location.href, {
+            target: '#invoice-main-container',
+            select: '#invoice-main-container',
+            swap: 'outerHTML'
+        });
+    }
+
     window.initInvoicesPage = function() {
-        console.log("Invoices Logic Awakened");
         if (navigator.onLine) syncOfflineTransactions();
         const custInput = document.getElementById('custSearchInput');
         if(custInput) custInput.value = "";
     };
 
     document.addEventListener('DOMContentLoaded', window.initInvoicesPage);
-    document.addEventListener('htmx:afterSettle', window.initInvoicesPage);
+    document.addEventListener('htmx:afterSwap', (evt) => {
+        if (evt.detail.target.id === "invoice-main-container") {
+            window.initInvoicesPage();
+        }
+    });
 
-    // --- OFFLINE SYNC ---
     async function syncOfflineTransactions() {
         const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
         if (queue.length === 0) return;
         const remainingQueue = [];
         let successCount = 0;
-
         for (const invoiceData of queue) {
             try {
                 const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
@@ -375,14 +379,12 @@
         }
         localStorage.setItem('pos_sync_queue', JSON.stringify(remainingQueue));
         if (successCount > 0) {
-            QuikFloAlert.fire({ icon: 'success', title: 'SYNC COMPLETED', text: `${successCount} transactions synced.`, timer: 2000, showConfirmButton: false })
-            .then(() => window.location.reload());
+            QuikFloAlert.fire({ icon: 'success', title: 'SYNC COMPLETED', text: `${successCount} transactions synced.`, timer: 2000, showConfirmButton: false }).then(() => refreshInvoiceUI());
         }
     }
 
     window.addEventListener('online', syncOfflineTransactions);
 
-    // --- POS UTILITIES ---
     async function generateRobustQR(container, text) {
         container.innerHTML = "";
         if (typeof QRCode !== 'undefined') {
@@ -407,6 +409,7 @@
         const newRow = rows[0].cloneNode(true);
         newRow.querySelectorAll('input').forEach(i => i.value = (i.classList.contains('qty-input') ? "1" : ""));
         container.appendChild(newRow);
+        calculateGrandTotal(); // Ensure zero state on new row
     }
 
     function removeRow(btn) {
@@ -422,7 +425,7 @@
             const row = input.closest('.line-item-row');
             row.querySelector('.product-id-hidden').value = option.dataset.id;
             row.querySelector('.price-input').value = option.dataset.price;
-            calculateGrandTotal();
+            calculateGrandTotal(); // Trigger calc immediately after selection
         }
     }
 
@@ -447,7 +450,6 @@
         document.getElementById('customerSelectOptions').classList.add('hidden');
     }
 
-    // --- FORM SUBMISSION ---
     async function onFormSubmit(event) {
         event.preventDefault();
         const items = [];
@@ -458,12 +460,7 @@
             const qty = parseInt(row.querySelector('.qty-input').value);
             const price = parseFloat(row.querySelector('.price-input').value);
             if (pName && qty > 0) {
-                items.push({
-                    product_id: pId || null,
-                    product_name: pName,
-                    qty: qty,
-                    price: price
-                });
+                items.push({ product_id: pId || null, product_name: pName, qty: qty, price: price });
                 subtotal += (qty * price);
             }
         });
@@ -493,18 +490,13 @@
             localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
             appendOfflineRowToTable(invoiceData);
             toggleModal('invoiceModal', false);
+            
             QuikFloAlert.fire({
-                icon: 'info',
-                title: 'OFFLINE SUCCESS',
-                text: 'Cached. Print Receipt?',
-                showCancelButton: true,
-                confirmButtonText: 'Print Now'
+                icon: 'info', title: 'OFFLINE SUCCESS', text: 'Cached. Print Receipt?', showCancelButton: true, confirmButtonText: 'Print Now'
             }).then((choice) => {
-                if (choice.isConfirmed) {
-                    window.open("/invoices/receipt/0?offline=true", "_blank");
-                } else {
-                    window.location.reload();
-                }
+                // Fixed: use full origin path to prevent ERR_FAILED
+                if (choice.isConfirmed) window.open(window.location.origin + "/invoices/receipt/0?offline=true", "_blank");
+                refreshInvoiceUI();
             });
             return;
         }
@@ -522,15 +514,12 @@
                 const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
                 toggleModal('invoiceModal', false);
                 QuikFloAlert.fire({
-                    icon: 'success',
-                    title: 'TRANSACTION SAVED',
-                    html: `<div id="success_qr_container" class="flex flex-col items-center my-6"></div>`,
-                    showCancelButton: true,
-                    confirmButtonText: 'Print Receipt',
+                    icon: 'success', title: 'TRANSACTION SAVED', html: `<div id="success_qr_container" class="flex flex-col items-center my-6"></div>`,
+                    showCancelButton: true, confirmButtonText: 'Print Receipt',
                     didOpen: () => generateRobustQR(document.getElementById('success_qr_container'), receiptUrl)
                 }).then((choice) => {
                     if (choice.isConfirmed) window.open(receiptUrl, '_blank');
-                    window.location.reload();
+                    refreshInvoiceUI();
                 });
             } else {
                 throw new Error(result.error || "Sync rejected.");
@@ -542,15 +531,17 @@
 
     function confirmDelete(e, f) {
         e.preventDefault();
-        QuikFloAlert.fire({ title: 'Delete Invoice?', text: 'Irreversible action.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: 'Yes, Delete' })
-        .then(res => { if(res.isConfirmed) f.submit(); });
+        QuikFloAlert.fire({ title: 'Delete Invoice?', text: 'Irreversible action.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: 'Yes, Delete' }).then(res => { if(res.isConfirmed) f.submit(); });
     }
 
     async function saveQuickClient() {
         const name = document.getElementById('quickName').value;
         if (!name) return;
         const res = await fetch("{{ url_for('customers_bp.add_api') }}", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-        if (res.ok) window.location.reload();
+        if (res.ok) {
+            toggleModal('quickClientModal', false);
+            refreshInvoiceUI();
+        }
     }
 
     function appendOfflineRowToTable(data) {

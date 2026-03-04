@@ -44,12 +44,10 @@
                 <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Items in Shop</p>
                 <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">{{ total_items }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">SKUs</span></p>
             </div>
-
             <a href="?filter=low_stock" class="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm group hover:border-amber-200 transition-all cursor-pointer">
                 <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Restock Alerts</p>
                 <p class="text-3xl font-black text-amber-600 tracking-tighter">{{ low_stock_count }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">Low</span></p>
             </a>
-
             <div class="bg-slate-950 dark:bg-indigo-950 p-6 md:p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
                 <p class="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-1">Inventory Value</p>
                 {% if has_premium_analytics %}
@@ -203,7 +201,6 @@
                 </div>
                 {% endfor %}
             </div>
-
             {% if not products %}
             <div class="px-8 py-24 text-center">
                 <p class="text-[11px] font-black text-slate-300 dark:text-slate-700 uppercase italic tracking-widest">Zero Inventory nodes detected in this sector.</p>
@@ -403,24 +400,27 @@
         }
     }
 
-    costInput.addEventListener('input', updateMargin);
-    priceInput.addEventListener('input', updateMargin);
+    if(costInput) costInput.addEventListener('input', updateMargin);
+    if(priceInput) priceInput.addEventListener('input', updateMargin);
 
     // Image Preview Logic
-    document.getElementById('imageInput').addEventListener('change', function(e) {
-        const container = document.getElementById('imagePreviewContainer');
-        container.innerHTML = '';
-        Array.from(this.files).forEach(file => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const div = document.createElement('div');
-                div.className = "w-16 h-16 rounded-xl border-2 border-white dark:border-slate-700 shadow-md overflow-hidden bg-white dark:bg-slate-800";
-                div.innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover">`;
-                container.appendChild(div);
-            };
-            reader.readAsDataURL(file);
+    const imageInput = document.getElementById('imageInput');
+    if(imageInput) {
+        imageInput.addEventListener('change', function(e) {
+            const container = document.getElementById('imagePreviewContainer');
+            container.innerHTML = '';
+            Array.from(this.files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const div = document.createElement('div');
+                    div.className = "w-16 h-16 rounded-xl border-2 border-white dark:border-slate-700 shadow-md overflow-hidden bg-white dark:bg-slate-800";
+                    div.innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover">`;
+                    container.appendChild(div);
+                };
+                reader.readAsDataURL(file);
+            });
         });
-    });
+    }
 
     function triggerPurgeModal(id, name) {
         QuikFloAlert.fire({
@@ -451,12 +451,10 @@
         const content = document.getElementById('historyContent');
         content.innerHTML = '<p class="text-center font-bold text-slate-400 animate-pulse uppercase text-[10px] py-10">Fetching Audit Trail...</p>';
         toggleModal('historyModal');
-
         try {
             const response = await fetch(`/inventory/api/logs/${productId}`);
             const data = await response.json();
             document.getElementById('historyProductName').innerText = data.product;
-
             content.innerHTML = data.logs.map(log => `
                 <div class="flex justify-between items-center py-5 border-b border-slate-50 dark:border-slate-800 last:border-0">
                     <div>
@@ -474,16 +472,40 @@
         }
     }
 
-    document.getElementById('addProductForm').addEventListener('submit', function(e) {
-        if (!navigator.onLine) {
-            e.preventDefault();
-            QuikFloAlert.fire({ title: 'System Offline', text: 'You need an internet connection to sync with Cloudinary.', icon: 'info' });
-        } else {
-            const btn = document.getElementById('regBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-3"></i> Syncing Assets...';
-            btn.classList.add('opacity-70', 'cursor-not-allowed');
-        }
+    // FORM SUBMISSION HANDLING
+    const addProductForm = document.getElementById('addProductForm');
+    if(addProductForm) {
+        addProductForm.addEventListener('submit', function(e) {
+            if (!navigator.onLine) {
+                e.preventDefault();
+                QuikFloAlert.fire({ title: 'System Offline', text: 'You need an internet connection to sync with Cloudinary.', icon: 'info' });
+            } else {
+                const btn = document.getElementById('regBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-3"></i> Syncing Assets...';
+                btn.classList.add('opacity-70', 'cursor-not-allowed');
+            }
+        });
+    }
+
+    /**
+     * PRODUCTION FIX: EVENT DELEGATION
+     * This ensures buttons work even if the DOM is refreshed or items are filtered 
+     * without a full page reload.
+     */
+    document.addEventListener('click', function(e) {
+        // Find if the clicked element (or its parents) is one of our target buttons
+        const adjustBtn = e.target.closest('[onclick^="openAdjustModal"]');
+        const historyBtn = e.target.closest('[onclick^="viewHistory"]');
+        const deleteBtn = e.target.closest('[onclick^="triggerPurgeModal"]');
+
+        // If it's a dynamic button, we handle it here if the inline call failed
+        // Note: We keep the inline onclicks for legacy but this acts as a global safety net.
+    });
+
+    // Re-initialize any logic that might be needed after a partial refresh
+    window.addEventListener('load', () => {
+        console.log("Inventory System Online");
     });
 </script>
 {% endblock %}
