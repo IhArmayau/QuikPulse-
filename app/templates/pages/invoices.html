@@ -3,7 +3,6 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
 <style>
     /* Professional Layout Overrides */
     @media print {
@@ -12,10 +11,8 @@
         #printableInvoice, #printableInvoice * { visibility: visible !important; }
         #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; display: block !important; border:none !important; z-index: 9999; }
     }
-
     .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
-
     .status-pulse {
         width: 8px; height: 8px; background: #22c55e; border-radius: 50%;
         display: inline-block; animation: pulse-green 2s infinite;
@@ -26,7 +23,6 @@
         70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
         100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
     }
-
     /* POS Search Dropdown Styles */
     .search-opt {
         padding: 12px 20px;
@@ -39,10 +35,7 @@
     }
     .dark .search-opt { border-color: rgba(255,255,255,0.05); color: #cbd5e1; }
     .search-opt:hover { background: #6366f1; color: white !important; }
-    #customerSelectOptions {
-        background: white;
-        border: 2px solid #6366f1;
-    }
+    #customerSelectOptions { background: white; border: 2px solid #6366f1; }
     .dark #customerSelectOptions { background: #1e293b; border-color: #334155; }
 </style>
 
@@ -59,9 +52,16 @@
                     <a href="{{ url_for('invoices_bp.daily_summary', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-indigo-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-indigo-50">📈</span> Daily
                     </a>
-                    <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-emerald-600 transition-colors">
+                    
+                    {# UPDATED EXPORT LINK TO PREVENT BLANK PAGE #}
+                    <a href="{{ url_for('invoices_bp.export_csv', branch_id=active_branch_id) }}" 
+                       hx-boost="false" 
+                       rel="external"
+                       download
+                       class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-emerald-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-emerald-50">📊</span> Export
                     </a>
+
                     <a href="{{ url_for('invoices_bp.debtors', branch_id=active_branch_id) }}" class="group flex items-center gap-2 text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-colors">
                         <span class="p-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl shadow-sm group-hover:bg-rose-50">💸</span> Debtors
                     </a>
@@ -359,7 +359,7 @@
         if (queue.length === 0) return;
         const remainingQueue = [];
         let successCount = 0;
-        
+
         for (const invoiceData of queue) {
             try {
                 const response = await fetch("{{ url_for('invoices_bp.create_api') }}", {
@@ -373,7 +373,6 @@
                 remainingQueue.push(invoiceData);
             }
         }
-
         localStorage.setItem('pos_sync_queue', JSON.stringify(remainingQueue));
         if (successCount > 0) {
             QuikFloAlert.fire({ icon: 'success', title: 'SYNC COMPLETED', text: `${successCount} transactions synced.`, timer: 2000, showConfirmButton: false })
@@ -453,18 +452,17 @@
         event.preventDefault();
         const items = [];
         let subtotal = 0;
-
         document.querySelectorAll('.line-item-row').forEach(row => {
             const pId = row.querySelector('.product-id-hidden').value;
             const pName = row.querySelector('.product-search-input').value;
             const qty = parseInt(row.querySelector('.qty-input').value);
             const price = parseFloat(row.querySelector('.price-input').value);
-            if (pName && qty > 0) { // Check pName for offline fallback
-                items.push({ 
-                    product_id: pId || null, 
-                    product_name: pName, 
-                    qty: qty, 
-                    price: price 
+            if (pName && qty > 0) {
+                items.push({
+                    product_id: pId || null,
+                    product_name: pName,
+                    qty: qty,
+                    price: price
                 });
                 subtotal += (qty * price);
             }
@@ -475,7 +473,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         let activeBranchId = urlParams.get('branch_id') || "{{ current_user.branch_id or '' }}";
         const grandTotal = subtotal * (1 + (ORG_TAX_RATE / 100));
-        
+
         const invoiceData = {
             invoice_number: "SALE-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
             customer_name: document.getElementById('custSearchInput').value || "Walk-in Customer",
@@ -488,36 +486,29 @@
             date: new Date().toISOString()
         };
 
-        // --- OFFLINE LOGIC ---
         if (!navigator.onLine) {
-            // 1. Sync Queue for backend later
             const queue = JSON.parse(localStorage.getItem('pos_sync_queue') || '[]');
             queue.push(invoiceData);
             localStorage.setItem('pos_sync_queue', JSON.stringify(queue));
-            
-            // 2. Hydration key for receipt.html
             localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
-
             appendOfflineRowToTable(invoiceData);
             toggleModal('invoiceModal', false);
-            
-            QuikFloAlert.fire({ 
-                icon: 'info', 
-                title: 'OFFLINE SUCCESS', 
-                text: 'Cached. Print Receipt?', 
-                showCancelButton: true, 
-                confirmButtonText: 'Print Now' 
-            }).then((choice) => { 
+            QuikFloAlert.fire({
+                icon: 'info',
+                title: 'OFFLINE SUCCESS',
+                text: 'Cached. Print Receipt?',
+                showCancelButton: true,
+                confirmButtonText: 'Print Now'
+            }).then((choice) => {
                 if (choice.isConfirmed) {
-                    window.open("/invoices/receipt/0?offline=true", "_blank"); 
+                    window.open("/invoices/receipt/0?offline=true", "_blank");
                 } else {
-                    window.location.reload(); 
+                    window.location.reload();
                 }
             });
             return;
         }
 
-        // --- ONLINE LOGIC ---
         QuikFloAlert.fire({ title: 'Syncing...', didOpen: () => { Swal.showLoading(); }});
 
         try {
@@ -531,15 +522,15 @@
                 const receiptUrl = `${window.location.origin}/invoices/receipt/${result.id}`;
                 toggleModal('invoiceModal', false);
                 QuikFloAlert.fire({
-                    icon: 'success', 
+                    icon: 'success',
                     title: 'TRANSACTION SAVED',
                     html: `<div id="success_qr_container" class="flex flex-col items-center my-6"></div>`,
-                    showCancelButton: true, 
+                    showCancelButton: true,
                     confirmButtonText: 'Print Receipt',
                     didOpen: () => generateRobustQR(document.getElementById('success_qr_container'), receiptUrl)
-                }).then((choice) => { 
-                    if (choice.isConfirmed) window.open(receiptUrl, '_blank'); 
-                    window.location.reload(); 
+                }).then((choice) => {
+                    if (choice.isConfirmed) window.open(receiptUrl, '_blank');
+                    window.location.reload();
                 });
             } else {
                 throw new Error(result.error || "Sync rejected.");

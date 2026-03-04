@@ -8,7 +8,7 @@
         padding: 0.5rem 1rem !important; border-radius: 0.75rem !important; border: none !important;
         font-weight: 800 !important; font-size: 10px !important; text-transform: uppercase !important;
     }
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #4f46e5 !important; color: white !important; }                          
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #4f46e5 !important; color: white !important; }
     /* Print Aesthetics */
     @media print {
         nav, .no-print { display: none !important; }
@@ -20,7 +20,6 @@
 
 <div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 pb-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        
         {# --- HEADER --- #}
         <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12 no-print">
             <div>
@@ -82,7 +81,6 @@
                             </td>
                             <td class="block md:table-cell py-2 md:py-6 text-left md:text-center">
                                 <span class="md:hidden text-[9px] font-black text-slate-400 uppercase block mb-1">Timestamp</span>
-                                {# Fix: Changed 'last_updated' to 'date' or 'updated_at' to match your model and added safe formatting #}
                                 <span class="text-sm font-bold text-slate-600 dark:text-slate-400">
                                     {% if d.date %}
                                         {{ d.date.strftime('%d %b %Y') }}
@@ -95,7 +93,12 @@
                             </td>
                             <td class="block md:table-cell py-2 md:py-6 text-right no-print">
                                 <div class="flex justify-start md:justify-end gap-4 mt-4 md:mt-0">
-                                    <a href="{{ url_for('tracking_bp.export_pdf', delivery_id=d.id) }}" class="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl hover:bg-indigo-600 hover:text-white transition-all">
+                                    {# UPDATED EXPORT PDF LINK #}
+                                    <a href="{{ url_for('tracking_bp.export_pdf', delivery_id=d.id) }}" 
+                                       hx-boost="false" 
+                                       rel="external"
+                                       download
+                                       class="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-xl hover:bg-indigo-600 hover:text-white transition-all">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                                     </a>
                                     <form action="{{ url_for('deliveries_bp.delete_delivery', delivery_id=d.id) }}" method="POST" onsubmit="return confirm('Purge record #{{ d.order_number }}?');">
@@ -117,20 +120,19 @@
 <script src="https://code.jquery.com/jquery-3.7.0.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <script>
-$(document).ready(function() {
-    $('#historyTable').DataTable({
-        order: [[2, "desc"]],
-        pageLength: 10,
-        dom: '<"flex flex-col md:flex-row justify-between items-center gap-4 mb-8"f>rt<"flex justify-between items-center mt-8 text-[10px] font-bold uppercase tracking-widest text-slate-400"ip>',
-        language: {
-            search: "",
-            searchPlaceholder: "FILTER AUDIT NODES...",
-            paginate: { previous: "←", next: "→" }
-        }
+    $(document).ready(function() {
+        $('#historyTable').DataTable({
+            order: [[2, "desc"]],
+            pageLength: 10,
+            dom: '<"flex flex-col md:flex-row justify-between items-center gap-4 mb-8"f>rt<"flex justify-between items-center mt-8 text-[10px] font-bold uppercase tracking-widest text-slate-400"ip>',
+            language: {
+                search: "",
+                searchPlaceholder: "FILTER AUDIT NODES...",
+                paginate: { previous: "←", next: "→" }
+            }
+        });
+        // Custom styling for the generated search input
+        $('.dataTables_filter input').addClass('w-full md:w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-3 text-[10px] font-black uppercase tracking-[0.2em] outline-none focus:ring-2 focus:ring-indigo-500 transition-all dark:text-white');
     });
-
-    // Custom styling for the generated search input
-    $('.dataTables_filter input').addClass('w-full md:w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-3 text-[10px] font-black uppercase tracking-[0.2em] outline-none focus:ring-2 focus:ring-indigo-500 transition-all dark:text-white');
-});
 </script>
 {% endblock %}

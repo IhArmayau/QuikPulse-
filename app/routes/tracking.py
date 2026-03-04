@@ -39,23 +39,27 @@ def generate_fpdf_receipt(delivery):
 
     pdf.set_font("helvetica", "", 11)
     pdf.cell(0, 7, f"Order Reference: #{delivery.order_number}", ln=True)
-    
+
     cust_name = delivery.customer.name if delivery.customer else "Valued Client"
     pdf.cell(0, 7, f"Client: {cust_name}", ln=True)
 
-    completion_date = delivery.last_updated.strftime('%B %d, %Y') if delivery.last_updated else datetime.now().strftime('%B %d, %Y')
+    # FIX: Use getattr to safely check for last_updated or fallback to date/now to prevent AttributeError
+    dt = getattr(delivery, 'last_updated', None) or getattr(delivery, 'date', None) or datetime.now()
+    completion_date = dt.strftime('%B %d, %Y')
+    
     pdf.cell(0, 7, f"Completion Date: {completion_date}", ln=True)
     pdf.ln(10)
 
     # Signature Handling
     sig_filename = f"sig_{delivery.order_number}.png"
     sig_path = Path(current_app.root_path) / "static" / "uploads" / "signatures" / sig_filename
-    
+
     if sig_path.exists():
         pdf.set_font("helvetica", "B", 12)
         pdf.cell(0, 10, "Recipient Acknowledgment:", ln=True)
         pdf.image(str(sig_path), x=15, w=80)
 
+    # Return as bytes for BytesIO
     return pdf.output(dest='S')
 
 # --- Geospatial Logic ---
@@ -74,7 +78,6 @@ def calculate_haversine(lat1, lon1, lat2, lon2):
         return 0.0
 
 # --- Routes ---
-
 @tracking_bp.route("/live-grid")
 @login_required
 @subscription_required
@@ -85,7 +88,6 @@ def tracking():
 @login_required
 @subscription_required
 def delivery_data():
-    # Only fetch active deliveries for the current organization
     deliveries = Delivery.query.filter_by(org_id=current_user.org_id)\
         .filter(Delivery.status != "Completed").all()
 
@@ -108,7 +110,6 @@ def delivery_data():
 
 @tracking_bp.route("/track/<token>")
 def public_track(token):
-    """Public Client Tracking - Always accessible."""
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     if delivery.status == "Completed":
         return render_template("pages/tracking_success.html", delivery=delivery)
@@ -118,17 +119,14 @@ def public_track(token):
 
 @tracking_bp.route("/api/driver/update/<token>", methods=['POST'])
 def driver_update_api(token):
-    """Driver Telemetry - Always accessible during active jobs."""
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     data = request.json
     try:
         delivery.latitude = float(data['lat'])
         delivery.longitude = float(data['lng'])
         delivery.battery_level = int(data.get('battery', delivery.battery_level or 100))
-
         dist = calculate_haversine(delivery.latitude, delivery.longitude, delivery.dest_lat, delivery.dest_lng)
         
-        # Geofencing: Auto-update status based on proximity (250 meters)
         if dist <= 0.25:
             delivery.status = "Arrived"
         elif delivery.status in ["Assigned", "Pending"]:
@@ -142,17 +140,14 @@ def driver_update_api(token):
 
 @tracking_bp.route("/api/driver/complete/<token>", methods=['POST'])
 def complete_delivery(token):
-    """Driver Job Completion - Always accessible."""
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     data = request.json
     try:
-        # Handle Proof of Delivery (Signature)
         if 'signature' in data and "," in data['signature']:
             img_data = data['signature'].split(",")[1]
             filename = f"sig_{delivery.order_number}.png"
             upload_dir = Path(current_app.root_path) / "static" / "uploads" / "signatures"
             upload_dir.mkdir(parents=True, exist_ok=True)
-
             with open(upload_dir / filename, "wb") as fh:
                 fh.write(base64.b64decode(img_data))
 
@@ -168,7 +163,6 @@ def complete_delivery(token):
 @login_required
 @subscription_required
 def export_pdf(delivery_id):
-    """Admin PDF Generation - Subscription Required."""
     delivery = Delivery.query.filter_by(id=delivery_id, org_id=current_user.org_id).first_or_404()
     if delivery.status != "Completed":
         return "Receipt only available for completed deliveries.", 403
