@@ -5,6 +5,7 @@ from itsdangerous import URLSafeTimedSerializer
 from ..models import User, Organization, Plan, db
 # Removed flask_mail as we use the Brevo API helper
 from ..utils.logger import log_activity
+from datetime import datetime, timedelta, timezone # Critical for Trial math
 from sqlalchemy import func
 import re
 import secrets
@@ -101,12 +102,20 @@ def register():
 
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
+            
+            # --- 15-DAY TRIAL CALCULATION ---
+            now = datetime.now(timezone.utc)
+            expiry = now + timedelta(days=15)
+
             new_org = Organization(
                 name=business_name,
                 slug=generate_slug(business_name),
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
-                plan_type="Starter"
+                plan_type="Starter",
+                # Ensure these fields match your Organization model
+                trial_start=now,
+                trial_end=expiry
             )
             db.session.add(new_org)
             db.session.flush()
@@ -153,11 +162,14 @@ def send_verification_email(user):
 
     subject = "Verify Your Quikflo Identity"
     body = f"""
-        <h2>Welcome to the Network</h2>
-        <p>To activate your Operator access, please click the link below:</p>
-        <a href="{verify_url}" style="background:#e91e63; color:white; padding:10px 20px; text-decoration:none; border-radius:5px;">ACTIVATE ACCESS KEY</a>
-        <br><br>
-        <p>If the button doesn't work, copy this link: {verify_url}</p>
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+            <h2 style="color: #e91e63;">Welcome to the Network</h2>
+            <p>Your 15-day free trial has been initiated. To activate your Operator access, please click the link below:</p>
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="{verify_url}" style="background:#e91e63; color:white; padding:15px 25px; text-decoration:none; border-radius:5px; font-weight: bold;">ACTIVATE ACCESS KEY</a>
+            </div>
+            <p style="font-size: 12px; color: #777;">If the button doesn't work, copy this link: {verify_url}</p>
+        </div>
     """
     
     # Use the Brevo API helper attached to current_app
