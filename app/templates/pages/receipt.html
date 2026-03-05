@@ -45,7 +45,7 @@
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-radius: 2px;
         color: #000; box-sizing: border-box; position: relative;
         margin-left: auto; margin-right: auto;
-        overflow: hidden;
+        overflow: hidden; height: auto !important; /* Fix: Allow container to grow */
     }
     .status-watermark {
         position: absolute;
@@ -233,9 +233,9 @@
                 </div>
             </div>
 
-            <div id="receipt-notes-box" style="display: {% if invoice and invoice.notes %}block{% else %}none{% endif %}; margin-top: 10px; text-align: center; border-top: 1px dashed #eee; padding-top: 8px;">
+            <div id="receipt-notes-box" style="display: {% if (invoice and invoice.notes) or (not invoice) %}block{% else %}none{% endif %}; margin-top: 10px; text-align: center; border-top: 1px dashed #eee; padding-top: 8px;">
                 <span style="font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase;">Note:</span>
-                <p id="receipt-notes-text" style="font-size: 10px; font-weight: 700; font-style: italic; margin: 2px 0;">"{{ invoice.notes if invoice else '' }}"</p>
+                <p id="receipt-notes-text" style="font-size: 10px; font-weight: 700; font-style: italic; margin: 2px 0;">"{{ invoice.notes if (invoice and invoice.notes) else 'No additional notes.' }}"</p>
             </div>
         </div>
 
@@ -317,7 +317,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-        // Handle Local Time Conversion with strict UTC enforcement
+        // Handle Local Time Conversion
         const dateEl = document.getElementById('receipt-date');
         const utcTime = dateEl.getAttribute('data-utc');
         if (utcTime && utcTime.length > 1) {
@@ -383,6 +383,13 @@
                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             document.getElementById('receipt-date').innerText = formattedDate;
         }
+        
+        // Handle Notes in hydrate
+        if(data.notes) {
+            document.getElementById('receipt-notes-box').style.display = 'block';
+            document.getElementById('receipt-notes-text').innerText = `"${data.notes}"`;
+        }
+
         updateUIStatus(data.is_paid);
         let subtotal = 0;
         const itemsHtml = (data.items || []).map(item => {
@@ -448,16 +455,18 @@
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
-        // Added larger buffer (20mm) to prevent QR overlap/cutoff
-        const contentHeightMM = (element.scrollHeight * 0.264583) + 20;
+        // Dynamic Height Calculation: Convert pixels to mm and add buffer for QR/Note
+        const contentHeightMM = (element.offsetHeight * 0.264583) + 15;
+        
         const opt = {
             margin: 0,
-            filename: `Invoice.pdf`,
+            filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { 
                 scale: 3, 
                 useCORS: true,
-                scrollY: 0 // Prevents alignment issues if scrolled
+                scrollY: 0,
+                windowWidth: element.scrollWidth
             },
             jsPDF: { unit: 'mm', format: [80, contentHeightMM], orientation: 'portrait' }
         };
@@ -467,12 +476,14 @@
     async function downloadPDF() {
         const btn = document.getElementById('pdfBtn');
         btn.innerText = "SAVING...";
-        const blob = await generatePDFBlob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`;
-        a.click();
+        try {
+            const blob = await generatePDFBlob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`;
+            a.click();
+        } catch (e) { console.error(e); }
         btn.innerText = "SAVE PDF";
     }
 
