@@ -237,7 +237,7 @@
     }
 </style>
 
-<div class="pb-24">
+<div class="pb-24" id="dispatch-list-container">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
         {# --- HEADER --- #}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 border-b border-slate-100 dark:border-slate-800 pb-8">
@@ -248,7 +248,7 @@
             <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
                 <div class="relative w-full sm:w-72">
                     <input type="text" id="fleetSearch" onkeyup="filterFleet()" placeholder="Search Pilot or Order #"
-                        class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
+                           class="w-full pl-5 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none font-bold text-sm transition-all shadow-sm dark:text-white">
                 </div>
                 <div class="flex gap-2 w-full sm:w-auto">
                     <button onclick="toggleMapMode()" id="map-toggle-btn"
@@ -273,9 +273,9 @@
                 </div>
                 <div class="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl w-fit">
                     <button @click="dispatchView = 'grid'" :class="dispatchView === 'grid' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'"
-                        class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">Grid</button>
+                            class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">Grid</button>
                     <button @click="dispatchView = 'list'" :class="dispatchView === 'list' ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600' : 'text-slate-400'"
-                        class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">List</button>
+                            class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all">List</button>
                 </div>
             </div>
 
@@ -378,7 +378,7 @@
 
 <script>
     /**
-     * DASHBOARD LIVE STATE - Standardized like tracking.html
+     * DASHBOARD LIVE STATE - Standardized for SPA SaaS workflow
      */
     window.fleetLiveState = window.fleetLiveState || {
         map: null,
@@ -397,7 +397,7 @@
     const deliveryTokens = { {% for d in deliveries if d.driver %} "{{ d.id }}": "{{ d.tracking_token }}", {% endfor %} };
     const CSRF_TOKEN = "{{ csrf_token() if csrf_token else '' }}";
     const isDarkMode = () => document.documentElement.classList.contains('dark');
-    
+
     const FleetAlert = Swal.mixin({
         customClass: {
             popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
@@ -411,13 +411,23 @@
     });
 
     /**
-     * MAP OPERATIONS - Cleaned to match stable tracking.html
+     * REFRESH HELPER - SaaS SPA compliant
+     */
+    function refreshUI() {
+        htmx.ajax('GET', "{{ url_for('deliveries_bp.deliveries') }}", {
+            target: '#dispatch-list-container',
+            select: '#dispatch-list-container',
+            swap: 'outerHTML'
+        });
+    }
+
+    /**
+     * MAP OPERATIONS
      */
     window.initFleetMap = function() {
         const container = document.getElementById('fleet-map-container');
         if (!container) return;
 
-        // Clean removal of previous instances to prevent blank boxes
         if (window.fleetLiveState.map) {
             window.fleetLiveState.map.off();
             window.fleetLiveState.map.remove();
@@ -428,21 +438,19 @@
         }
 
         const state = window.fleetLiveState;
-        state.map = L.map('fleet-map-container', { 
-            zoomControl: false, 
-            attributionControl: false 
+        state.map = L.map('fleet-map-container', {
+            zoomControl: false,
+            attributionControl: false
         }).setView([12.0022, 8.5920], 13);
 
         (state.isSatellite ? state.tiles.sat : state.tiles.std).addTo(state.map);
 
-        // Force layout settle - Pro move from tracking.html
         const settleMap = () => {
             if(state.map) {
                 state.map.invalidateSize();
                 startFleetSync();
             }
         };
-
         setTimeout(settleMap, 300);
         setTimeout(settleMap, 1000);
     };
@@ -453,15 +461,11 @@
         window.fleetLiveState.syncInterval = setInterval(syncFleet, 5000);
     }
 
-    /**
-     * SYNC ENGINE - Fail-safe routing and container checks
-     */
     function syncFleet() {
         const state = window.fleetLiveState;
         const mapContainer = document.getElementById('fleet-map-container');
         if (!state.map || !mapContainer || mapContainer.offsetWidth === 0) return;
 
-        // Ensure map is aware of its current container size
         state.map.invalidateSize();
 
         Object.keys(deliveryTokens).forEach((id, index) => {
@@ -470,30 +474,27 @@
                 .then(res => res.json())
                 .then(data => {
                     if (!data.lat || !data.lng) return;
-
                     const color = routeColors[index % routeColors.length];
                     const currentPos = L.latLng(data.lat, data.lng);
                     const destPos = L.latLng(data.dest_lat, data.dest_lng);
 
                     updateTableRowUI(token, data, color);
 
-                    // 1. Update/Create Truck Marker
                     if (!state.markers[id]) {
                         state.markers[id] = L.marker(currentPos, {
-                            icon: L.divIcon({
-                                className: 'truck-node-container',
-                                html: `<div class="truck-node-pulse" style="background: ${color}44"></div>
-                                       <div class="truck-node-dot" style="background: ${color}"></div>
-                                       <div class="map-label label-pilot">${data.driver_name || 'Pilot'}</div>`,
-                                iconSize: [14, 14],
-                                iconAnchor: [7, 7]
-                            })
-                        }).addTo(state.map);
+                                icon: L.divIcon({
+                                    className: 'truck-node-container',
+                                    html: `<div class="truck-node-pulse" style="background: ${color}44"></div>
+                                           <div class="truck-node-dot" style="background: ${color}"></div>
+                                           <div class="map-label label-pilot">${data.driver_name || 'Pilot'}</div>`,
+                                    iconSize: [14, 14],
+                                    iconAnchor: [7, 7]
+                                })
+                            }).addTo(state.map);
                     } else {
                         state.markers[id].setLatLng(currentPos);
                     }
 
-                    // 2. Update/Create Destination Marker
                     const recipientName = data.recipient_info ? data.recipient_info.split('|')[0].replace('Customer: ', '') : `#${data.order_number}`;
                     if (!state.destMarkers[id]) {
                         state.destMarkers[id] = L.marker(destPos, {
@@ -510,16 +511,15 @@
                         }).addTo(state.map);
                     }
 
-                    // 3. Routing (OSRM) - Handled with caution to prevent blank maps
                     if (!state.routing[id]) {
                         try {
                             state.routing[id] = L.Routing.control({
                                 waypoints: [currentPos, destPos],
-                                router: L.Routing.osrmv1({ 
-                                    serviceUrl: `https://router.project-osrm.org/route/v1` 
+                                router: L.Routing.osrmv1({
+                                    serviceUrl: `https://router.project-osrm.org/route/v1`
                                 }),
-                                lineOptions: { 
-                                    styles: [{ color: color, opacity: 0.6, weight: 6, dashArray: '10, 15' }] 
+                                lineOptions: {
+                                    styles: [{ color: color, opacity: 0.6, weight: 6, dashArray: '10, 15' }]
                                 },
                                 createMarker: () => null,
                                 addWaypoints: false,
@@ -579,7 +579,7 @@
 
     function regenerateToken(id) {
         FleetAlert.fire({ title: 'Refresh Token?', text: "Invalidate previous tracking link?", icon: 'warning', showCancelButton: true })
-        .then((res) => { if (res.isConfirmed) fetch(`/deliveries/regenerate_token/${id}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => location.reload()); });
+        .then((res) => { if (res.isConfirmed) fetch(`/deliveries/regenerate_token/${id}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => refreshUI()); });
     }
 
     function manualShare(order, token) {
@@ -595,7 +595,7 @@
             input: 'select',
             inputOptions: { {% for d in drivers %} '{{ d.id }}': '👨‍✈️ {{ d.username }}', {% endfor %} },
             showCancelButton: true
-        }).then((res) => { if (res.isConfirmed && res.value) fetch(`/deliveries/assign/${deliveryId}/${res.value}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => location.reload()); });
+        }).then((res) => { if (res.isConfirmed && res.value) fetch(`/deliveries/assign/${deliveryId}/${res.value}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => refreshUI()); });
     }
 
     function shareWhatsAppPilot(phone, order, token) {
@@ -613,7 +613,7 @@
 
     function terminateTracking(id, num) {
         FleetAlert.fire({ title: 'Stop Tracking?', text: `End Order #${num}?`, icon: 'error', showCancelButton: true, confirmButtonColor: '#ef4444' })
-        .then((res) => { if (res.isConfirmed) fetch(`/deliveries/terminate/${id}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => location.reload()); });
+        .then((res) => { if (res.isConfirmed) fetch(`/deliveries/terminate/${id}`, { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } }).then(() => refreshUI()); });
     }
 
     function filterFleet() {
@@ -625,11 +625,12 @@
         if (window.fleetLiveState.map) window.fleetLiveState.map.invalidateSize();
     });
 
-    document.addEventListener('htmx:afterSwap', () => {
-        if (document.getElementById('fleet-map-container')) initFleetMap();
+    document.addEventListener('htmx:afterSwap', (evt) => {
+        if (evt.detail.target.id === "dispatch-list-container" || document.getElementById('fleet-map-container')) {
+            initFleetMap();
+        }
     });
 
-    // Final entry point
     document.addEventListener('DOMContentLoaded', () => {
         if (document.getElementById('fleet-map-container')) initFleetMap();
     });

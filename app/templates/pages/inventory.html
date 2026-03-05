@@ -1,152 +1,166 @@
 {% extends "base.html" %}
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<div class="pb-20">
-    <div class="max-w-7xl mx-auto px-4 py-6">
-        {# --- HEADER SECTION --- #}
-        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-10">
-            <div>
-                <h1 class="text-3xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase leading-none">
-                    Stock <span class="text-indigo-600 dark:text-indigo-400">Manager</span>
-                </h1>
-                <p class="text-slate-500 dark:text-slate-400 font-bold italic text-[10px] uppercase tracking-widest mt-2">
-                    Boutique & Retail Inventory Control
+<div class="w-full bg-slate-50/50 pb-20 md:pb-10">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-12">
+        {# Header Section #}
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-8 md:mb-12">
+            <div class="w-full lg:w-auto">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-2 h-8 bg-indigo-600 rounded-full"></div>
+                    <h1 class="text-3xl sm:text-4xl md:text-6xl font-black text-slate-900 tracking-tighter uppercase leading-tight md:leading-none">
+                        Stock <span class="text-indigo-600">Manager</span>
+                    </h1>
+                </div>
+                <p class="text-slate-500 font-bold italic text-[9px] md:text-[10px] uppercase tracking-[0.2em] mt-2 md:mt-3 opacity-70">
+                    Boutique & Retail Inventory Control • 2026 SaaS Edition
                 </p>
                 {% if is_filtered %}
-                <div class="mt-4 inline-flex items-center gap-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/50 px-4 py-2 rounded-2xl">
-                    <span class="text-[9px] font-black text-amber-700 dark:text-amber-400 uppercase tracking-widest">⚠️ Showing Low Stock Only</span>
-                    <a href="{{ url_for('inventory_bp.list_inventory') }}" class="text-[9px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest hover:underline underline-offset-4">Show All ✕</a>
+                <div class="mt-4 inline-flex items-center gap-3 bg-amber-50 border border-amber-200/50 px-4 py-2 rounded-2xl w-full sm:w-auto justify-between sm:justify-start shadow-sm">
+                    <span class="text-[9px] font-black text-amber-700 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-2 h-2 bg-amber-500 rounded-full animate-ping"></span> Low Stock Filter
+                    </span>
+                    <a href="{{ url_for('inventory_bp.list_inventory') }}" class="text-[9px] font-black text-indigo-600 uppercase tracking-widest hover:text-slate-950 transition-colors">Show All ✕</a>
                 </div>
                 {% endif %}
             </div>
 
-            <div class="flex flex-wrap gap-3 w-full lg:w-auto">
+            <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
                 {% if current_user.role in ['founder', 'admin'] %}
-                <select onchange="window.location.href='?branch_id=' + this.value"
-                    class="flex-1 lg:flex-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-[10px] font-black uppercase tracking-widest rounded-2xl px-4 py-4 outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:ring-indigo-900 cursor-pointer">
-                    <option value="">🌍 All Branches</option>
-                    {% for branch in branches %}
-                    <option value="{{ branch.id }}" {% if current_branch_id == branch.id|string %}selected{% endif %}>📍 {{ branch.name }}</option>
-                    {% endfor %}
-                </select>
+                <div class="relative w-full sm:w-auto">
+                    <select onchange="window.location.href='?branch_id=' + this.value" 
+                        class="w-full sm:w-auto bg-white border border-slate-200 text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-2xl px-5 py-4 outline-none focus:ring-4 focus:ring-indigo-100 cursor-pointer shadow-sm transition-all appearance-none pr-12">
+                        <option value="">🌍 All Branches</option>
+                        {% for branch in branches %}
+                        <option value="{{ branch.id }}" {% if current_branch_id == branch.id|string %}selected{% endif %}>📍 {{ branch.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </div>
+                </div>
                 {% endif %}
                 <button onclick="toggleModal('productModal')"
-                    class="flex-1 lg:flex-none bg-indigo-600 text-white px-8 py-4 md:px-10 md:py-5 rounded-[1.5rem] font-black shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 uppercase text-[10px] tracking-[0.2em]">
-                    <span class="text-xl">+</span> Add Product
+                    class="w-full sm:w-auto bg-indigo-600 text-white px-8 py-4 md:py-5 rounded-2xl md:rounded-[1.5rem] font-black shadow-xl shadow-indigo-200/50 hover:bg-slate-950 hover:-translate-y-1 active:scale-95 transition-all flex items-center justify-center gap-3 uppercase text-[10px] tracking-[0.2em]">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    Add Product
                 </button>
             </div>
         </div>
 
-        {# --- METRICS GRID --- #}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-10">
-            <div class="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm group hover:border-indigo-200 dark:hover:border-indigo-900 transition-all">
-                <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Items in Shop</p>
-                <p class="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">{{ total_items }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">SKUs</span></p>
+        {# Stats Grid #}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-12">
+            <div class="bg-white p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Items in Shop</p>
+                <p class="text-3xl md:text-4xl font-black text-slate-900 tracking-tighter">{{ total_items }} <span class="text-xs text-slate-300 font-bold uppercase ml-1 tracking-normal">SKUs</span></p>
             </div>
-            <a href="?filter=low_stock" class="bg-white dark:bg-slate-900 p-6 md:p-8 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm group hover:border-amber-200 transition-all cursor-pointer">
-                <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] mb-1">Restock Alerts</p>
-                <p class="text-3xl font-black text-amber-600 tracking-tighter">{{ low_stock_count }} <span class="text-xs text-slate-400 font-bold uppercase ml-1">Low</span></p>
+
+            <a href="?filter=low_stock" class="bg-white p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] border border-slate-100 shadow-sm group hover:border-amber-400 transition-all hover:shadow-md">
+                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Restock Alerts</p>
+                <div class="flex items-baseline gap-2">
+                    <p class="text-3xl md:text-4xl font-black text-amber-600 tracking-tighter">{{ low_stock_count }}</p>
+                    <span class="text-xs text-amber-200 font-bold uppercase tracking-widest">Low</span>
+                </div>
             </a>
-            <div class="bg-slate-950 dark:bg-indigo-950 p-6 md:p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
-                <p class="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-1">Inventory Value</p>
+
+            <div class="bg-slate-950 p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
+                <div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-500/10 rounded-full blur-3xl group-hover:bg-indigo-500/20 transition-all"></div>
+                <p class="text-[9px] md:text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-2">Inventory Value</p>
                 {% if has_premium_analytics %}
-                <p class="text-2xl font-black text-white tracking-tighter">₦{{ "{:,.2f}".format(total_inventory_value) }}</p>
+                <p class="text-2xl md:text-3xl font-black text-white tracking-tighter">₦{{ "{:,.2f}".format(total_inventory_value) }}</p>
                 {% else %}
-                <div class="filter blur-md select-none opacity-40">
-                    <p class="text-2xl font-black text-white tracking-tighter">₦8,500,000.00</p>
+                <div class="filter blur-md select-none opacity-20">
+                    <p class="text-2xl md:text-3xl font-black text-white tracking-tighter">₦8,500,000.00</p>
                 </div>
                 <div class="absolute inset-0 flex items-center justify-center">
-                    <span class="text-[8px] font-black text-indigo-400 bg-indigo-950/80 px-2 py-1 rounded border border-indigo-800 uppercase tracking-widest">Premium Analytics</span>
+                    <span class="text-[8px] font-black text-white bg-indigo-600 px-3 py-1.5 rounded-full border border-white/20 shadow-xl backdrop-blur-sm">UPGRADE TO PRO</span>
                 </div>
                 {% endif %}
             </div>
 
-            <div class="bg-emerald-600 dark:bg-emerald-900 p-6 md:p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
-                <p class="text-[10px] font-black text-emerald-100 uppercase tracking-[0.2em] mb-1">Expected Profit</p>
+            <div class="bg-emerald-600 p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] shadow-2xl relative overflow-hidden group">
+                <p class="text-[9px] md:text-[10px] font-black text-emerald-100 uppercase tracking-[0.2em] mb-2">Expected Profit</p>
                 {% if has_premium_analytics %}
-                <p class="text-2xl font-black text-white tracking-tighter">₦{{ "{:,.2f}".format(potential_profit) }}</p>
+                <p class="text-2xl md:text-3xl font-black text-white tracking-tighter">₦{{ "{:,.2f}".format(potential_profit) }}</p>
                 {% else %}
-                <div class="filter blur-md select-none opacity-40">
-                    <p class="text-2xl font-black text-white tracking-tighter">₦1,250,000.00</p>
+                <div class="filter blur-md select-none opacity-20">
+                    <p class="text-2xl md:text-3xl font-black text-white tracking-tighter">₦1,250,000.00</p>
                 </div>
-                <div class="absolute inset-0 flex items-center justify-center bg-emerald-700/10">
-                    <a href="{{ url_for('main_bp.billing') }}" class="text-[8px] font-black text-white bg-emerald-950 px-3 py-1.5 rounded-full hover:scale-105 transition-all uppercase tracking-widest">Upgrade Ledger</a>
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <a href="{{ url_for('main_bp.billing') }}" class="text-[8px] font-black text-white bg-slate-950 px-4 py-2 rounded-full hover:scale-105 transition-all shadow-2xl border border-white/10">GET ANALYTICS</a>
                 </div>
                 {% endif %}
             </div>
         </div>
 
-        {# --- TABLE SECTION --- #}
-        <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] md:rounded-[3.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+        {# Content Area #}
+        <div class="bg-white rounded-3xl md:rounded-[2.5rem] border border-slate-100 shadow-xl shadow-slate-200/50 overflow-hidden">
+            
+            {# DESKTOP TABLE VIEW #}
             <div class="hidden md:block overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[900px]">
+                <table class="w-full text-left border-collapse min-w-[950px]">
                     <thead>
-                        <tr class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                            <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.2em]">Product & Location</th>
-                            <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.2em]">Pricing (Buy/Sell)</th>
-                            <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.2em] text-center">Available</th>
-                            <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.2em]">Status</th>
-                            <th class="px-8 py-6 text-[10px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-[0.2em] text-right">Actions</th>
+                        <tr class="bg-slate-50/80 border-b border-slate-100">
+                            <th class="px-8 py-7 text-[10px] font-black uppercase text-slate-400 tracking-widest">Product & Location</th>
+                            <th class="px-8 py-7 text-[10px] font-black uppercase text-slate-400 tracking-widest">Pricing</th>
+                            <th class="px-8 py-7 text-[10px] font-black uppercase text-slate-400 tracking-widest text-center">Stock</th>
+                            <th class="px-8 py-7 text-[10px] font-black uppercase text-slate-400 tracking-widest text-center">Status</th>
+                            <th class="px-8 py-7 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
+                    <tbody class="divide-y divide-slate-50">
                         {% for p in products %}
-                        <tr class="hover:bg-indigo-50/20 dark:hover:bg-indigo-900/10 transition-all group">
+                        <tr class="hover:bg-indigo-50/20 transition-all group">
                             <td class="px-8 py-6">
-                                <div class="flex items-center gap-4">
+                                <div class="flex items-center gap-5">
                                     <div class="relative flex-shrink-0">
                                         {% if p.gallery and p.gallery[0] %}
-                                        {% set img_url = p.gallery[0].image_path %}
-                                        {% set display_url = img_url | replace('/upload/', '/upload/w_200,h_200,c_fill,g_auto,f_auto,q_auto/') if "cloudinary.com" in img_url else img_url %}
-                                        <img src="{{ display_url }}" alt="{{ p.name }}" class="w-12 h-12 rounded-2xl object-cover border border-slate-100 dark:border-slate-700 shadow-sm" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name={{ p.name|urlencode }}&background=6366f1&color=fff';">
-                                        {% if p.gallery|length > 1 %}
-                                        <div class="absolute -top-2 -right-2 bg-indigo-600 text-white text-[8px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">+{{ p.gallery|length - 1 }}</div>
-                                        {% endif %}
+                                            {% set img_url = p.gallery[0].image_path %}
+                                            {% set display_url = img_url | replace('/upload/', '/upload/w_200,h_200,c_fill,g_auto,f_auto,q_auto/') if "cloudinary.com" in img_url else img_url %}
+                                            <img src="{{ display_url }}" alt="{{ p.name }}" class="w-14 h-14 rounded-2xl object-cover border border-slate-100 shadow-sm group-hover:scale-105 transition-transform">
                                         {% else %}
-                                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-300"><i class="fas fa-image"></i></div>
+                                            <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-300">
+                                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                                            </div>
                                         {% endif %}
                                     </div>
                                     <div>
-                                        <div class="font-black text-slate-900 dark:text-white text-lg uppercase tracking-tighter group-hover:text-indigo-600 transition-colors cursor-pointer js-view-history" data-id="{{ p.id }}">{{ p.name }}</div>
-                                        <div class="flex gap-2 items-center mt-1">
-                                            <span class="text-[9px] font-black bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded uppercase tracking-widest">📍 {{ p.branch.name if p.branch else 'Central' }}</span>
-                                            <span class="text-[9px] font-black bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded uppercase tracking-widest">{{ p.category or 'General' }}</span>
+                                        <div class="font-black text-slate-900 text-lg uppercase tracking-tighter group-hover:text-indigo-600 transition-colors cursor-pointer leading-tight" onclick="viewHistory('{{ p.id }}')">
+                                            {{ p.name }}
+                                        </div>
+                                        <div class="flex gap-2 mt-2">
+                                            <span class="text-[8px] font-black bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded uppercase">📍 {{ p.branch.name if p.branch else 'Central' }}</span>
+                                            <span class="text-[8px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase">{{ p.category or 'General' }}</span>
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td class="px-8 py-6">
                                 <div class="flex flex-col">
-                                    <span class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase">Cost: ₦{{ "{:,.0f}".format(p.cost_price or 0) }}</span>
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-sm font-black text-emerald-600 dark:text-emerald-400">Sale: ₦{{ "{:,.0f}".format(p.price) }}</span>
-                                        {% if p.price and p.cost_price and p.price > 0 %}
-                                        {% set margin = ((p.price - p.cost_price) / p.price * 100) | round(1) %}
-                                        <span class="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400">{{ margin }}%</span>
-                                        {% endif %}
-                                    </div>
+                                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Cost: ₦{{ "{:,.0f}".format(p.cost_price or 0) }}</span>
+                                    <span class="text-base font-black text-emerald-600">Sale: ₦{{ "{:,.0f}".format(p.price) }}</span>
                                 </div>
                             </td>
                             <td class="px-8 py-6 text-center">
-                                <span class="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{{ p.stock_quantity }}</span>
+                                <span class="text-2xl font-black text-slate-900 tracking-tighter">{{ p.stock_quantity }}</span>
                             </td>
-                            <td class="px-8 py-6">
+                            <td class="px-8 py-6 text-center">
                                 {% if p.stock_quantity <= (p.min_stock_level or 0) %}
-                                <span class="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 rounded-full font-black text-[8px] uppercase tracking-widest">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span> Low
-                                </span>
+                                    <span class="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 text-rose-600 rounded-full font-black text-[8px] uppercase tracking-widest border border-rose-100">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span> Low
+                                    </span>
                                 {% else %}
-                                <span class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded-full font-black text-[8px] uppercase tracking-widest">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Healthy
-                                </span>
+                                    <span class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full font-black text-[8px] uppercase tracking-widest border border-emerald-100">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Healthy
+                                    </span>
                                 {% endif %}
                             </td>
                             <td class="px-8 py-6 text-right">
                                 <div class="flex justify-end gap-2">
-                                    <button class="js-adjust-stock bg-slate-900 dark:bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-600 transition-all text-[9px] font-black uppercase shadow-lg shadow-slate-200/50 dark:shadow-none" data-id="{{ p.id }}" data-name="{{ p.name }}">Adjust</button>
-                                    <button class="js-purge-product bg-rose-50 dark:bg-rose-950/30 text-rose-500 p-2.5 rounded-xl hover:bg-rose-600 hover:text-white transition-all" data-id="{{ p.id }}" data-name="{{ p.name }}">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    <button onclick="openAdjustModal('{{ p.id }}', '{{ p.name }}')" class="bg-slate-950 text-white px-5 py-2.5 rounded-xl hover:bg-indigo-600 transition-all text-[9px] font-black uppercase shadow-lg shadow-slate-200">Adjust</button>
+                                    <button onclick="triggerPurgeModal('{{ p.id }}', '{{ p.name }}')" class="bg-rose-50 text-rose-500 p-2.5 rounded-xl hover:bg-rose-600 hover:text-white transition-all group/trash">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                                     </button>
                                 </div>
                             </td>
@@ -156,279 +170,233 @@
                 </table>
             </div>
 
-            {# --- MOBILE CARDS --- #}
-            <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {# MOBILE CARD VIEW #}
+            <div class="md:hidden divide-y divide-slate-100">
+                {% if not products %}
+                <div class="px-8 py-24 text-center">
+                    <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-8 h-8 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    </div>
+                    <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">No products in inventory</p>
+                </div>
+                {% endif %}
                 {% for p in products %}
-                <div class="p-6">
-                    <div class="flex items-start justify-between mb-4">
-                        <div class="flex items-center gap-4">
-                            <div class="h-14 w-14 bg-slate-100 dark:bg-slate-800 rounded-2xl overflow-hidden">
-                                {% if p.gallery and p.gallery[0] %}
+                <div class="p-6 flex flex-col gap-5 active:bg-slate-50 transition-colors">
+                    <div class="flex items-start gap-4">
+                        <div class="w-20 h-20 rounded-2xl bg-slate-100 flex-shrink-0 overflow-hidden border border-slate-100 shadow-sm">
+                            {% if p.gallery and p.gallery[0] %}
                                 <img src="{{ p.gallery[0].image_path }}" class="w-full h-full object-cover">
-                                {% else %}
-                                <div class="w-full h-full flex items-center justify-center text-slate-300"><i class="fas fa-image"></i></div>
+                            {% else %}
+                                <div class="w-full h-full flex items-center justify-center text-slate-300">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between items-start">
+                                <h4 class="font-black text-slate-900 uppercase tracking-tighter text-lg leading-tight" onclick="viewHistory('{{ p.id }}')">{{ p.name }}</h4>
+                                {% if p.stock_quantity <= (p.min_stock_level or 0) %}
+                                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
                                 {% endif %}
                             </div>
-                            <div>
-                                <h3 class="font-black text-slate-900 dark:text-white uppercase tracking-tighter text-lg leading-tight">{{ p.name }}</h3>
-                                <p class="text-[9px] font-black text-indigo-500 uppercase tracking-widest mt-1">📍 {{ p.branch.name if p.branch else 'Central' }}</p>
+                            <p class="text-[9px] font-black text-indigo-500 uppercase mt-1">📍 {{ p.branch.name if p.branch else 'Central' }}</p>
+                            <div class="flex items-center gap-6 mt-4">
+                                <div>
+                                    <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Stock</p>
+                                    <p class="text-2xl font-black text-slate-900 tracking-tighter">{{ p.stock_quantity }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Price</p>
+                                    <p class="text-2xl font-black text-emerald-600 tracking-tighter">₦{{ "{:,.0f}".format(p.price) }}</p>
+                                </div>
                             </div>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{{ p.stock_quantity }}</p>
-                            <p class="text-[8px] font-black text-slate-400 uppercase">In Stock</p>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl mb-4">
-                        <div>
-                            <p class="text-[8px] font-black text-slate-400 uppercase">Price</p>
-                            <p class="text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase">₦{{ "{:,.0f}".format(p.price) }}</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-[8px] font-black text-slate-400 uppercase">Margin</p>
-                            <p class="text-xs font-black text-slate-900 dark:text-white uppercase">
-                                {{ (((p.price - p.cost_price) / p.price * 100) | round(1)) if p.price > 0 else 0 }}%
-                            </p>
                         </div>
                     </div>
                     <div class="flex gap-2">
-                        <button class="js-adjust-stock flex-1 py-3 bg-slate-900 dark:bg-indigo-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest" data-id="{{ p.id }}" data-name="{{ p.name }}">Update Stock</button>
-                        <button class="js-view-history px-4 py-3 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl text-[10px] font-black uppercase tracking-widest" data-id="{{ p.id }}">History</button>
-                        <button class="js-purge-product px-4 py-3 bg-rose-50 dark:bg-rose-950/30 text-rose-500 rounded-xl" data-id="{{ p.id }}" data-name="{{ p.name }}">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <button onclick="openAdjustModal('{{ p.id }}', '{{ p.name }}')" class="flex-1 bg-slate-950 text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-lg active:scale-95 transition-all">Update Stock</button>
+                        <button onclick="triggerPurgeModal('{{ p.id }}', '{{ p.name }}')" class="w-14 bg-rose-50 text-rose-500 flex items-center justify-center rounded-2xl active:scale-95 transition-all">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                         </button>
                     </div>
                 </div>
                 {% endfor %}
             </div>
-            {% if not products %}
-            <div class="px-8 py-24 text-center">
-                <p class="text-[11px] font-black text-slate-300 dark:text-slate-700 uppercase italic tracking-widest">Zero Inventory nodes detected in this sector.</p>
-            </div>
-            {% endif %}
         </div>
     </div>
-</div>
 
-{# --- MODALS --- #}
-<div id="productModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-        <div class="p-6 md:p-8 border-b border-slate-50 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/20">
-            <div>
-                <h3 class="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tighter">New Asset</h3>
-                <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest">Register Inventory</p>
-            </div>
-            <button onclick="toggleModal('productModal')" class="h-10 w-10 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400">✕</button>
-        </div>
-        <form id="addProductForm" action="{{ url_for('inventory_bp.add_product') }}" method="POST" enctype="multipart/form-data" class="p-6 md:p-8 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="md:col-span-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Name</label>
-                <input type="text" name="name" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" required>
-            </div>
-
-            <div class="md:col-span-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Description</label>
-                <textarea name="description" rows="3" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Material, size, or other details..."></textarea>
-            </div>
-
-            <div class="md:col-span-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Product Images</label>
-                <div class="relative group border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-[2rem] p-8 transition-all hover:border-indigo-400 hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 flex flex-col items-center justify-center">
-                    <i class="fas fa-cloud-upload-alt text-2xl text-slate-300 mb-2"></i>
-                    <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest text-center">Click to Upload Images</p>
-                    <input type="file" name="product_images" id="imageInput" multiple accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
+    {# MODAL: ADD PRODUCT #}
+    <div id="productModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-xl z-[200] flex items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-2xl sm:rounded-[3rem] shadow-2xl h-full sm:h-auto max-h-[100vh] sm:max-h-[92vh] flex flex-col animate-in fade-in zoom-in duration-200">
+            <div class="p-6 md:p-10 border-b border-slate-50 flex justify-between items-center bg-slate-50/30 flex-shrink-0">
+                <div>
+                    <h3 class="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tighter">New Asset</h3>
+                    <p class="text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] mt-1">Register Inventory</p>
                 </div>
-                <div id="imagePreviewContainer" class="flex flex-wrap gap-3 mt-4"></div>
+                <button onclick="toggleModal('productModal')" class="w-12 h-12 flex items-center justify-center bg-white rounded-full text-slate-400 shadow-sm hover:text-rose-500 transition-all text-xl">✕</button>
             </div>
 
-            <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Branch/Location</label>
-                {% if current_user.role in ['founder', 'admin'] %}
-                <select name="branch_id" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
-                    <option value="">Central/Default</option>
-                    {% for branch in branches %}
-                    <option value="{{ branch.id }}" {% if branch.id == current_user.branch_id %}selected{% endif %}>{{ branch.name }}</option>
-                    {% endfor %}
-                </select>
-                {% else %}
-                <div class="relative">
-                    <select disabled class="w-full bg-slate-100 dark:bg-slate-800/50 border-none rounded-2xl p-4 text-sm font-bold text-slate-400 dark:text-slate-500 outline-none appearance-none cursor-not-allowed">
-                        {% for branch in branches %}
-                        {% if branch.id == current_user.branch_id %}
-                        <option selected>{{ branch.name }}</option>
-                        {% endif %}
-                        {% endfor %}
-                    </select>
-                    <input type="hidden" name="branch_id" value="{{ current_user.branch_id }}">
-                </div>
-                {% endif %}
-            </div>
-
-            <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Category</label>
-                <input type="text" name="category" list="category-suggestions" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none">
-                <datalist id="category-suggestions">
-                    <option value="General"><option value="Boutique"><option value="Electronics"><option value="Cosmetics">
-                </datalist>
-            </div>
-
-            <div class="md:col-span-2">
-                <div class="flex items-center justify-between p-4 bg-indigo-50/50 dark:bg-indigo-900/20 rounded-2xl border border-indigo-100/50 dark:border-indigo-900/50">
-                    <div>
-                        <label class="text-[10px] font-black uppercase text-slate-900 dark:text-white tracking-widest">Public Storefront</label>
-                        <p class="text-[9px] text-slate-400 dark:text-slate-500 font-bold uppercase">Enable for web customers</p>
+            <form id="addProductForm" action="{{ url_for('inventory_bp.add_product') }}" method="POST" enctype="multipart/form-data" class="p-6 md:p-10 overflow-y-auto custom-scrollbar flex-1">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-10">
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Product Name</label>
+                        <input type="text" name="name" placeholder="e.g. Vintage Denim Jacket" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 md:p-5 text-sm font-bold focus:bg-white focus:border-indigo-200 outline-none transition-all shadow-inner" required>
                     </div>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" name="is_visible_on_store" class="sr-only peer" checked>
-                        <div class="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
-                    </label>
+
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Description</label>
+                        <textarea name="description" rows="2" placeholder="Item details, size, and material..." class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 md:p-5 text-sm font-bold focus:bg-white focus:border-indigo-200 outline-none resize-none shadow-inner"></textarea>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <div class="flex items-center justify-between p-5 bg-indigo-50/50 rounded-3xl border border-indigo-100/50">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-900 tracking-widest">Public Storefront</label>
+                                <p class="text-[8px] text-slate-400 font-bold uppercase mt-0.5">Allow customers to see this online</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" name="is_visible_on_store" class="sr-only peer" checked>
+                                <div class="w-12 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Product Images</label>
+                        <div class="relative group border-2 border-dashed border-slate-200 rounded-[2rem] p-8 md:p-12 transition-all hover:border-indigo-400 hover:bg-indigo-50/20 flex flex-col items-center justify-center cursor-pointer">
+                            <svg class="w-8 h-8 text-slate-300 mb-3 group-hover:text-indigo-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest group-hover:text-indigo-600">Drop files or tap to upload</p>
+                            <input type="file" name="product_images" id="imageInput" multiple accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
+                        </div>
+                        <div id="imagePreviewContainer" class="flex flex-wrap gap-3 mt-4"></div>
+                    </div>
+
+                    <div class="md:col-span-1">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Category</label>
+                        <input type="text" name="category" list="category-suggestions" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-bold outline-none focus:bg-white focus:border-indigo-100">
+                    </div>
+
+                    <div class="md:col-span-1">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">SKU / Serial</label>
+                        <input type="text" name="sku" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-mono font-bold outline-none uppercase focus:bg-white focus:border-indigo-100" required>
+                    </div>
+
+                    <div class="md:col-span-1">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Initial Stock</label>
+                        <input type="number" name="initial_stock" value="0" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-bold outline-none focus:bg-white focus:border-indigo-100">
+                    </div>
+
+                    <div class="md:col-span-1">
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Alert Level</label>
+                        <input type="number" name="min_level" value="5" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-bold outline-none focus:bg-white focus:border-indigo-100">
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Cost Price (₦)</label>
+                        <input type="number" step="0.01" name="cost_price" class="w-full bg-indigo-50/50 border-2 border-indigo-100 rounded-2xl p-4 text-sm font-black text-indigo-600 outline-none shadow-sm" required>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Selling Price (₦)</label>
+                        <input type="number" step="0.01" name="price" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-black text-slate-900 outline-none focus:bg-white focus:border-indigo-100 shadow-sm" required>
+                    </div>
+                    
+                    <div class="md:col-span-2 pt-6">
+                        <button type="submit" id="regBtn" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black shadow-2xl shadow-indigo-200 hover:bg-slate-950 transition-all uppercase text-xs tracking-[0.2em] flex items-center justify-center gap-3">
+                            <span>Register Product</span>
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </form>
+        </div>
+    </div>
 
-            <div class="md:col-span-2">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">SKU / Serial</label>
-                <input type="text" name="sku" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-mono font-bold dark:text-white outline-none uppercase" required>
+    {# MODAL: ADJUST STOCK #}
+    <div id="adjustModal" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[210] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
+            <div class="p-8 bg-slate-950 text-white relative">
+                <h3 class="text-xl font-black uppercase tracking-tighter" id="adjustTitle">Update Level</h3>
+                <p class="text-[9px] font-black text-indigo-400 uppercase tracking-[0.2em] mt-1">Manual Inventory Audit</p>
+                <button onclick="toggleModal('adjustModal')" class="absolute top-8 right-8 text-slate-500 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                </button>
             </div>
-
-            <div class="md:col-span-1">
-                <div class="flex justify-between items-center px-1 mb-2">
-                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Cost Price (₦)</label>
-                    <span id="margin-preview" class="text-[8px] font-black bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded uppercase">Margin: 0%</span>
+            <form id="adjustForm" method="POST" class="p-8 space-y-6">
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block tracking-widest">Quantity Adjustment (+ / -)</label>
+                    <input type="number" name="adjustment" placeholder="e.g. +10 or -2" class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-6 text-3xl font-black focus:bg-white focus:border-indigo-100 outline-none transition-all shadow-inner" required>
                 </div>
-                <input type="number" step="0.01" name="cost_price" id="cost_price_input" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold text-indigo-600 dark:text-indigo-400 outline-none" required>
-            </div>
-
-            <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Selling Price (₦)</label>
-                <input type="number" step="0.01" name="price" id="selling_price_input" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" required>
-            </div>
-
-            <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Opening Stock (Qty)</label>
-                <input type="number" name="stock_quantity" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" value="0" required>
-            </div>
-
-            <div class="md:col-span-1">
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest px-1">Min Stock Alert</label>
-                <input type="number" name="min_stock_level" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none" value="5" required>
-            </div>
-
-            <div class="md:col-span-2">
-                <button type="submit" id="regBtn" class="w-full bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-lg hover:bg-slate-900 transition-all uppercase text-[11px] tracking-widest">Register Product</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="adjustModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden">
-        <div class="p-8 bg-slate-900 dark:bg-slate-800 text-white">
-            <h3 class="text-xl font-black uppercase tracking-tighter" id="adjustTitle">Update Level</h3>
-            <p class="text-[10px] font-black text-indigo-400 uppercase tracking-widest mt-1">Inventory Audit</p>
+                <div>
+                    <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block tracking-widest">Reason for Change</label>
+                    <select name="reason" class="w-full bg-slate-50 border-none rounded-2xl p-5 text-sm font-black outline-none cursor-pointer appearance-none shadow-sm">
+                        <option value="Restock">📦 Restock</option>
+                        <option value="Audit Correction">🔍 Audit Correction</option>
+                        <option value="Damage/Loss">⚠️ Damage/Loss</option>
+                        <option value="Transfer">🔄 Branch Transfer</option>
+                    </select>
+                </div>
+                <div class="pt-2">
+                    <button type="submit" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-950 transition-all shadow-xl shadow-indigo-100 active:scale-95">Confirm Update</button>
+                </div>
+            </form>
         </div>
-        <form id="adjustForm" method="POST" class="p-8 space-y-5">
-            <div>
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Units (+ or -)</label>
-                <input type="number" name="adjustment" placeholder="e.g. +10" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-5 text-2xl font-black dark:text-white outline-none" required>
-            </div>
-            <div>
-                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block tracking-widest">Reason</label>
-                <select name="reason" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl p-4 text-sm font-bold dark:text-white outline-none">
-                    <option value="Restock">Restock</option>
-                    <option value="Audit Correction">Audit Correction</option>
-                    <option value="Damage/Loss">Damage/Loss</option>
-                    <option value="Transfer">Branch Transfer</option>
-                </select>
-            </div>
-            <div class="flex gap-3 pt-2">
-                <button type="button" onclick="toggleModal('adjustModal')" class="flex-1 text-[10px] font-black uppercase text-slate-400 py-4">Cancel</button>
-                <button type="submit" class="flex-1 bg-indigo-600 text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest">Confirm</button>
-            </div>
-        </form>
     </div>
-</div>
 
-<div id="historyModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[110] flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-[2.5rem] shadow-2xl overflow-hidden">
-        <div class="p-6 border-b border-slate-50 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/20">
-            <h3 id="historyProductName" class="text-lg font-black text-slate-900 dark:text-white uppercase">Movement History</h3>
-            <button onclick="toggleModal('historyModal')" class="text-slate-400">✕</button>
+    {# MODAL: HISTORY #}
+    <div id="historyModal" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[220] flex items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-xl sm:rounded-[3rem] shadow-2xl overflow-hidden h-full sm:h-auto max-h-[100vh] sm:max-h-[85vh] flex flex-col">
+            <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50 flex-shrink-0">
+                <div>
+                    <h3 id="historyProductName" class="text-xl font-black text-slate-900 uppercase tracking-tight">Movement History</h3>
+                    <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Full Transaction Audit Trail</p>
+                </div>
+                <button onclick="toggleModal('historyModal')" class="w-10 h-10 flex items-center justify-center rounded-full bg-white shadow-sm text-slate-300 hover:text-rose-500 transition-colors">✕</button>
+            </div>
+            <div id="historyContent" class="p-8 overflow-y-auto custom-scrollbar flex-1 bg-white"></div>
         </div>
-        <div id="historyContent" class="p-6 max-h-[450px] overflow-y-auto custom-scrollbar"></div>
     </div>
-</div>
 
-<style>
-    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
-    .swal2-popup { border-radius: 2rem !important; }
-</style>
-
-<script>
-    const isDarkMode = () => document.documentElement.classList.contains('dark');
+    <script>
     const QuikFloAlert = Swal.mixin({
         customClass: {
-            popup: 'rounded-[2rem] border-2 border-slate-100 dark:border-slate-800 shadow-2xl dark:bg-slate-900',
-            title: 'font-black uppercase tracking-tighter text-slate-900 dark:text-white',
-            confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2 shadow-lg',
-            cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
+            popup: 'rounded-[2.5rem] border-none shadow-2xl p-8 sm:p-10',
+            title: 'font-black uppercase tracking-tighter text-slate-900 text-2xl',
+            htmlContainer: 'text-[11px] font-bold text-slate-500 uppercase tracking-widest py-6',
+            confirmButton: 'bg-indigo-600 text-white px-10 py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest mx-2 shadow-xl shadow-indigo-100 hover:bg-slate-950 transition-all',
+            cancelButton: 'bg-slate-100 text-slate-400 px-10 py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest mx-2 hover:bg-slate-200 transition-all'
         },
-        buttonsStyling: false,
-        background: isDarkMode() ? '#0f172a' : '#ffffff',
-        color: isDarkMode() ? '#f8fafc' : '#0f172a'
+        buttonsStyling: false
     });
 
     function toggleModal(id) {
         const modal = document.getElementById(id);
-        if (modal) modal.classList.toggle('hidden');
-    }
-
-    // Live Margin Logic
-    const costInput = document.getElementById('cost_price_input');
-    const priceInput = document.getElementById('selling_price_input');
-    const marginLabel = document.getElementById('margin-preview');
-
-    function updateMargin() {
-        const cost = parseFloat(costInput.value) || 0;
-        const price = parseFloat(priceInput.value) || 0;
-        if (price > 0) {
-            const margin = (((price - cost) / price) * 100).toFixed(1);
-            marginLabel.innerText = `Margin: ${margin}%`;
-            marginLabel.classList.toggle('text-emerald-500', margin > 20);
-        } else {
-            marginLabel.innerText = 'Margin: 0%';
+        if (modal) {
+            modal.classList.toggle('hidden');
+            document.body.style.overflow = modal.classList.contains('hidden') ? 'auto' : 'hidden';
         }
     }
 
-    if(costInput) costInput.addEventListener('input', updateMargin);
-    if(priceInput) priceInput.addEventListener('input', updateMargin);
-
-    // Image Preview Logic
-    const imageInput = document.getElementById('imageInput');
-    if(imageInput) {
-        imageInput.addEventListener('change', function(e) {
-            const container = document.getElementById('imagePreviewContainer');
-            container.innerHTML = '';
-            Array.from(this.files).forEach(file => {
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    const div = document.createElement('div');
-                    div.className = "w-16 h-16 rounded-xl border-2 border-white dark:border-slate-700 shadow-md overflow-hidden bg-white dark:bg-slate-800";
-                    div.innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover">`;
-                    container.appendChild(div);
-                };
-                reader.readAsDataURL(file);
-            });
+    document.getElementById('imageInput').addEventListener('change', function(e) {
+        const container = document.getElementById('imagePreviewContainer');
+        container.innerHTML = '';
+        Array.from(this.files).forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const div = document.createElement('div');
+                div.className = "w-20 h-20 rounded-2xl border-4 border-white shadow-lg overflow-hidden bg-white ring-1 ring-slate-100 flex-shrink-0 animate-in zoom-in duration-200";
+                div.innerHTML = `<img src="${event.target.result}" class="w-full h-full object-cover">`;
+                container.appendChild(div);
+            };
+            reader.readAsDataURL(file);
         });
-    }
+    });
 
     function triggerPurgeModal(id, name) {
         QuikFloAlert.fire({
             title: 'Confirm Purge',
-            text: `Permanent deletion of ${name} from inventory?`,
+            text: `Deleting ${name} will erase it from inventory forever.`,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonText: 'Confirm Purge',
+            confirmButtonText: 'Yes, Delete Asset',
+            cancelButtonText: 'Keep Product'
         }).then((result) => {
             if (result.isConfirmed) {
                 const form = document.createElement('form');
@@ -442,6 +410,7 @@
 
     function openAdjustModal(id, name) {
         const form = document.getElementById('adjustForm');
+        form.setAttribute('data-product-id', id);
         form.action = `/inventory/adjust/${id}`;
         document.getElementById('adjustTitle').innerText = name;
         toggleModal('adjustModal');
@@ -449,76 +418,76 @@
 
     async function viewHistory(productId) {
         const content = document.getElementById('historyContent');
-        content.innerHTML = '<p class="text-center font-bold text-slate-400 animate-pulse uppercase text-[10px] py-10">Fetching Audit Trail...</p>';
+        content.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-24">
+                <div class="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p class="font-black text-slate-400 uppercase text-[9px] tracking-widest">Decrypting Logs...</p>
+            </div>`;
         toggleModal('historyModal');
         try {
             const response = await fetch(`/inventory/api/logs/${productId}`);
             const data = await response.json();
             document.getElementById('historyProductName').innerText = data.product;
+            if (!data.logs || data.logs.length === 0) {
+                content.innerHTML = `
+                    <div class="text-center py-24">
+                        <div class="text-slate-100 mb-4"><svg class="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+                        <p class="text-slate-400 font-black uppercase text-[10px] tracking-widest">No movement recorded for this item.</p>
+                    </div>`;
+                return;
+            }
             content.innerHTML = data.logs.map(log => `
-                <div class="flex justify-between items-center py-5 border-b border-slate-50 dark:border-slate-800 last:border-0">
-                    <div>
-                        <p class="text-xs font-black text-slate-900 dark:text-white uppercase tracking-tight">${log.reason}</p>
-                        <p class="text-[9px] text-slate-400 font-bold uppercase mt-1">${log.timestamp} • ${log.user}</p>
+                <div class="flex justify-between items-center py-6 border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors px-2 rounded-xl">
+                    <div class="pr-4">
+                        <p class="text-[11px] font-black text-slate-900 uppercase leading-tight tracking-tight">${log.reason}</p>
+                        <p class="text-[8px] text-slate-400 font-bold uppercase mt-1.5 tracking-widest">${log.timestamp} • <span class="text-indigo-500">${log.user}</span></p>
                     </div>
-                    <div class="text-right">
-                        <span class="px-3 py-1 rounded-lg text-xs font-black ${log.change >= 0 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'}">
+                    <div class="text-right flex-shrink-0">
+                        <span class="px-4 py-2 rounded-xl text-[10px] font-black ${log.change >= 0 ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'}">
                             ${log.change >= 0 ? '+' : ''}${log.change}
                         </span>
                     </div>
-                </div>`).join('');
+                </div>
+            `).join('');
         } catch (e) {
-            content.innerHTML = '<p class="text-center text-rose-500 font-bold py-20 uppercase text-[10px]">Transmission Error.</p>';
+            content.innerHTML = `
+                <div class="text-center py-24 bg-rose-50 rounded-3xl border border-rose-100">
+                    <p class="text-rose-500 font-black py-4 uppercase text-[10px] tracking-widest">Network Error: Failed to fetch logs.</p>
+                </div>`;
         }
     }
 
-    // FORM SUBMISSION HANDLING
-    const addProductForm = document.getElementById('addProductForm');
-    if(addProductForm) {
-        addProductForm.addEventListener('submit', function(e) {
-            if (!navigator.onLine) {
-                e.preventDefault();
-                QuikFloAlert.fire({ title: 'System Offline', text: 'You need an internet connection to sync with Cloudinary.', icon: 'info' });
-            } else {
-                const btn = document.getElementById('regBtn');
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-3"></i> Syncing Assets...';
-                btn.classList.add('opacity-70', 'cursor-not-allowed');
-            }
-        });
+    document.getElementById('addProductForm').addEventListener('submit', function(e) {
+        if (!navigator.onLine) {
+            e.preventDefault();
+            QuikFloAlert.fire({ 
+                title: 'Offline', 
+                text: 'Internet connection required for secure Cloudinary sync.', 
+                icon: 'info' 
+            });
+        } else {
+            const btn = document.getElementById('regBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> SYNCING TO CLOUD...';
+            btn.classList.add('opacity-80', 'cursor-not-allowed');
+        }
+    });
+    </script>
+
+    <style>
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    .swal2-popup { font-family: inherit !important; }
+    
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes zoom-in { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .animate-in { animation: fade-in 0.2s ease-out forwards; }
+    .zoom-in { animation: zoom-in 0.2s ease-out forwards; }
+
+    @media screen and (max-width: 768px) {
+        input, select, textarea { font-size: 16px !important; }
     }
-
-    /**
-     * PRODUCTION FIX: GLOBAL EVENT DELEGATION
-     * This ensures buttons work even if the DOM is refreshed or items are filtered.
-     */
-    document.addEventListener('click', function(e) {
-        // 1. Adjust Stock Button
-        const adjustBtn = e.target.closest('.js-adjust-stock');
-        if (adjustBtn) {
-            const id = adjustBtn.getAttribute('data-id');
-            const name = adjustBtn.getAttribute('data-name');
-            openAdjustModal(id, name);
-        }
-
-        // 2. View History Button
-        const historyBtn = e.target.closest('.js-view-history');
-        if (historyBtn) {
-            const id = historyBtn.getAttribute('data-id');
-            viewHistory(id);
-        }
-
-        // 3. Purge/Delete Button
-        const purgeBtn = e.target.closest('.js-purge-product');
-        if (purgeBtn) {
-            const id = purgeBtn.getAttribute('data-id');
-            const name = purgeBtn.getAttribute('data-name');
-            triggerPurgeModal(id, name);
-        }
-    });
-
-    window.addEventListener('load', () => {
-        console.log("Inventory System Online");
-    });
-</script>
+    </style>
+</div>
 {% endblock %}

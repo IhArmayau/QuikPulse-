@@ -276,6 +276,7 @@ class Invoice(db.Model):
     payment_method = db.Column(db.String(50), nullable=True)
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     signature = db.Column(db.Text, nullable=True)
+    notes = db.Column(db.Text, nullable=True)  # ADDED: PRODUCTION FIX
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -337,9 +338,9 @@ class Expense(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True) # Tracks who recorded it
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     amount = db.Column(db.Float, nullable=False)
-    description = db.Column(db.String(255), nullable=True) # For notes like "Rent"
+    description = db.Column(db.String(255), nullable=True)
     category = db.Column(db.String(50), default="General")
     synced = db.Column(db.Boolean, default=True)
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)

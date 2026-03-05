@@ -101,14 +101,14 @@ def invoices():
     available_branches = Branch.query.filter_by(org_id=current_user.org_id).all() if current_user.role == 'admin' else []
 
     return render_template("pages/invoices.html",
-                           invoices=pagination.items,
-                           pagination=pagination,
-                           customers=customers,
-                           products=products,
-                           usage_data=usage,
-                           available_branches=available_branches,
-                           active_branch_id=branch_id or 0,
-                           now=datetime.now(timezone.utc))
+                         invoices=pagination.items,
+                         pagination=pagination,
+                         customers=customers,
+                         products=products,
+                         usage_data=usage,
+                         available_branches=available_branches,
+                         active_branch_id=branch_id or 0,
+                         now=datetime.now(timezone.utc))
 
 @invoices_bp.route("/export_csv/<int:branch_id>")
 @login_required
@@ -116,12 +116,12 @@ def export_csv(branch_id):
     query = Invoice.query.filter_by(org_id=current_user.org_id)
     if branch_id and branch_id != 0:
         query = query.filter(Invoice.branch_id == branch_id)
-    
+
     invoices_list = query.order_by(Invoice.date.desc()).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['Date', 'Invoice Number', 'Customer', 'Total (NGN)', 'Status', 'Payment Method'])
-    
+
     for inv in invoices_list:
         writer.writerow([
             inv.date.strftime('%Y-%m-%d %H:%M'),
@@ -144,17 +144,23 @@ def add_invoice():
     org = Organization.query.get(current_user.org_id)
     if request.method == "POST":
         try:
-            # Detect JSON (from sync engine) vs Form (from manual UI)
+            # Detect JSON vs Form
             if request.is_json:
                 data = request.get_json()
                 invoice_num = data.get('invoice_number')
                 customer_id = data.get('customer_id')
+                is_paid = data.get('is_paid') # Boolean from JS
+                pay_method = data.get('payment_method', 'Transfer')
+                notes = data.get('notes', '')
                 product_ids = [item.get('product_id') for item in data.get('items', [])]
                 qtys = [item.get('qty') for item in data.get('items', [])]
                 prices = [item.get('price') for item in data.get('items', [])]
             else:
                 invoice_num = request.form.get('invoice_num')
                 customer_id = request.form.get('customer_id')
+                is_paid = request.form.get('is_paid') == 'true'
+                pay_method = request.form.get('payment_method') or "Transfer"
+                notes = request.form.get('notes', '')
                 product_ids = request.form.getlist('product_id[]')
                 qtys = request.form.getlist('qty[]')
                 prices = request.form.getlist('price[]')
@@ -168,12 +174,13 @@ def add_invoice():
 
             target_branch_id = current_user.branch_id
             tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
-            
+
             new_invoice = Invoice(
                 invoice_number=invoice_num,
                 total=0,
-                status="Paid",
-                payment_method="Transfer",
+                status="Paid" if is_paid else "Unpaid",
+                payment_method=pay_method if is_paid else "Debt",
+                notes=notes,
                 date=datetime.now(timezone.utc),
                 org_id=org.id,
                 branch_id=target_branch_id,
@@ -213,13 +220,12 @@ def add_invoice():
             new_invoice.total = subtotal_sum + tax_amount
             new_invoice.tax_amount = tax_amount
             new_invoice.tax_rate = tax_rate
-            
+
             db.session.commit()
-            
+
             if request.is_json:
                 return jsonify({"status": "success", "id": new_invoice.id}), 201
             return redirect(url_for('invoices_bp.view_invoice', id=new_invoice.id))
-        
         except Exception as e:
             db.session.rollback()
             current_app.logger.error(f"Manual Invoice Error: {str(e)}")
@@ -237,7 +243,7 @@ def add_invoice():
                            organization=organization,
                            now=datetime.now())
 
-# --- API & CREATION ---
+# --- API & CREATION (MODERN SYNC SUPPORT) ---
 @invoices_bp.route("/create_api", methods=["POST"])
 @login_required
 def create_api():
@@ -245,18 +251,35 @@ def create_api():
     data = request.get_json()
     if not data or not data.get('items'):
         return jsonify({"error": "No items provided"}), 400
-    
+
+    # Idempotency Check: Prevent duplicate processing of sync queue
+    client_invoice_num = data.get('invoice_number')
+    if client_invoice_num:
+        existing = Invoice.query.filter_by(invoice_number=client_invoice_num, org_id=org.id).first()
+        if existing:
+            return jsonify({
+                "status": "success", 
+                "message": "Already synced", 
+                "invoice_number": existing.invoice_number, 
+                "id": existing.id
+            }), 200
+
     target_branch_id = data.get('branch_id') or current_user.branch_id
     try:
         tax_rate = float(org.tax_rate if org.tax_rate is not None else 0)
         is_paid = data.get('is_paid') in [True, "true"]
-        
+
         new_invoice = Invoice(
-            invoice_number=f"SALE-{uuid.uuid4().hex[:6].upper()}",
-            total=0, status="Paid" if is_paid else "Unpaid",
-            payment_method=data.get('payment_method', 'Cash') if is_paid else "N/A",
-            date=datetime.now(timezone.utc), org_id=org.id, branch_id=target_branch_id,
-            user_id=current_user.id, customer_id=data.get('customer_id') or None
+            invoice_number=client_invoice_num or f"SALE-{uuid.uuid4().hex[:6].upper()}",
+            total=0,
+            status="Paid" if is_paid else "Unpaid",
+            payment_method=data.get('payment_method', 'Cash') if is_paid else "Debt",
+            notes=data.get('notes', ''),
+            date=datetime.now(timezone.utc),
+            org_id=org.id,
+            branch_id=target_branch_id,
+            user_id=current_user.id,
+            customer_id=data.get('customer_id') or None
         )
         db.session.add(new_invoice)
         db.session.flush()
@@ -265,7 +288,7 @@ def create_api():
         low_stock_alerts = []
         for item in data.get('items', []):
             try:
-                qty = int(item.get('qty') or 0)
+                qty = float(item.get('qty') or 0)
                 price = float(item.get('price') or 0)
             except (ValueError, TypeError):
                 continue
@@ -275,13 +298,13 @@ def create_api():
                 if product.stock_quantity < qty:
                     db.session.rollback()
                     return jsonify({"error": f"Insufficient stock for {product.name}"}), 400
-                
+
                 line_total = round(qty * price, 2)
                 subtotal_sum += line_total
                 db.session.add(InvoiceItem(invoice_id=new_invoice.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                 product.stock_quantity -= qty
                 db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {new_invoice.invoice_number}"))
-                
+
                 if product.stock_quantity <= (product.min_stock_level or 0):
                     low_stock_alerts.append({"name": product.name, "remaining": product.stock_quantity})
 
@@ -300,9 +323,11 @@ def daily_summary():
     today = datetime.now(timezone.utc).date()
     start, end = datetime.combine(today, time.min, tzinfo=timezone.utc), datetime.combine(today, time.max, tzinfo=timezone.utc)
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
+
     query = Invoice.query.filter(Invoice.org_id == current_user.org_id, Invoice.date >= start, Invoice.date <= end)
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
+
     invoices_today = query.all()
     revenue = sum(float(inv.total or 0) for inv in invoices_today)
     total_cost, total_items = 0, 0
@@ -311,6 +336,7 @@ def daily_summary():
             if item.product:
                 total_cost += float(item.product.cost_price or 0) * item.quantity
                 total_items += item.quantity
+
     summary = {"date": today.strftime("%B %d, %Y"), "revenue": round(revenue, 2), "cost": round(total_cost, 2), "profit": round(revenue - total_cost, 2), "sales_count": len(invoices_today), "items_sold": total_items}
     return render_template("pages/daily_summary.html", summary=summary)
 
@@ -328,14 +354,13 @@ def debtors():
 @invoices_bp.route("/receipt/<int:id>")
 @login_required
 def view_invoice(id):
-    # Fix for ID 0: Fetch the most recent invoice if ID is 0
     if id == 0:
         last_invoice = Invoice.query.filter_by(org_id=current_user.org_id, user_id=current_user.id).order_by(Invoice.id.desc()).first()
         if last_invoice:
             return redirect(url_for('invoices_bp.view_invoice', id=last_invoice.id, **request.args))
         flash("No recent invoice found.", "warning")
         return redirect(url_for('invoices_bp.invoices'))
-
+    
     context = get_receipt_context(id, is_public=False)
     return render_template("pages/receipt.html", **context, is_public=False)
 

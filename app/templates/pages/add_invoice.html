@@ -1,180 +1,339 @@
-{% extends "base.html" %}                                                     {% block content %}                                                           <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
-                                                                              <style>                                                                           @media print {                                                                    body * { visibility: hidden; }
-        .no-print { display: none !important; }                                       #printableInvoice, #printableInvoice * { visibility: visible; }
-        #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 10mm; }
-    }                                                                             .rounded-brand { border-radius: 2rem; }
-</style>                                                                      
-<div class="max-w-6xl mx-auto px-4 py-10 no-print" id="provisioning-root">
-    <div class="mb-10 flex items-end justify-between">
-        <div>
-            <h1 class="text-4xl font-black text-slate-900 tracking-tighter uppercase">Provision Service</h1>
-            <p class="text-slate-500 font-medium">Instance: <span class="text-indigo-600 font-bold tracking-widest text-xs uppercase">{{ current_user.branch.name or 'Global HQ' }}</span></p>                                                    </div>
-        <a href="{{ url_for('invoices_bp.invoices') }}"                                  class="relative z-50 bg-slate-100 text-slate-500 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">                                                                Cancel & Return                                                           </a>
-    </div>
-                                                                                  <form action="{{ url_for('invoices_bp.add_invoice') }}" method="POST" id="invoiceForm">                                                                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">                               <div class="lg:col-span-2 space-y-6">                                             <div class="bg-white p-8 rounded-brand border border-slate-200 shadow-sm">
-                    <div id="itemsContainer" class="space-y-4">                                       <div class="grid grid-cols-12 gap-4 px-4 hidden md:grid">
-                            <div class="col-span-6 text-[9px] font-black uppercase text-slate-400 tracking-widest">Subscription Plan</div>
-                            <div class="col-span-2 text-[9px] font-black uppercase text-slate-400 text-center tracking-widest">Seats</div>                                              <div class="col-span-3 text-[9px] font-black uppercase text-slate-400 tracking-widest">Unit Rate</div>                                                  </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 p-4 rounded-3xl border border-slate-100 item-row">
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        .no-print { display: none !important; }
+        #printableInvoice, #printableInvoice * { visibility: visible; }
+        #printableInvoice { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 10mm; }
+    }
+    .rounded-brand { border-radius: 2.5rem; }
+    .custom-input {
+        @apply w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-4 outline-none focus:ring-2 focus:ring-indigo-500 transition-all;
+    }
+    /* Smooth expand for Debt Notes */
+    #debt-note-container {
+        max-height: 0;
+        overflow: hidden;
+        transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        opacity: 0;
+    }
+    #debt-note-container.expanded {
+        max-height: 300px;
+        opacity: 1;
+        margin-top: 1.5rem;
+    }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 lg:px-8 py-10 no-print" id="provisioning-root">
+    {# --- HEADER --- #}
+    <div class="mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div>
+            <span class="text-indigo-600 font-black text-[10px] uppercase tracking-[0.3em] mb-2 block">Terminal Interface</span>
+            <h1 class="text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tighter uppercase">Provision Service</h1>
+            <p class="text-slate-500 font-bold mt-2 text-sm uppercase tracking-tight">
+                Node: <span class="text-indigo-600">{{ current_user.branch.name or 'Global HQ' }}</span>
+            </p>
+        </div>
+        <div class="flex gap-4">
+            <a href="{{ url_for('invoices_bp.invoices') }}" 
+               class="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-sm">
+                Discard Session
+            </a>
+        </div>
+    </div>
+
+    <form action="{{ url_for('invoices_bp.add_invoice') }}" method="POST" id="invoiceForm">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            {# --- LEFT: LINE ITEMS --- #}
+            <div class="lg:col-span-2 space-y-8">
+                <div class="bg-white dark:bg-slate-900 p-8 lg:p-10 rounded-brand border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none">
+                    <div id="itemsContainer" class="space-y-6">
+                        {# Table Header #}
+                        <div class="grid grid-cols-12 gap-4 px-4 hidden md:grid">
+                            <div class="col-span-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Service / Subscription Plan</div>
+                            <div class="col-span-2 text-[10px] font-black uppercase text-slate-400 text-center tracking-widest">Units</div>
+                            <div class="col-span-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Unit Rate (₦)</div>
+                        </div>
+
+                        {# Item Row #}
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 dark:bg-slate-800/50 p-6 rounded-[2rem] border border-slate-100 dark:border-slate-800 item-row group">
                             <div class="col-span-1 md:col-span-6">
-                                <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-3 outline-none" required>                                                                               <option value="" data-price="0">Select Plan...</option>                                                                                                     {% for p in products %}                                                       <option value="{{ p.id }}" data-price="{{ p.price }}" data-name="{{ p.name }}">{{ p.name }}</option>
+                                <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white dark:bg-slate-800 border-none shadow-sm rounded-xl text-sm font-bold p-4 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" required>
+                                    <option value="" data-price="0">Select Plan...</option>
+                                    {% for p in products %}
+                                    <option value="{{ p.id }}" data-price="{{ p.price }}" data-name="{{ p.name }}">{{ p.name }} (₦{{ "{:,.0f}".format(p.price) }})</option>
                                     {% endfor %}
                                 </select>
-                            </div>                                                                        <div class="col-span-1 md:col-span-2">                                            <input type="number" name="qty[]" value="1" min="1" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black text-center p-3 outline-none">                                             </div>
-                            <div class="col-span-1 md:col-span-3">                                            <div class="relative">                                                            <span class="absolute left-4 top-3 text-slate-400 text-sm font-bold">₦</span>                                                                               <input type="number" name="price[]" step="0.01" oninput="calculateTotal()" class="w-full bg-white border-none shadow-sm rounded-2xl text-sm font-black pl-8 p-3 unit-price">
-                                </div>                                                                    </div>                                                                        <div class="col-span-1 text-right">                                               <button type="button" onclick="removeRow(this)" class="text-slate-300 hover:text-red-500">✕</button>
+                            </div>
+                            <div class="col-span-1 md:col-span-2">
+                                <input type="number" name="qty[]" value="1" min="1" oninput="calculateTotal()" class="w-full bg-white dark:bg-slate-800 border-none shadow-sm rounded-xl text-sm font-black text-center p-4 outline-none dark:text-white">
+                            </div>
+                            <div class="col-span-1 md:col-span-3">
+                                <div class="relative">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-black">₦</span>
+                                    <input type="number" name="price[]" step="0.01" oninput="calculateTotal()" class="w-full bg-white dark:bg-slate-800 border-none shadow-sm rounded-xl text-sm font-black pl-8 p-4 unit-price dark:text-white">
+                                </div>
+                            </div>
+                            <div class="col-span-1 text-right">
+                                <button type="button" onclick="removeRow(this)" class="w-10 h-10 flex items-center justify-center text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
                             </div>
                         </div>
                     </div>
-                                                                                                  <button type="button" onclick="addRow()" class="mt-8 text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50 px-6 py-4 rounded-2xl hover:bg-indigo-600 hover:text-white transition-all">                             + Add Subscription Line
+                    <button type="button" onclick="addRow()" class="mt-10 flex items-center gap-3 text-[11px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest bg-indigo-50 dark:bg-indigo-900/20 px-8 py-5 rounded-2xl hover:bg-indigo-600 hover:text-white transition-all active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        Add Subscription Line
                     </button>
                 </div>
             </div>
-                                                                                          <div class="space-y-6">
-                <div class="bg-white p-8 rounded-brand border border-slate-200 shadow-sm">                                                                                      <h3 class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-8">Billing Core</h3>
-                    <div class="space-y-6">                                                           <div>                                                                             <label class="text-[9px] font-black text-slate-400 uppercase block mb-2 tracking-widest">Client Account</label>
-                            <select name="customer_id" id="customer_id" class="w-full bg-slate-50 border-none rounded-2xl text-sm font-bold p-4 outline-none" required>
-                                {% for c in customers %}
-                                <option value="{{ c.id }}" data-name="{{ c.name }}">{{ c.name }}</option>                                                                                   {% endfor %}
-                            </select>                                                                 </div>
-                        <div>
-                            <label class="text-[9px] font-black text-slate-400 uppercase block mb-2 tracking-widest">Deployment Ref</label>                                             <input type="text" name="invoice_num" id="inv_num_val" value="INV-{{ now.strftime('%y%m%H%M%S') }}" class="w-full bg-slate-100 border-none rounded-2xl text-sm font-mono font-black text-slate-500 p-4" readonly>
+
+            {# --- RIGHT: BILLING SUMMARY --- #}
+            <div class="space-y-8">
+                <div class="bg-white dark:bg-slate-900 p-8 lg:p-10 rounded-brand border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none sticky top-10">
+                    <h3 class="text-[11px] font-black uppercase text-slate-400 tracking-[0.2em] mb-10">Billing Core</h3>
+                    
+                    <div class="space-y-8">
+                        {# --- STATUS TOGGLE (PAID/DEBT) --- #}
+                        <div class="p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl flex gap-1">
+                            <button type="button" onclick="setStatus(true)" id="btn-paid" class="flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-white dark:bg-slate-700 text-indigo-600 shadow-sm">
+                                Settled
+                            </button>
+                            <button type="button" onclick="setStatus(false)" id="btn-debt" class="flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-rose-500">
+                                Debt
+                            </button>
+                            <input type="hidden" name="is_paid" id="is_paid_val" value="true">
                         </div>
-                    </div>                                                    
-                    <div class="mt-10 pt-8 border-t border-slate-100">
-                        <div class="flex justify-between items-end mb-2">
-                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Calculated Billing</span>
-                            <span class="text-3xl font-black text-indigo-600 tracking-tighter" id="totalLabel">₦0.00</span>
-                        </div>                                                                    </div>                                                                                                                                                      <button type="submit" id="submitBtn" class="w-full mt-10 bg-indigo-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl hover:bg-indigo-700 transition-all uppercase tracking-widest text-xs">
-                        Generate & Deploy
-                    </button>
+
+                        <div>
+                            <label class="text-[10px] font-black text-slate-400 uppercase block mb-3 tracking-widest">Client Account</label>
+                            <select name="customer_id" id="customer_id" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl text-sm font-bold p-5 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white appearance-none" required>
+                                <option value="" data-name="Walk-in Customer">Standard Walk-in</option>
+                                {% for c in customers %}
+                                <option value="{{ c.id }}" data-name="{{ c.name }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div id="payment-method-container" style="transition: opacity 0.3s ease;">
+                            <label class="text-[10px] font-black text-slate-400 uppercase block mb-3 tracking-widest">Payment Channel</label>
+                            <select id="payment_method_ui" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl text-sm font-bold p-5 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white appearance-none">
+                                <option value="Transfer">Bank Transfer</option>
+                                <option value="Cash">Cash</option>
+                                <option value="POS">POS Terminal</option>
+                            </select>
+                        </div>
+
+                        {# --- DYNAMIC DEBT NOTES --- #}
+                        <div id="debt-note-container">
+                            <label class="text-[10px] font-black text-rose-400 uppercase block mb-3 tracking-widest">Collection Notes</label>
+                            <textarea id="debt_notes" placeholder="e.g. Promised to pay by next Tuesday..." class="w-full bg-rose-50/30 dark:bg-rose-900/10 border-none rounded-2xl text-xs font-bold p-5 outline-none focus:ring-2 focus:ring-rose-500 dark:text-white h-24 resize-none"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] font-black text-slate-400 uppercase block mb-3 tracking-widest">Deployment Ref</label>
+                            <input type="text" name="invoice_num" id="inv_num_val" value="INV-{{ now.strftime('%y%m%H%M%S') }}" class="w-full bg-slate-100 dark:bg-slate-800/50 border-none rounded-2xl text-sm font-mono font-black text-slate-500 dark:text-slate-400 p-5 cursor-default" readonly>
+                        </div>
+                    </div>
+
+                    <div class="mt-12 pt-10 border-t border-slate-100 dark:border-slate-800">
+                        <div class="flex justify-between items-end mb-4">
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Billing</span>
+                            <span class="text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tighter" id="totalLabel">₦0.00</span>
+                        </div>
+
+                        <button type="submit" id="submitBtn" class="w-full mt-8 bg-indigo-600 text-white py-6 rounded-2xl font-black shadow-2xl shadow-indigo-200 dark:shadow-none hover:bg-slate-900 dark:hover:bg-indigo-700 transition-all uppercase tracking-[0.2em] text-[11px] active:scale-95">
+                            Generate & Deploy
+                        </button>
+                    </div>
                 </div>
-            </div>                                                                    </div>
-    </form>                                                                   </div>
+            </div>
+        </div>
+    </form>
+</div>
 
 <div id="printableInvoice" class="hidden font-sans"></div>
 
-<script>                                                                      (function() {                                                                     
-    // FIXED: Corrected Database Name to match base.html (added underscore)
-    const db = new Dexie("QuikFlo_Offline");
-    db.version(1).stores({ outbox: '++id, type, url, action, data, timestamp' });
+<script>
+    (function() {
+        // Initialize Dexie for SaaS Offline Support
+        const db = new Dexie("QuikFlo_Offline");
+        db.version(4).stores({ 
+            outbox: '++id, type, action, url, data, timestamp' 
+        });
 
-    window.initProvisioning = function() {
-        const form = document.getElementById('invoiceForm');
-        if (!form || form.getAttribute('data-init') === 'true') return;
+        // --- STATUS TOGGLE LOGIC ---
+        window.setStatus = function(isPaid) {
+            const paidBtn = document.getElementById('btn-paid');
+            const debtBtn = document.getElementById('btn-debt');
+            const statusInput = document.getElementById('is_paid_val');
+            const payMethodContainer = document.getElementById('payment-method-container');
+            const debtNoteContainer = document.getElementById('debt-note-container');
 
-        window.calculateTotal();
-        form.setAttribute('data-init', 'true');
+            statusInput.value = isPaid;
 
-        form.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const submitBtn = document.getElementById('submitBtn');
-            submitBtn.innerText = "PROCESSING...";
-            submitBtn.disabled = true;
-
-            const totalAmount = window.calculateTotal();
-            const custSelect = document.getElementById('customer_id');
-            const invoiceNum = document.getElementById('inv_num_val').value;
-
-            const itemsList = [];
-            document.querySelectorAll('.item-row').forEach(row => {
-                const sel = row.querySelector('select');
-                if(sel.value) {
-                    itemsList.push({
-                        product_id: sel.value,
-                        product_name: sel.options[sel.selectedIndex].getAttribute('data-name'),
-                        qty: parseFloat(row.querySelector('input[name="qty[]"]').value) || 0,
-                        price: parseFloat(row.querySelector('input[name="price[]"]').value) || 0
-                    });
-                }
-            });
-
-            const invoiceData = {
-                customer_id: custSelect.value,
-                invoice_number: invoiceNum,
-                customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),                                                                      items: itemsList,
-                total: totalAmount,                                                           
-                date: new Date().toISOString(),
-                is_paid: true,
-                payment_method: 'Transfer'
-            };
-
-            // Capture for the offline receipt shell
-            localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
-                                                                                          
-            if (!navigator.onLine) {                                                          
-                await saveOffline(invoiceData);                                               
-                return;
+            if (isPaid) {
+                paidBtn.className = "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-white dark:bg-slate-700 text-indigo-600 shadow-sm";
+                debtBtn.className = "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-rose-500";
+                payMethodContainer.style.opacity = "1";
+                payMethodContainer.style.pointerEvents = "auto";
+                debtNoteContainer.classList.remove('expanded');
+            } else {
+                debtBtn.className = "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-white dark:bg-slate-700 text-rose-600 shadow-sm";
+                paidBtn.className = "flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-indigo-500";
+                payMethodContainer.style.opacity = "0.4";
+                payMethodContainer.style.pointerEvents = "none";
+                debtNoteContainer.classList.add('expanded');
             }
+        };
 
-            try {
-                // Ensure we use JSON for the fetch to match SyncManager logic
-                const response = await fetch(this.action, { 
-                    method: 'POST', 
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(invoiceData) 
-                });                                                                              
-                
-                if (response.ok) {
-                    window.location.href = "/invoices/receipt/0?success=true";                                      
-                } else {
+        window.initProvisioning = function() {
+            const form = document.getElementById('invoiceForm');
+            if (!form || form.getAttribute('data-init') === 'true') return;
+
+            window.calculateTotal();
+            form.setAttribute('data-init', 'true');
+
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const submitBtn = document.getElementById('submitBtn');
+                const originalText = submitBtn.innerText;
+
+                submitBtn.innerText = "PROCESSING...";
+                submitBtn.disabled = true;
+
+                const totalAmount = window.calculateTotal();
+                const custSelect = document.getElementById('customer_id');
+                const invoiceNum = document.getElementById('inv_num_val').value;
+                const isPaid = document.getElementById('is_paid_val').value === 'true';
+
+                // Payment logic consistency
+                const payMethod = isPaid ? document.getElementById('payment_method_ui').value : 'Debt';
+                const notes = document.getElementById('debt_notes').value;
+
+                const itemsList = [];
+                document.querySelectorAll('.item-row').forEach(row => {
+                    const sel = row.querySelector('select');
+                    if(sel.value) {
+                        itemsList.push({
+                            product_id: sel.value,
+                            product_name: sel.options[sel.selectedIndex].getAttribute('data-name'),
+                            qty: parseFloat(row.querySelector('input[name="qty[]"]').value) || 0,
+                            price: parseFloat(row.querySelector('input[name="price[]"]').value) || 0
+                        });
+                    }
+                });
+
+                if (itemsList.length === 0) {
+                    alert("Please add at least one subscription plan.");
+                    submitBtn.innerText = originalText;
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                const invoiceData = {
+                    customer_id: custSelect.value || null,
+                    invoice_number: invoiceNum,
+                    customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
+                    items: itemsList,
+                    total: totalAmount,
+                    date: new Date().toISOString(),
+                    is_paid: isPaid,
+                    payment_method: payMethod,
+                    notes: notes
+                };
+
+                // Save for receipt display context
+                localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
+
+                if (!navigator.onLine) {
+                    await saveOffline(invoiceData);
+                    return;
+                }
+
+                try {
+                    const response = await fetch(this.action, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(invoiceData)
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        window.location.href = `/invoices/receipt/${result.id}?success=true`;
+                    } else {
+                        console.error("Server error, saving offline...");
+                        await saveOffline(invoiceData);
+                    }
+                } catch (err) {
+                    console.error("Network error, saving offline...");
                     await saveOffline(invoiceData);
                 }
-            } catch (err) {                                                                   
-                await saveOffline(invoiceData);
-            }
-        });
-    };
+            });
+        };
 
-    window.calculateTotal = function() {                                              let total = 0;
-        document.querySelectorAll('.item-row').forEach(row => {                           const q = parseFloat(row.querySelector('input[name="qty[]"]').value) || 0;                                                                                  const p = parseFloat(row.querySelector('input[name="price[]"]').value) || 0;                                                                                total += (q * p);
-        });
-        const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
-        const label = document.getElementById('totalLabel');
-        if(label) label.innerText = formatted;
-        return total;
-    };
+        window.calculateTotal = function() {
+            let total = 0;
+            document.querySelectorAll('.item-row').forEach(row => {
+                const q = parseFloat(row.querySelector('input[name="qty[]"]').value) || 0;
+                const p = parseFloat(row.querySelector('input[name="price[]"]').value) || 0;
+                total += (q * p);
+            });
+            const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
+            const label = document.getElementById('totalLabel');
+            if(label) label.innerText = formatted;
+            return total;
+        };
 
-    window.updatePrice = function(select) {                                           const row = select.closest('.item-row');
-        row.querySelector('.unit-price').value = select.options[select.selectedIndex].getAttribute('data-price') || 0;                                              window.calculateTotal();
-    };
-                                                                                  window.addRow = function() {                                                      const container = document.getElementById('itemsContainer');
-        const rows = document.getElementsByClassName('item-row');
-        const newRow = rows[0].cloneNode(true);
-        newRow.querySelectorAll('input').forEach(i => i.value = i.name === 'qty[]' ? 1 : '');
-        newRow.querySelector('select').selectedIndex = 0;
-        container.appendChild(newRow);                                                window.calculateTotal();                                                  };
-                                                                                  window.removeRow = function(btn) {
-        const rows = document.getElementsByClassName('item-row');                     if (rows.length > 1) btn.closest('.item-row').remove();
-        window.calculateTotal();                                                  };
+        window.updatePrice = function(select) {
+            const row = select.closest('.item-row');
+            const price = select.options[select.selectedIndex].getAttribute('data-price') || 0;
+            row.querySelector('.unit-price').value = price;
+            window.calculateTotal();
+        };
 
-    // FIXED: Updated saveOffline to include action/url and trigger global counter
-    async function saveOffline(data) {                                                
-        await db.outbox.add({ 
-            type: 'invoice', 
-            url: '/invoices/add',
-            action: 'create',
-            data: data, 
-            timestamp: Date.now() 
-        });                                                                                
-        
-        // Update Alpine count in base.html immediately
-        if (window.Alpine) {
-            const root = document.querySelector('[x-data]');
-            if (root) {
-                const alpineData = Alpine.$data(root);
-                alpineData.pendingSyncCount++;
-            }
+        window.addRow = function() {
+            const container = document.getElementById('itemsContainer');
+            const rows = document.getElementsByClassName('item-row');
+            const newRow = rows[0].cloneNode(true);
+            newRow.querySelectorAll('input').forEach(i => i.value = i.name === 'qty[]' ? 1 : '');
+            newRow.querySelector('select').selectedIndex = 0;
+            container.appendChild(newRow);
+            window.calculateTotal();
+        };
+
+        window.removeRow = function(btn) {
+            const rows = document.getElementsByClassName('item-row');
+            if (rows.length > 1) btn.closest('.item-row').remove();
+            window.calculateTotal();
+        };
+
+        async function saveOffline(data) {
+            await db.outbox.add({
+                type: 'invoice',
+                url: '/invoices/add',
+                action: 'create',
+                data: data,
+                timestamp: Date.now()
+            });
+            
+            // Trigger UI redirect for offline receipt view
+            window.location.href = "/invoices/receipt/0?offline=true";
         }
 
-        // Redirect to the receipt page with the offline flag                         
-        window.location.href = "/invoices/receipt/0?offline=true";
-    }                                                                                                                                                           
+        window.initProvisioning();
+        document.addEventListener('htmx:afterSwap', window.initProvisioning);
 
-    setInterval(window.initProvisioning, 500);
-    window.initProvisioning();
-})();
+        // Safety interval to re-bind if elements are replaced by dynamic loads
+        setInterval(() => {
+            if (document.getElementById('invoiceForm') && !document.getElementById('invoiceForm').getAttribute('data-init')) {
+                window.initProvisioning();
+            }
+        }, 1000);
+    })();
 </script>
 {% endblock %}
