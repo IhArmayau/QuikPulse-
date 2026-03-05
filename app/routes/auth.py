@@ -60,7 +60,6 @@ def login():
                     
                     if datetime.now(timezone.utc) > trial_expiry:
                         flash('Your 15-day trial period has ended. Please choose a subscription plan.', 'warning')
-                        # Redirect to a billing or plan selection page if you have one
                         return redirect(url_for('auth_bp.login'))
 
             if not user.is_verified:
@@ -128,20 +127,20 @@ def register():
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
                 plan_type="Starter",
-                created_at=datetime.now(timezone.utc) # Explicit UTC timestamp
+                created_at=datetime.now(timezone.utc)
             )
             db.session.add(new_org)
             db.session.flush()
 
-            # First user registering via this route is set as an 'admin' 
-            # and is usually the founder of their specific organization
+            # Normal users registering are NOT founders of the SaaS platform.
+            # They are 'admin' only within their own Organization.
             new_user = User(
                 username=username,
                 email=email,
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=True, # Mark as founder so they can manage the trial/billing
+                is_founder=False, # CHANGED: Public signups are NOT SaaS Founders
                 is_verified=False
             )
             db.session.add(new_user)
@@ -231,7 +230,7 @@ def reset_token(token):
         email = s.loads(token, salt='password-reset-salt', max_age=3600)
     except:
         flash('Invalid token.', 'danger')
-        return redirect(url_for('reset_request'))
+        return redirect(url_for('auth_bp.reset_request'))
 
     if request.method == 'POST':
         user = User.query.filter(func.lower(User.email) == email.lower()).first()
