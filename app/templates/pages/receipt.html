@@ -17,19 +17,16 @@
     div.bg-rose-600.animate-pulse, [x-show="!isOnline"], footer {
         display: none !important;
     }
-
     body {
         background-color: var(--bg-slate);
         margin: 0; padding: 0;
         font-family: var(--receipt-font);
         -webkit-font-smoothing: antialiased;
     }
-
     .receipt-wrapper {
         display: flex; flex-direction: column; align-items: center;
         padding: 80px 15px 200px 15px; min-height: 100vh;
     }
-
     .top-nav-bar {
         position: fixed; top: 0; left: 0; right: 0;
         height: 64px; background: rgba(255, 255, 255, 0.85);
@@ -37,13 +34,11 @@
         align-items: center; padding: 0 20px; z-index: 1001;
         border-bottom: 1px solid #e2e8f0;
     }
-
     .back-link {
         cursor: pointer; color: #1e293b; font-weight: 700; display: flex;
         align-items: center; gap: 8px; font-size: 13px; border: 1px solid #e2e8f0;
         background: #fff; padding: 8px 16px; border-radius: 10px; transition: all 0.2s;
     }
-
     .receipt-card {
         background: #ffffff !important; width: 100%;
         max-width: var(--pos-width); padding: 10mm 6mm;
@@ -52,7 +47,6 @@
         margin-left: auto; margin-right: auto;
         overflow: hidden;
     }
-
     .status-watermark {
         position: absolute;
         top: 40%; left: 50%;
@@ -72,13 +66,11 @@
         display: flex; gap: 8px; margin-bottom: 24px;
         width: 100%; max-width: var(--pos-width);
     }
-
     .currency-btn {
         flex: 1; padding: 12px; border: 1px solid #e2e8f0; background: #fff;
         cursor: pointer; border-radius: 10px; font-weight: 700; font-size: 11px;
         text-transform: uppercase; transition: all 0.2s;
     }
-
     .currency-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 
     .brand-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 15px; position: relative; z-index: 10; }
@@ -95,7 +87,6 @@
         text-align: right; flex: 1; min-width: 120px;
         font-weight: 900; font-size: 24px; word-break: break-all;
     }
-
     .bank-details-box {
         background: #f1f5f9;
         border-radius: 8px;
@@ -105,20 +96,17 @@
         position: relative;
         z-index: 10;
     }
-
     .sticky-actions-bar {
         position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
         width: 92%; max-width: 420px; background: #1e293b; padding: 16px;
         border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
         display: flex; flex-direction: column; gap: 10px; z-index: 1000;
     }
-
     .btn-action {
         height: 54px; border-radius: 12px; border: none; font-weight: 700;
         cursor: pointer; display: flex; align-items: center; justify-content: center;
         font-size: 12px; letter-spacing: 0.05em; transition: transform 0.1s;
     }
-
     #sig-canvas { width: 100%; height: 160px; touch-action: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
 
     @media print {
@@ -155,7 +143,7 @@
         </div>
 
         <div class="brand-header">
-            <img id="main-logo" crossorigin="anonymous" 
+            <img id="main-logo" crossorigin="anonymous"
                  src="{% if logo_base64 %}data:image/png;base64,{{ logo_base64 }}{% elif organization and organization.logo_path %}{{ organization.logo_path if organization.logo_path.startswith('http') else url_for('static', filename='logos/' + organization.logo_path) }}{% endif %}"
                  class="brand-logo-img" style="{% if not (logo_base64 or (organization and organization.logo_path)) %}display:none;{% endif %}">
             <h2 id="receipt-brand-name" style="margin: 0; font-size: 22px; font-weight: 900; line-height: 1.1;">{{ (organization.name|upper) if organization else 'QUIKFLO STORE' }}</h2>
@@ -165,7 +153,7 @@
 
         <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 10px; position: relative; z-index: 10;">
             <span>#<span id="receipt-invoice-number">{{ invoice.invoice_number if invoice else 'OFFLINE' }}</span></span>
-            <span id="receipt-date">{{ invoice.date.strftime('%d/%m/%Y %I:%M %p') if (invoice and invoice.date) else '' }}</span>
+            <span id="receipt-date" data-utc="{{ invoice.date.isoformat() if (invoice and invoice.date) else '' }}"></span>
         </div>
 
         <div style="font-size: 12px; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; font-weight: 700; position: relative; z-index: 10;">
@@ -245,9 +233,9 @@
         </div>
 
         <div style="text-align: center; margin-top: 20px; position: relative; z-index: 10;">
-            <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}" 
+            <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
                  style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
-            
+
             <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
@@ -322,6 +310,15 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+        // Handle Local Time Conversion
+        const dateEl = document.getElementById('receipt-date');
+        const utcTime = dateEl.getAttribute('data-utc');
+        if (utcTime) {
+            const localDate = new Date(utcTime);
+            dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' + 
+                               localDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+
         const logoEl = document.getElementById('main-logo');
         const cachedLogo = localStorage.getItem('cached_logo_base64');
         if (logoEl && logoEl.src.startsWith('data:')) localStorage.setItem('cached_logo_base64', logoEl.src);
@@ -347,10 +344,8 @@
         const watermarkEl = document.getElementById('status-watermark-el');
         const debtWarning = document.getElementById('debt-warning');
         const bankBox = document.getElementById('bank-details');
-        const paymentMethodEl = document.getElementById('receipt-payment-method');
-
+        
         watermarkEl.classList.remove('watermark-paid', 'watermark-debt');
-
         if (isPaid) {
             if(statusEl) { statusEl.innerText = 'PAID'; statusEl.style.color = 'inherit'; }
             if(watermarkEl) { watermarkEl.innerText = 'PAID'; watermarkEl.classList.add('watermark-paid'); }
@@ -368,17 +363,14 @@
         document.getElementById('offline-badge').style.display = 'block';
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
-        
-        // Handle actual generation time for offline receipts
+
         if (data.date) {
             const dateObj = new Date(data.date);
             const formattedDate = dateObj.toLocaleDateString('en-GB') + ' ' + 
                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             document.getElementById('receipt-date').innerText = formattedDate;
         }
-
         updateUIStatus(data.is_paid);
-
         let subtotal = 0;
         const itemsHtml = (data.items || []).map(item => {
             const qty = parseFloat(item.qty || 1);
@@ -387,7 +379,6 @@
             subtotal += lineTotal;
             return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || 'Item'}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
         }).join('');
-
         document.getElementById('receipt-items-body').innerHTML = itemsHtml;
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-total').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
@@ -475,7 +466,6 @@
             const blob = await generatePDFBlob();
             const invNum = document.getElementById('receipt-invoice-number').innerText;
             const file = new File([blob], `Invoice_${invNum}.pdf`, { type: 'application/pdf' });
-
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await navigator.share({
                     files: [file],
