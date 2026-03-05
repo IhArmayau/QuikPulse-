@@ -35,7 +35,7 @@ def login():
         password = request.form.get('password', '')
 
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) | 
+            (db.func.lower(User.username) == db.func.lower(identity)) |
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
@@ -46,16 +46,21 @@ def login():
                 if not user.organization.is_active:
                     flash('Your organization access has been suspended.', 'danger')
                     return redirect(url_for('auth_bp.login'))
-                
+
                 # 2. 15-Day Trial Check (Using created_at)
-                if user.organization.created_at:
-                    # Fix: Ensure created_at is offset-aware for comparison
+                # Founders are exempted from the automated trial lockout to manage the SaaS
+                if user.organization.created_at and not user.is_founder:
                     created_date = user.organization.created_at
+                    
+                    # Ensure created_at is offset-aware for comparison
                     if created_date.tzinfo is None:
                         created_date = created_date.replace(tzinfo=timezone.utc)
+
+                    trial_expiry = created_date + timedelta(days=15)
                     
-                    if datetime.now(timezone.utc) > created_date + timedelta(days=15):
-                        flash('Your 15-day trial period has ended. Please contact billing.', 'warning')
+                    if datetime.now(timezone.utc) > trial_expiry:
+                        flash('Your 15-day trial period has ended. Please choose a subscription plan.', 'warning')
+                        # Redirect to a billing or plan selection page if you have one
                         return redirect(url_for('auth_bp.login'))
 
             if not user.is_verified:
@@ -69,7 +74,7 @@ def login():
             flash(f'Welcome back, Operator {user.username}.', 'success')
 
             target_url = next_page if next_page and next_page.startswith('/') else url_for('main_bp.dashboard')
-            
+
             if request.headers.get('HX-Request'):
                 response = make_response("", 204)
                 response.headers['HX-Redirect'] = target_url
@@ -116,26 +121,27 @@ def register():
 
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
-            
-            # Note: trial_end column does not exist in your DB, 
-            # so we just ensure is_active is True and created_at is set.
+
             new_org = Organization(
                 name=business_name,
                 slug=generate_slug(business_name),
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
                 plan_type="Starter",
-                created_at=datetime.now(timezone.utc)
+                created_at=datetime.now(timezone.utc) # Explicit UTC timestamp
             )
             db.session.add(new_org)
             db.session.flush()
 
+            # First user registering via this route is set as an 'admin' 
+            # and is usually the founder of their specific organization
             new_user = User(
                 username=username,
                 email=email,
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
+                is_founder=True, # Mark as founder so they can manage the trial/billing
                 is_verified=False
             )
             db.session.add(new_user)
@@ -179,7 +185,7 @@ def send_verification_email(user):
             </div>
         </div>
     """
-    
+
     current_app.send_email(user.email, subject, body)
     print(f"\n[DEBUG] VERIFICATION LINK: {verify_url}\n")
 
@@ -210,7 +216,7 @@ def reset_request():
 
             subject = "Quikflo Password Reset Request"
             body = f"To reset your access key, visit the following link: <a href='{reset_url}'>{reset_url}</a>"
-            
+
             current_app.send_email(user.email, subject, body)
             flash('Recovery instructions sent.', 'success')
         else:
@@ -225,7 +231,7 @@ def reset_token(token):
         email = s.loads(token, salt='password-reset-salt', max_age=3600)
     except:
         flash('Invalid token.', 'danger')
-        return redirect(url_for('auth_bp.reset_request'))
+        return redirect(url_for('reset_request'))
 
     if request.method == 'POST':
         user = User.query.filter(func.lower(User.email) == email.lower()).first()
