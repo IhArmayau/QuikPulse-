@@ -112,7 +112,7 @@
                         <div>
                             <label class="text-[10px] font-black text-slate-400 uppercase block mb-3 tracking-widest">Client Account</label>
                             <select name="customer_id" id="customer_id" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl text-sm font-bold p-5 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white appearance-none" required>
-                                <option value="" data-name="Walk-in Customer">Standard Walk-in</option>
+                                <option value="0" data-name="Walk-in Customer">Standard Walk-in</option>
                                 {% for c in customers %}
                                 <option value="{{ c.id }}" data-name="{{ c.name }}">{{ c.name }}</option>
                                 {% endfor %}
@@ -235,8 +235,9 @@
                     return;
                 }
 
+                // FIX: Ensure Walk-in (value="0") is sent as null to the backend
                 const invoiceData = {
-                    customer_id: custSelect.value || null,
+                    customer_id: (custSelect.value === "0" || !custSelect.value) ? null : custSelect.value,
                     invoice_number: invoiceNum,
                     customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
                     items: itemsList,
