@@ -1,4 +1,5 @@
 import os
+import requests
 from flask import Flask, redirect, url_for, session, render_template, request, make_response
 from flask_login import current_user, login_user
 from flask_session import Session
@@ -6,7 +7,7 @@ from flask_migrate import Migrate
 from rq import Queue
 import redis
 import cloudinary
-from app.extensions import db, login_manager, mail
+from app.extensions import db, login_manager # Removed 'mail' as we're using API
 from app.config import Config
 
 migrate = Migrate()
@@ -15,7 +16,7 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
-    # --- CLOUDINARY CONFIGURATION ---
+    # --- 1. CLOUDINARY CONFIGURATION ---
     cloudinary.config(
         cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
         api_key=os.getenv('CLOUDINARY_API_KEY'),
@@ -23,7 +24,7 @@ def create_app():
         secure=True
     )
 
-    # 1. SESSION MANAGEMENT
+    # --- 2. SESSION MANAGEMENT & REDIS ---
     if app.config.get('SESSION_TYPE') == 'redis':
         print("✅ Redis session storage active.")
         app.task_queue = Queue('quikflo-tasks', connection=app.config['SESSION_REDIS'])
@@ -31,20 +32,53 @@ def create_app():
         print("📡 Redis unavailable: Using local filesystem for sessions.")
         app.task_queue = None
         os.makedirs(app.config.get('SESSION_FILE_DIR', os.path.join(app.root_path, 'flask_session')), exist_ok=True)
-
+    
     Session(app)
 
-    # 2. Paths & Folders
+    # --- 3. PROFESSIONAL EMAIL HELPER (Brevo API) ---
+    # This replaces flask-mail to bypass Render's port blocking
+    def send_cms_email(to_email, subject, html_body):
+        """Global helper to send emails via Brevo API"""
+        api_key = app.config.get('BREVO_API_KEY')
+        sender = app.config.get('MAIL_DEFAULT_SENDER')
+        
+        if not api_key:
+            print("⚠️ Email failed: BREVO_API_KEY not set in Render.")
+            return False
+
+        url = "https://api.brevo.com/v3/smtp/email"
+        payload = {
+            "sender": {"name": "QuikFlo Pulse", "email": sender},
+            "to": [{"email": to_email}],
+            "subject": subject,
+            "htmlContent": html_body
+        }
+        headers = {
+            "accept": "application/json",
+            "content-type": "application/json",
+            "api-key": api_key
+        }
+        try:
+            res = requests.post(url, json=payload, headers=headers)
+            return res.status_code == 201
+        except Exception as e:
+            print(f"❌ Dispatch Error: {e}")
+            return False
+
+    # Attach helper to app so it's accessible in routes as current_app.send_email
+    app.send_email = send_cms_email
+
+    # --- 4. PATHS & FOLDERS ---
     app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static/uploads/signatures')
     app.config['LOGO_FOLDER'] = os.path.join(app.root_path, 'static/uploads/logos')
     app.config['INVOICE_FOLDER'] = os.path.join(app.root_path, 'static/uploads/invoices')
     app.config['PRODUCT_FOLDER'] = os.path.join(app.root_path, 'static/uploads/products')
 
-    # 3. Initialize Extensions
+    # --- 5. INITIALIZE EXTENSIONS ---
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
-    mail.init_app(app)
+    # mail.init_app(app) # Deactivated in favor of API
 
     login_manager.login_view = 'auth_bp.login'
     login_manager.login_message_category = 'info'
@@ -52,13 +86,12 @@ def create_app():
     @login_manager.user_loader
     def load_user(user_id):
         from app.models import User
-        # Wrapping user load in try/except for offline stability
         try:
             return User.query.get(int(user_id))
         except:
             return None
 
-    # ===================== ERROR HANDLERS =====================
+    # --- 6. ERROR HANDLERS ---
     @app.errorhandler(403)
     def forbidden_error(error):
         return render_template('errors/403.html'), 403
@@ -67,7 +100,7 @@ def create_app():
     def gone_error(error):
         return make_response("Access Expired: This session has ended.", 410)
 
-    # 4. Global Middleware
+    # --- 7. GLOBAL MIDDLEWARE ---
     @app.before_request
     def handle_global_access():
         if session.get('impersonator_id') and current_user.is_authenticated:
@@ -76,7 +109,6 @@ def create_app():
             if current_user.organization:
                 current_user.organization.is_active = True
 
-        # Maintenance Mode Check with Offline Resilience
         try:
             from app.models import SystemConfig
             config = SystemConfig.query.first()
@@ -88,10 +120,9 @@ def create_app():
                     if not is_founder:
                         return render_template('errors/maintenance.html'), 503
         except Exception:
-            # If DB is unreachable (Offline), we bypass the maintenance check
             pass
 
-    # 5. Register Blueprints
+    # --- 8. REGISTER BLUEPRINTS ---
     from app.routes.auth import auth_bp
     from app.routes.main import main_bp
     from app.routes.admin import admin_bp
@@ -120,10 +151,9 @@ def create_app():
     app.register_blueprint(storefront_bp)
     app.register_blueprint(webhook_bp, url_prefix='/webhooks')
 
-    # --- INFRASTRUCTURE ROUTES ---
+    # --- 9. INFRASTRUCTURE ROUTES ---
     @app.route('/health')
     def health_check():
-        """Lightweight endpoint for Render keep-alive pinger"""
         return {"status": "online", "service": "quikflo-saas"}, 200
 
     @app.route('/')
@@ -132,7 +162,7 @@ def create_app():
             return redirect(url_for('main_bp.dashboard'))
         return redirect(url_for('auth_bp.login'))
 
-    # 6. Global Context Processor
+    # --- 10. GLOBAL CONTEXT PROCESSOR ---
     @app.context_processor
     def inject_global_vars():
         from datetime import datetime, timezone
@@ -157,9 +187,8 @@ def create_app():
                             status='pending'
                         ).count()
         except Exception:
-            # Silently handle offline state in UI
             pass
-
+            
         return {
             'now': datetime.now(timezone.utc),
             'app_name': display_name,
@@ -168,11 +197,10 @@ def create_app():
             'is_impersonating': 'impersonator_id' in session,
             'maintenance_mode': sys_config.maintenance_mode if sys_config else False,
             'pending_store_orders': pending_store_orders,
-            # Production: Inject Paystack Public Key for frontend use
             'paystack_public_key': app.config.get('PAYSTACK_PUBLIC_KEY')
         }
 
-    # 7. Infrastructure Auto-Check
+    # --- 11. INFRASTRUCTURE AUTO-CHECK ---
     with app.app_context():
         try:
             db.create_all()

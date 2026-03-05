@@ -1,12 +1,10 @@
 from flask import session, Blueprint, render_template, redirect, url_for, request, flash, current_app, make_response
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import login_user, logout_user, login_required, current_user
-from flask_mail import Message
 from itsdangerous import URLSafeTimedSerializer
 from ..models import User, Organization, Plan, db
-from ..extensions import mail
+# Removed flask_mail as we use the Brevo API helper
 from ..utils.logger import log_activity
-from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 import re
 import secrets
@@ -28,7 +26,7 @@ def generate_slug(text):
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('main_bp.dashboard'))
-    
+
     next_page = request.args.get('next') or request.form.get('next')
 
     if request.method == 'POST':
@@ -36,7 +34,7 @@ def login():
         password = request.form.get('password', '')
 
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) |
+            (db.func.lower(User.username) == db.func.lower(identity)) | 
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
@@ -49,18 +47,14 @@ def login():
                 flash('Account activation required.', 'warning')
                 return redirect(url_for('auth_bp.login'))
 
-            # --- THE FIX FOR THE PERSISTENT MESSAGE ---
-            # Clear the session BEFORE logging in to wipe old flash messages
             session.clear()
-
             login_user(user, remember=True)
             session.permanent = True
             log_activity("Authentication Success", target="Terminal Login")
             flash(f'Welcome back, Operator {user.username}.', 'success')
 
             target_url = next_page if next_page and next_page.startswith('/') else url_for('main_bp.dashboard')
-
-            # Ensure HTMX handles the redirect properly
+            
             if request.headers.get('HX-Request'):
                 response = make_response("", 204)
                 response.headers['HX-Redirect'] = target_url
@@ -76,22 +70,12 @@ def login():
 @login_required
 def logout():
     log_activity("Session Offline", target="Logout")
-
-    # 1. Clear Flask-Login
     logout_user()
-
-    # 2. Wipe the session and flash messages
     session.clear()
-
-    # 3. Prepare Redirect
     login_url = url_for('auth_bp.login')
     response = make_response(redirect(login_url))
-
-    # 4. Nuclear Cookie Wipe
     response.set_cookie('session', '', expires=0)
     response.set_cookie('remember_token', '', expires=0)
-
-    # 5. HTMX Full Redirect Header
     response.headers['HX-Redirect'] = login_url
     flash('Operator session offline. Command Center locked.', 'success')
     return response
@@ -138,13 +122,14 @@ def register():
             db.session.add(new_user)
             db.session.commit()
 
+            # Call the updated API-based email function
             send_verification_email(new_user)
-            flash('Protocol initiated. Check terminal for activation.', 'success')
+            flash('Protocol initiated. Check terminal (email) for activation.', 'success')
             return redirect(url_for('auth_bp.login'))
 
         except Exception as e:
             db.session.rollback()
-            flash('Initialization failed.', 'danger')
+            flash(f'Initialization failed: {str(e)}', 'danger')
 
     return render_template('pages/register.html')
 
@@ -165,21 +150,21 @@ def send_verification_email(user):
     s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
     token = s.dumps(user.email, salt='email-confirm-salt')
     verify_url = url_for('auth_bp.verify_email', token=token, _external=True)
+
+    subject = "Verify Your Quikflo Identity"
+    body = f"""
+        <h2>Welcome to the Network</h2>
+        <p>To activate your Operator access, please click the link below:</p>
+        <a href="{verify_url}" style="background:#e91e63; color:white; padding:10px 20px; text-decoration:none; border-radius:5px;">ACTIVATE ACCESS KEY</a>
+        <br><br>
+        <p>If the button doesn't work, copy this link: {verify_url}</p>
+    """
     
-    msg = Message(
-        'Verify Your Quikflo Identity',
-        sender=current_app.config['MAIL_DEFAULT_SENDER'],
-        recipients=[user.email]
-    )
-    msg.body = f"Welcome to the network. Activate your access key here: {verify_url}"
-    # Optional: msg.html = render_template('emails/verify.html', url=verify_url)
-    
-    try:
-        mail.send(msg)
-    except Exception as e:
-        print(f"SMTP Error: {str(e)}")
-    
-    print(f"\nVERIFICATION LINK: {verify_url}\n")
+    # Use the Brevo API helper attached to current_app
+    success = current_app.send_email(user.email, subject, body)
+    if not success:
+        print(f"FAILED TO SEND EMAIL TO {user.email}")
+    print(f"\n[DEBUG] VERIFICATION LINK: {verify_url}\n")
 
 @auth_bp.route('/verify-email/<token>')
 def verify_email(token):
@@ -205,20 +190,12 @@ def reset_request():
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(user.email, salt='password-reset-salt')
             reset_url = url_for('auth_bp.reset_token', token=token, _external=True)
+
+            subject = "Quikflo Password Reset Request"
+            body = f"To reset your access key, visit the following link: <a href='{reset_url}'>{reset_url}</a>"
             
-            msg = Message(
-                'Quikflo Password Reset Request',
-                sender=current_app.config['MAIL_DEFAULT_SENDER'],
-                recipients=[user.email]
-            )
-            msg.body = f"To reset your access key, visit the following link: {reset_url}"
-            
-            try:
-                mail.send(msg)
-            except Exception as e:
-                print(f"SMTP Error: {str(e)}")
-                
-            print(f"RESET: {reset_url}")
+            current_app.send_email(user.email, subject, body)
+            print(f"[DEBUG] RESET: {reset_url}")
             flash('Recovery instructions sent.', 'success')
         else:
             flash('If that account exists, instructions have been sent.', 'info')
