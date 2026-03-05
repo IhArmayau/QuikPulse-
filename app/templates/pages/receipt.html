@@ -109,13 +109,20 @@
     }
     #sig-canvas { width: 100%; height: 160px; touch-action: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; }
 
+    #qrcode-container {
+        display: flex; justify-content: center; margin: 20px auto 0 auto;
+        padding: 10px; background: white; width: 120px; height: 120px;
+        border: 1px solid #f1f5f9; border-radius: 12px;
+    }
+
     @media print {
         @page { size: 80mm auto; margin: 0; }
-        html, body { height: auto; background: #fff !important; }
+        html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
         .no-print, .sticky-actions-bar, .currency-selector, .top-nav-bar, #offline-badge { display: none !important; }
         .receipt-wrapper { padding: 0 !important; margin: 0 !important; display: block !important; }
-        .receipt-card { box-shadow: none !important; width: 80mm !important; padding: 4mm !important; margin: 0 auto !important; border: none !important; }
+        .receipt-card { box-shadow: none !important; width: 80mm !important; padding: 4mm !important; margin: 0 auto !important; border: none !important; height: auto !important; overflow: visible !important; }
         .status-watermark { opacity: 0.1 !important; }
+        #qrcode-container { page-break-inside: avoid; }
     }
 </style>
 
@@ -247,7 +254,7 @@
         </div>
 
         <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; position: relative; z-index: 10;">
-            <div id="qrcode-container" style="display: flex; justify-content: center; margin: 0 auto; padding: 10px; background: white; width: 120px; height: 120px; border: 1px solid #f1f5f9; border-radius: 12px;"></div>
+            <div id="qrcode-container"></div>
             <p id="qr-text" style="font-size: 10px; margin-top: 10px; color: #64748b; font-weight: 700;">Scan to verify</p>
             <p style="font-size: 9px; color: #cbd5e1; margin-top: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">SaaS Solution by QuikFlo</p>
         </div>
@@ -441,12 +448,17 @@
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
-        const contentHeightMM = (element.scrollHeight * 0.264583) + 10;
+        // Added larger buffer (20mm) to prevent QR overlap/cutoff
+        const contentHeightMM = (element.scrollHeight * 0.264583) + 20;
         const opt = {
             margin: 0,
             filename: `Invoice.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 3, useCORS: true },
+            html2canvas: { 
+                scale: 3, 
+                useCORS: true,
+                scrollY: 0 // Prevents alignment issues if scrolled
+            },
             jsPDF: { unit: 'mm', format: [80, contentHeightMM], orientation: 'portrait' }
         };
         return html2pdf().set(opt).from(element).output('blob');
