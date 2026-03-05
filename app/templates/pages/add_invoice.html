@@ -39,7 +39,7 @@
             </p>
         </div>
         <div class="flex gap-4">
-            <a href="{{ url_for('invoices_bp.invoices') }}" 
+            <a href="{{ url_for('invoices_bp.invoices') }}"
                class="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shadow-sm">
                 Discard Session
             </a>
@@ -96,7 +96,7 @@
             <div class="space-y-8">
                 <div class="bg-white dark:bg-slate-900 p-8 lg:p-10 rounded-brand border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none sticky top-10">
                     <h3 class="text-[11px] font-black uppercase text-slate-400 tracking-[0.2em] mb-10">Billing Core</h3>
-                    
+
                     <div class="space-y-8">
                         {# --- STATUS TOGGLE (PAID/DEBT) --- #}
                         <div class="p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl flex gap-1">
@@ -162,8 +162,8 @@
     (function() {
         // Initialize Dexie for SaaS Offline Support
         const db = new Dexie("QuikFlo_Offline");
-        db.version(4).stores({ 
-            outbox: '++id, type, action, url, data, timestamp' 
+        db.version(4).stores({
+            outbox: '++id, type, action, url, data, timestamp'
         });
 
         // --- STATUS TOGGLE LOGIC ---
@@ -320,11 +320,10 @@
                 data: data,
                 timestamp: Date.now()
             });
-            
-            // Trigger UI redirect for offline receipt view
-            window.location.href = "/invoices/receipt/0?offline=true";
-        }
 
+            // FIXED: Triggering route name consistent with backend string ID support
+            window.location.href = "/invoices/receipt/offline?offline=true";
+        }                                                                     
         window.initProvisioning();
         document.addEventListener('htmx:afterSwap', window.initProvisioning);
 

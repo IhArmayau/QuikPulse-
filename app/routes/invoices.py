@@ -1,4 +1,4 @@
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, make_response, jsonify, current_app
+from flask import session, Blueprint, render_template, request, redirect, url_for, flash, make_response, jsonify, current_app, abort
 from flask_login import login_required, current_user
 from app.models import db, Invoice, InvoiceItem, Product, Customer, StockLog, Organization, Branch
 from app.utils.usage_guard import get_usage_stats
@@ -17,7 +17,7 @@ def get_receipt_context(invoice_id, is_public=False):
             invoice = Invoice.query.get_or_404(invoice_id)
         else:
             invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-        
+
         org = Organization.query.get(invoice.org_id)
     except Exception as e:
         current_app.logger.error(f"Receipt Context Error: {e}")
@@ -42,7 +42,7 @@ def get_receipt_context(invoice_id, is_public=False):
     qr.add_data(verify_url)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white")
-    
+
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     qr_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
@@ -258,9 +258,9 @@ def create_api():
         existing = Invoice.query.filter_by(invoice_number=client_invoice_num, org_id=org.id).first()
         if existing:
             return jsonify({
-                "status": "success", 
-                "message": "Already synced", 
-                "invoice_number": existing.invoice_number, 
+                "status": "success",
+                "message": "Already synced",
+                "invoice_number": existing.invoice_number,
                 "id": existing.id
             }), 200
 
@@ -351,17 +351,33 @@ def debtors():
     total_debt = sum(inv.total for inv in invoices_list)
     return render_template("pages/debtors.html", invoices=invoices_list, total_debt=total_debt)
 
-@invoices_bp.route("/receipt/<int:id>")
+@invoices_bp.route("/receipt/<id>")
 @login_required
 def view_invoice(id):
-    if id == 0:
+    # Fix for Offline Shell/Redirects
+    if id == "offline":
+        org = Organization.query.get(current_user.org_id)
+        return render_template("pages/receipt.html",
+                               invoice=None,
+                               organization=org,
+                               qr_base64=None,
+                               logo_base64=None,
+                               is_public=False,
+                               is_offline_shell=True)
+
+    try:
+        id_int = int(id)
+    except (ValueError, TypeError):
+        return redirect(url_for('invoices_bp.invoices'))
+
+    if id_int == 0:
         last_invoice = Invoice.query.filter_by(org_id=current_user.org_id, user_id=current_user.id).order_by(Invoice.id.desc()).first()
         if last_invoice:
             return redirect(url_for('invoices_bp.view_invoice', id=last_invoice.id, **request.args))
         flash("No recent invoice found.", "warning")
         return redirect(url_for('invoices_bp.invoices'))
-    
-    context = get_receipt_context(id, is_public=False)
+
+    context = get_receipt_context(id_int, is_public=False)
     return render_template("pages/receipt.html", **context, is_public=False)
 
 @invoices_bp.route("/public/receipt/<int:id>")
