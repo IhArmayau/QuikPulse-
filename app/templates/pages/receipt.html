@@ -45,7 +45,9 @@
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-radius: 2px;
         color: #000; box-sizing: border-box; position: relative;
         margin-left: auto; margin-right: auto;
-        overflow: hidden; height: auto !important; /* Fix: Allow container to grow */
+        /* Fix: Ensure container expands for all items */
+        height: auto !important;
+        overflow: visible !important;
     }
     .status-watermark {
         position: absolute;
@@ -235,7 +237,7 @@
 
             <div id="receipt-notes-box" style="display: {% if (invoice and invoice.notes) or (not invoice) %}block{% else %}none{% endif %}; margin-top: 10px; text-align: center; border-top: 1px dashed #eee; padding-top: 8px;">
                 <span style="font-size: 9px; font-weight: 900; color: #64748b; text-transform: uppercase;">Note:</span>
-                <p id="receipt-notes-text" style="font-size: 10px; font-weight: 700; font-style: italic; margin: 2px 0;">"{{ invoice.notes if (invoice and invoice.notes) else 'No additional notes.' }}"</p>
+                <p id="receipt-notes-text" style="font-size: 10px; font-weight: 700; font-style: italic; margin: 2px 0;">"{{ invoice.notes if (invoice and invoice.notes) else 'N/A' }}"</p>
             </div>
         </div>
 
@@ -317,18 +319,13 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-        // Handle Local Time Conversion
         const dateEl = document.getElementById('receipt-date');
         const utcTime = dateEl.getAttribute('data-utc');
         if (utcTime && utcTime.length > 1) {
             const localDate = new Date(utcTime);
             if (!isNaN(localDate)) {
                 dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' + 
-                                   localDate.toLocaleTimeString('en-US', { 
-                                       hour: '2-digit', 
-                                       minute: '2-digit', 
-                                       hour12: true 
-                                   });
+                                   localDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             }
         }
 
@@ -383,9 +380,9 @@
                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             document.getElementById('receipt-date').innerText = formattedDate;
         }
-        
-        // Handle Notes in hydrate
-        if(data.notes) {
+
+        // Hydrate notes
+        if (data.notes) {
             document.getElementById('receipt-notes-box').style.display = 'block';
             document.getElementById('receipt-notes-text').innerText = `"${data.notes}"`;
         }
@@ -452,12 +449,16 @@
 
     function triggerPrint() { window.print(); }
 
+    // Fix: Updated PDF generation for Long Receipts
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
-        // Dynamic Height Calculation: Convert pixels to mm and add buffer for QR/Note
-        const contentHeightMM = (element.offsetHeight * 0.264583) + 15;
         
+        // 1. Force the element to its full height for capture
+        const heightPx = element.scrollHeight;
+        const heightMm = (heightPx * 25.4) / 96; // Convert 96dpi pixels to mm
+        const finalHeightMm = heightMm + 15; // Buffer for safety
+
         const opt = {
             margin: 0,
             filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
@@ -465,10 +466,15 @@
             html2canvas: { 
                 scale: 3, 
                 useCORS: true,
-                scrollY: 0,
-                windowWidth: element.scrollWidth
+                scrollY: 0, // Critical: prevent capturing from scroll position
+                windowHeight: element.scrollHeight, // Capture full length
+                scrollX: 0
             },
-            jsPDF: { unit: 'mm', format: [80, contentHeightMM], orientation: 'portrait' }
+            jsPDF: { 
+                unit: 'mm', 
+                format: [80, finalHeightMm], // Dynamic height based on items
+                orientation: 'portrait' 
+            }
         };
         return html2pdf().set(opt).from(element).output('blob');
     }
@@ -483,7 +489,7 @@
             a.href = url;
             a.download = `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`;
             a.click();
-        } catch (e) { console.error(e); }
+        } catch(e) { console.error(e); }
         btn.innerText = "SAVE PDF";
     }
 
@@ -496,13 +502,9 @@
             const invNum = document.getElementById('receipt-invoice-number').innerText;
             const file = new File([blob], `Invoice_${invNum}.pdf`, { type: 'application/pdf' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    files: [file],
-                    title: 'Invoice',
-                    text: `Receipt for Invoice #${invNum}`
-                });
+                await navigator.share({ files: [file], title: 'Invoice', text: `Receipt for Invoice #${invNum}` });
             } else {
-                alert("Sharing not supported on this browser. Try Save PDF instead.");
+                alert("Sharing not supported on this browser.");
             }
         } catch (e) { console.error(e); }
         btn.innerHTML = originalContent;
