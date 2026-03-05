@@ -153,7 +153,7 @@
 
         <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 10px; position: relative; z-index: 10;">
             <span>#<span id="receipt-invoice-number">{{ invoice.invoice_number if invoice else 'OFFLINE' }}</span></span>
-            <span id="receipt-date" data-utc="{{ invoice.date.isoformat() if (invoice and invoice.date) else '' }}"></span>
+            <span id="receipt-date" data-utc="{{ invoice.date.isoformat() if (invoice and invoice.date) else '' }}Z"></span>
         </div>
 
         <div style="font-size: 12px; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; font-weight: 700; position: relative; z-index: 10;">
@@ -310,13 +310,19 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-        // Handle Local Time Conversion
+        // Handle Local Time Conversion with strict UTC enforcement
         const dateEl = document.getElementById('receipt-date');
         const utcTime = dateEl.getAttribute('data-utc');
-        if (utcTime) {
+        if (utcTime && utcTime.length > 1) {
             const localDate = new Date(utcTime);
-            dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' + 
-                               localDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            if (!isNaN(localDate)) {
+                dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' + 
+                                   localDate.toLocaleTimeString('en-US', { 
+                                       hour: '2-digit', 
+                                       minute: '2-digit', 
+                                       hour12: true 
+                                   });
+            }
         }
 
         const logoEl = document.getElementById('main-logo');
@@ -365,7 +371,7 @@
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
         if (data.date) {
-            const dateObj = new Date(data.date);
+            const dateObj = new Date(data.date + "Z");
             const formattedDate = dateObj.toLocaleDateString('en-GB') + ' ' + 
                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             document.getElementById('receipt-date').innerText = formattedDate;
