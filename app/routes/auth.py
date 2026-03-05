@@ -5,7 +5,7 @@ from itsdangerous import URLSafeTimedSerializer
 from ..models import User, Organization, Plan, db
 # Removed flask_mail as we use the Brevo API helper
 from ..utils.logger import log_activity
-from datetime import datetime, timedelta, timezone # Critical for Trial math
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
 import re
 import secrets
@@ -40,9 +40,23 @@ def login():
         ).first()
 
         if user and check_password_hash(user.password, password):
-            if user.organization and not user.organization.is_active:
-                flash('Your organization access has been suspended.', 'danger')
-                return redirect(url_for('auth_bp.login'))
+            # --- THE TRIAL GUARD ---
+            if user.organization:
+                # 1. Manual Suspension Check
+                if not user.organization.is_active:
+                    flash('Your organization access has been suspended.', 'danger')
+                    return redirect(url_for('auth_bp.login'))
+                
+                # 2. 15-Day Trial Check (Using created_at)
+                if user.organization.created_at:
+                    # Fix: Ensure created_at is offset-aware for comparison
+                    created_date = user.organization.created_at
+                    if created_date.tzinfo is None:
+                        created_date = created_date.replace(tzinfo=timezone.utc)
+                    
+                    if datetime.now(timezone.utc) > created_date + timedelta(days=15):
+                        flash('Your 15-day trial period has ended. Please contact billing.', 'warning')
+                        return redirect(url_for('auth_bp.login'))
 
             if not user.is_verified:
                 flash('Account activation required.', 'warning')
@@ -103,19 +117,15 @@ def register():
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
             
-            # --- 15-DAY TRIAL CALCULATION ---
-            now = datetime.now(timezone.utc)
-            expiry = now + timedelta(days=15)
-
+            # Note: trial_end column does not exist in your DB, 
+            # so we just ensure is_active is True and created_at is set.
             new_org = Organization(
                 name=business_name,
                 slug=generate_slug(business_name),
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
                 plan_type="Starter",
-                # Ensure these fields match your Organization model
-                trial_start=now,
-                trial_end=expiry
+                created_at=datetime.now(timezone.utc)
             )
             db.session.add(new_org)
             db.session.flush()
@@ -131,7 +141,6 @@ def register():
             db.session.add(new_user)
             db.session.commit()
 
-            # Call the updated API-based email function
             send_verification_email(new_user)
             flash('Protocol initiated. Check terminal (email) for activation.', 'success')
             return redirect(url_for('auth_bp.login'))
@@ -164,18 +173,14 @@ def send_verification_email(user):
     body = f"""
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
             <h2 style="color: #e91e63;">Welcome to the Network</h2>
-            <p>Your 15-day free trial has been initiated. To activate your Operator access, please click the link below:</p>
+            <p>Your 15-day free trial has been initiated. Activate your account below:</p>
             <div style="text-align: center; margin: 30px 0;">
                 <a href="{verify_url}" style="background:#e91e63; color:white; padding:15px 25px; text-decoration:none; border-radius:5px; font-weight: bold;">ACTIVATE ACCESS KEY</a>
             </div>
-            <p style="font-size: 12px; color: #777;">If the button doesn't work, copy this link: {verify_url}</p>
         </div>
     """
     
-    # Use the Brevo API helper attached to current_app
-    success = current_app.send_email(user.email, subject, body)
-    if not success:
-        print(f"FAILED TO SEND EMAIL TO {user.email}")
+    current_app.send_email(user.email, subject, body)
     print(f"\n[DEBUG] VERIFICATION LINK: {verify_url}\n")
 
 @auth_bp.route('/verify-email/<token>')
@@ -207,7 +212,6 @@ def reset_request():
             body = f"To reset your access key, visit the following link: <a href='{reset_url}'>{reset_url}</a>"
             
             current_app.send_email(user.email, subject, body)
-            print(f"[DEBUG] RESET: {reset_url}")
             flash('Recovery instructions sent.', 'success')
         else:
             flash('If that account exists, instructions have been sent.', 'info')
