@@ -47,9 +47,14 @@ def login():
                     flash('Your organization access has been suspended.', 'danger')
                     return redirect(url_for('auth_bp.login'))
 
-                # 2. 15-Day Trial Check (Using created_at)
-                # Founders are exempted from the automated trial lockout to manage the SaaS
-                if user.organization.created_at and not user.is_founder:
+                # --- SAFETY NET: Ensure created_at exists ---
+                if not user.organization.created_at:
+                    user.organization.created_at = datetime.now(timezone.utc)
+                    db.session.commit()
+
+                # 2. 15-Day Trial Check
+                # Founders are exempted from the automated trial lockout
+                if not user.is_founder:
                     created_date = user.organization.created_at
                     
                     # Ensure created_at is offset-aware for comparison
@@ -132,15 +137,13 @@ def register():
             db.session.add(new_org)
             db.session.flush()
 
-            # Normal users registering are NOT founders of the SaaS platform.
-            # They are 'admin' only within their own Organization.
             new_user = User(
                 username=username,
                 email=email,
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=False, # CHANGED: Public signups are NOT SaaS Founders
+                is_founder=False, # Public signups are NOT SaaS Founders
                 is_verified=False
             )
             db.session.add(new_user)
