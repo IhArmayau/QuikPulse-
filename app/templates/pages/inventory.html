@@ -1,103 +1,60 @@
 {% extends "base.html" %}
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>                     
 <style>
-    .glass-card {
-        background: rgba(255, 255, 255, 0.8);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(226, 232, 240, 0.8);
-    }
-    .dark .glass-card {
-        background: rgba(15, 23, 42, 0.8);
-        border: 1px solid rgba(30, 41, 59, 0.8);
-    }
-    .low-stock-pulse {
-        animation: pulse-red 2s infinite;
-    }
-    @keyframes pulse-red {
-        0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.4); }
-        70% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
-    }
-    @media (max-width: 1024px) {
-        .desktop-table { display: none; }
-        .mobile-cards { display: grid; }
-    }
-    @media (min-width: 1025px) {
-        .desktop-table { display: table; }
-        .mobile-cards { display: none; }
-    }
-    
-    .swal-input-label {
-        display: block;
-        text-align: left;
-        font-size: 10px;
-        font-weight: 900;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        margin-bottom: 8px;
-        color: #64748b;
-    }
-</style>
+    .glass-card { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(226, 232, 240, 0.8); }                                                  
+    .dark .glass-card { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(30, 41, 59, 0.8); }
+    .low-stock-pulse { animation: pulse-red 2s infinite; }
+    @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); } 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); } }                                                                                     
+    @media (max-width: 1024px) { .desktop-table { display: none; } .mobile-cards { display: grid; } }                                                                               
+    @media (min-width: 1025px) { .desktop-table { display: table; } .mobile-cards { display: none; } }
+</style>                                                                                                                                                                        
 
 <div class="pb-24 min-h-screen bg-slate-50/50 dark:bg-slate-950">
     <div class="max-w-7xl mx-auto px-4 lg:px-8 py-8">
-        
-        {# --- HEADER SECTION --- #}
+
+        {# Header #}
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-10">
             <div>
-                <nav class="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 mb-2">
-                    <span>Inventory Management</span>
-                    <span class="text-slate-300">/</span>
-                    <span class="text-slate-400">Stock Control</span>
-                </nav>
-                <h1 class="text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                    WAREHOUSE <span class="text-indigo-600">CENTRAL</span>
-                </h1>
+                <nav class="text-[10px] font-black uppercase text-indigo-600 mb-2">Inventory Management / Stock</nav>
+                <h1 class="text-3xl font-black text-slate-900 dark:text-white">WAREHOUSE <span class="text-indigo-600">CENTRAL</span></h1>
             </div>
-
-            <div class="flex gap-3 w-full lg:w-auto">
-                <button onclick="openAddModal()" class="flex-1 lg:flex-none bg-slate-900 dark:bg-white dark:text-slate-900 text-white px-8 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                    Provision Product
-                </button>
-            </div>
+            <button onclick="openAddModal()" class="bg-slate-900 dark:bg-white dark:text-slate-900 text-white px-8 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest shadow-xl transition-transform active:scale-95">
+                Provision Product
+            </button>
         </div>
 
-        {# --- METRICS GRID --- #}
+        {# Metrics #}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-            <div class="glass-card p-5 rounded-[1.5rem] md:rounded-[2rem] shadow-sm">
-                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Assets</p>
-                <h3 class="text-lg md:text-2xl font-black text-slate-900 dark:text-white truncate">₦{{ "{:,.0f}".format(total_inventory_value) }}</h3>
+            <div class="glass-card p-5 rounded-[1.5rem]">
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Assets</p>
+                <h3 class="text-lg font-black">₦{{ "{:,.0f}".format(total_inventory_value) }}</h3>
             </div>
-            <div class="glass-card p-5 rounded-[1.5rem] md:rounded-[2rem] shadow-sm">
-                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Profit</p>
-                <h3 class="text-lg md:text-2xl font-black text-indigo-600 truncate">₦{{ "{:,.0f}".format(potential_profit) }}</h3>
+            <div class="glass-card p-5 rounded-[1.5rem]">
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Profit</p>
+                <h3 class="text-lg font-black text-indigo-600">₦{{ "{:,.0f}".format(potential_profit) }}</h3>
             </div>
-            <a href="?filter=low_stock&branch_id={{ current_branch_id or '' }}" class="glass-card p-5 rounded-[1.5rem] md:rounded-[2rem] shadow-sm {{ 'ring-2 ring-rose-500' if is_filtered }}">
-                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Critical</p>
-                <h3 class="text-lg md:text-2xl font-black {{ 'text-rose-600' if low_stock_count > 0 else 'text-slate-900' }}">{{ low_stock_count }}</h3>
+            <a href="?filter=low_stock" class="glass-card p-5 rounded-[1.5rem] {{ 'ring-2 ring-rose-500' if is_filtered }}">
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Critical Items</p>
+                <h3 class="text-lg font-black text-rose-600">{{ low_stock_count }}</h3>
             </a>
-            <div class="glass-card p-5 rounded-[1.5rem] md:rounded-[2rem] shadow-sm">
-                <p class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">SKUs</p>
-                <h3 class="text-lg md:text-2xl font-black text-slate-900 dark:text-white">{{ total_items }}</h3>
+            <div class="glass-card p-5 rounded-[1.5rem]">
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total SKUs</p>
+                <h3 class="text-lg font-black">{{ total_items }}</h3>
             </div>
         </div>
 
-        {# --- FILTERS --- #}
+        {# Search & Filter #}
         <div class="flex flex-col md:flex-row gap-4 mb-8">
-            <form class="relative flex-1 group">
-                <input type="text" name="search" value="{{ request.args.get('search', '') }}" placeholder="Search SKU or Name..." 
-                       class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-4 px-6 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all">
+            <form method="GET" class="relative flex-1">
+                <input type="text" name="search" value="{{ request.args.get('search', '') }}" placeholder="Search SKU or Name..." class="w-full bg-white dark:bg-slate-900 border rounded-2xl py-4 px-6 font-bold outline-none focus:ring-4 focus:ring-indigo-500/10">
                 <button type="submit" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+                    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                 </button>
             </form>
-            
             {% if branches %}
             <form method="GET" class="md:w-64">
-                <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-5 py-4 text-[11px] font-black uppercase tracking-widest appearance-none cursor-pointer">
+                <select name="branch_id" onchange="this.form.submit()" class="w-full bg-white dark:bg-slate-900 border rounded-2xl px-5 py-4 text-[11px] font-black uppercase">
                     <option value="">Global Inventory</option>
                     {% for b in branches %}
                     <option value="{{ b.id }}" {% if current_branch_id|string == b.id|string %}selected{% endif %}>📍 {{ b.name }}</option>
@@ -107,55 +64,59 @@
             {% endif %}
         </div>
 
-        {# --- DESKTOP VIEW --- #}
-        <div class="hidden lg:block bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[2.5rem] shadow-sm overflow-hidden">
+        {# Desktop Table #}
+        <div class="hidden lg:block bg-white dark:bg-slate-900 border rounded-[2.5rem] overflow-hidden">
             <table class="w-full text-left desktop-table">
-                <thead>
-                    <tr class="bg-slate-50/50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                        <th class="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">Product Info</th>
-                        <th class="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">Financials</th>
-                        <th class="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest">Stock Level</th>
-                        <th class="px-8 py-5 text-[10px] font-black uppercase text-slate-400 tracking-widest text-right">Actions</th>
+                <thead class="bg-slate-50/50 dark:bg-slate-800/50 border-b">
+                    <tr class="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                        <th class="px-8 py-5">Product Info</th>
+                        <th class="px-8 py-5">Financials & Margin</th>
+                        <th class="px-8 py-5">Stock Level</th>
+                        <th class="px-8 py-5 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-50 dark:divide-slate-800">
                     {% for p in products %}
-                    <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-all">
+                    <tr class="hover:bg-slate-50/50 transition-all">
                         <td class="px-8 py-6">
                             <div class="flex items-center gap-4">
                                 <div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden border">
                                     <img src="{{ p.gallery[0].image_path if p.gallery else '' }}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/100x100?text=No+Img'">
                                 </div>
                                 <div>
-                                    <p class="font-black text-slate-900 dark:text-white text-sm uppercase">{{ p.name }}</p>
+                                    <p class="font-black text-slate-900 dark:text-white uppercase">{{ p.name }}</p>
                                     <p class="text-[10px] text-indigo-500 font-mono">{{ p.sku }}</p>
                                 </div>
                             </div>
                         </td>
                         <td class="px-8 py-6">
-                            <p class="font-black text-slate-900 dark:text-white">₦{{ "{:,.2f}".format(p.price) }}</p>
-                            <p class="text-[9px] font-bold text-slate-400 uppercase">Cost: ₦{{ "{:,.2f}".format(p.cost_price or 0) }}</p>
+                            <div class="flex flex-col">
+                                <div class="flex items-center gap-2">
+                                    <p class="font-black">₦{{ "{:,.2f}".format(p.price) }}</p>
+                                    
+                                    {# Margin Logic #}
+                                    {% set profit = p.price - (p.cost_price or 0) %}
+                                    {% set margin = (profit / p.price * 100) if p.price > 0 else 0 %}
+                                    <span class="text-[8px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-tighter {{ 'bg-rose-100 text-rose-600' if profit < 0 else 'bg-emerald-100 text-emerald-600' }}">
+                                        {{ "%.1f"|format(margin) }}% MGN
+                                    </span>
+                                </div>
+                                <p class="text-[9px] text-slate-400 font-bold uppercase mt-1">Cost: ₦{{ "{:,.2f}".format(p.cost_price or 0) }}</p>
+                            </div>
                         </td>
                         <td class="px-8 py-6">
                             <div class="flex items-center gap-3">
-                                <span id="stock-{{ p.id }}" 
-                                      data-min-stock="{{ p.min_stock_level or 0 }}"
-                                      class="text-xl font-black {{ 'text-rose-600 low-stock-pulse' if p.stock_quantity <= (p.min_stock_level or 0) else 'text-slate-900 dark:text-white' }}">
-                                    {{ p.stock_quantity }}
-                                </span>
-                                <div class="flex flex-col">
-                                    <button onclick="adjustStock({{ p.id }}, 'add')" class="hover:text-indigo-600"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4"><path d="M12 4.5v15m7.5-7.5h-15" /></svg></button>
-                                    <button onclick="adjustStock({{ p.id }}, 'remove')" class="hover:text-rose-600"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="4"><path d="M19.5 12h-15" /></svg></button>
-                                </div>
+                                <span class="text-xl font-black {{ 'text-rose-600 low-stock-pulse' if p.stock_quantity <= (p.min_stock_level or 0) else 'text-slate-900 dark:text-white' }}">{{ p.stock_quantity }}</span>
+                                <a href="{{ url_for('inventory_bp.restock_product', product_id=p.id) }}" class="text-slate-400 hover:text-indigo-600">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="4"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                                </a>
                             </div>
                         </td>
                         <td class="px-8 py-6 text-right">
                             <div class="flex justify-end gap-2">
-                                <a href="{{ url_for('inventory_bp.add_product', edit_id=p.id) }}" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 text-slate-500 hover:text-indigo-600"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg></a>
-                                <button onclick="viewLogs({{ p.id }})" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 text-slate-500"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></button>
-                                <form action="{{ url_for('inventory_bp.delete_product', product_id=p.id) }}" method="POST" onsubmit="return confirmPurge(event, '{{ p.name }}')">
-                                    <button type="submit" class="w-9 h-9 flex items-center justify-center rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg></button>
-                                </form>
+                                <a href="{{ url_for('inventory_bp.add_product', edit_id=p.id) }}" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 shadow-sm border border-slate-100 dark:border-slate-700">
+                                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                                </a>
                             </div>
                         </td>
                     </tr>
@@ -164,7 +125,7 @@
             </table>
         </div>
 
-        {# --- MOBILE CARD VIEW --- #}
+        {# Mobile View #}
         <div class="mobile-cards grid grid-cols-1 gap-4 lg:hidden">
             {% for p in products %}
             <div class="glass-card p-5 rounded-[2rem] shadow-sm flex flex-col gap-4">
@@ -173,32 +134,30 @@
                         <img src="{{ p.gallery[0].image_path if p.gallery else '' }}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/100x100?text=No+Img'">
                     </div>
                     <div class="flex-1">
-                        <h4 class="font-black text-slate-900 dark:text-white uppercase text-sm leading-tight">{{ p.name }}</h4>
-                        <p class="text-xs font-mono text-indigo-500 mt-0.5">{{ p.sku }}</p>
+                        <h4 class="font-black text-slate-900 dark:text-white uppercase text-sm">{{ p.name }}</h4>
+                        <p class="text-xs font-mono text-indigo-500">{{ p.sku }}</p>
                         <div class="flex justify-between items-end mt-2">
-                            <span class="text-lg font-black text-slate-900 dark:text-white">₦{{ "{:,.0f}".format(p.price) }}</span>
-                            <span id="mobile-stock-{{ p.id }}" 
-                                  data-min-stock="{{ p.min_stock_level or 0 }}"
-                                  class="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest {{ 'bg-rose-100 text-rose-600' if p.stock_quantity <= (p.min_stock_level or 0) else 'bg-indigo-50 text-indigo-600' }}">
-                                {{ p.stock_quantity }} IN STOCK
-                            </span>
+                            <div class="flex flex-col">
+                                <span class="text-lg font-black">₦{{ "{:,.0f}".format(p.price) }}</span>
+                                {# Mobile Margin #}
+                                {% set profit = p.price - (p.cost_price or 0) %}
+                                <span class="text-[8px] font-black uppercase tracking-widest {{ 'text-rose-600' if profit < 0 else 'text-emerald-600' }}">
+                                    {{ "%.1f"|format((profit / p.price * 100) if p.price > 0 else 0) }}% Margin
+                                </span>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase {{ 'bg-rose-100 text-rose-600' if p.stock_quantity <= (p.min_stock_level or 0) else 'bg-indigo-50 text-indigo-600' }}">{{ p.stock_quantity }} STOCK</span>
                         </div>
                     </div>
                 </div>
-                
-                <div class="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button onclick="adjustStock({{ p.id }}, 'add')" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-indigo-600 active:bg-indigo-600 active:text-white transition-all">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                    </button>
-                    <button onclick="adjustStock({{ p.id }}, 'remove')" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-rose-500 active:bg-rose-500 active:text-white transition-all">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M19.5 12h-15" /></svg>
-                    </button>
-                    <a href="{{ url_for('inventory_bp.add_product', edit_id=p.id) }}" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-500">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" /></svg>
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <a href="{{ url_for('inventory_bp.restock_product', product_id=p.id) }}" class="flex justify-center items-center gap-2 p-4 rounded-2xl bg-indigo-50 text-indigo-600 font-black text-[10px] uppercase tracking-widest">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                        Restock
                     </a>
-                    <button onclick="viewLogs({{ p.id }})" class="flex flex-col items-center justify-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-500">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    </button>
+                    <a href="{{ url_for('inventory_bp.add_product', edit_id=p.id) }}" class="flex justify-center items-center gap-2 p-4 rounded-2xl bg-slate-50 text-slate-500 font-black text-[10px] uppercase tracking-widest">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                        Edit
+                    </a>
                 </div>
             </div>
             {% endfor %}
@@ -207,122 +166,6 @@
 </div>
 
 <script>
-    const QuikFloAlert = Swal.mixin({
-        customClass: {
-            popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
-            title: 'font-black uppercase tracking-tighter text-slate-900 dark:text-white',
-            confirmButton: 'bg-indigo-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2',
-            cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
-        },
-        buttonsStyling: false
-    });
-
-    async function adjustStock(productId, mode) {
-        const { value: formValues } = await QuikFloAlert.fire({
-            title: mode === 'add' ? 'RESTOCK ASSET' : 'DEDUCT STOCK',
-            html: `
-                <div class="p-2">
-                    <label class="swal-input-label">Quantity to ${mode === 'add' ? 'Add' : 'Remove'}</label>
-                    <input id="swal-qty" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl py-4 px-6 mb-4 text-lg font-black" type="number" placeholder="e.g. 1000" min="1">
-                    
-                    <label class="swal-input-label">Reason / Reference</label>
-                    <input id="swal-reason" class="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl py-4 px-6 text-sm font-bold" type="text" placeholder="e.g. New Shipment, Damage, Sales Audit">
-                </div>
-            `,
-            focusConfirm: false,
-            showCancelButton: true,
-            preConfirm: () => {
-                const qty = document.getElementById('swal-qty').value;
-                const reason = document.getElementById('swal-reason').value;
-                if (!qty || qty <= 0) {
-                    Swal.showValidationMessage('Please enter a valid quantity');
-                    return false;
-                }
-                return { quantity: qty, reason: reason };
-            }
-        });
-
-        if (formValues) {
-            const finalAmount = mode === 'add' ? parseInt(formValues.quantity) : -parseInt(formValues.quantity);
-            
-            fetch(`/inventory/adjust/${productId}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    adjustment: finalAmount, 
-                    reason: formValues.reason || (mode === 'add' ? 'Manual Restock' : 'Manual Deduction') 
-                })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if(data.status === 'success') {
-                    const desktopEl = document.getElementById(`stock-${productId}`);
-                    const mobileEl = document.getElementById(`mobile-stock-${productId}`);
-                    
-                    // Update text values
-                    if(desktopEl) desktopEl.innerText = data.new_quantity;
-                    if(mobileEl) mobileEl.innerText = `${data.new_quantity} IN STOCK`;
-                    
-                    // Dynamic Style Updates
-                    const minStock = parseInt(desktopEl?.dataset.minStock || mobileEl?.dataset.minStock || 0);
-                    const isLow = data.new_quantity <= minStock;
-
-                    if (desktopEl) {
-                        if (isLow) {
-                            desktopEl.classList.add('text-rose-600', 'low-stock-pulse');
-                            desktopEl.classList.remove('text-slate-900', 'dark:text-white');
-                        } else {
-                            desktopEl.classList.remove('text-rose-600', 'low-stock-pulse');
-                            desktopEl.classList.add('text-slate-900', 'dark:text-white');
-                        }
-                    }
-
-                    if (mobileEl) {
-                        if (isLow) {
-                            mobileEl.classList.add('bg-rose-100', 'text-rose-600');
-                            mobileEl.classList.remove('bg-indigo-50', 'text-indigo-600');
-                        } else {
-                            mobileEl.classList.remove('bg-rose-100', 'text-rose-600');
-                            mobileEl.classList.add('bg-indigo-50', 'text-indigo-600');
-                        }
-                    }
-                    
-                    const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-                    Toast.fire({ icon: 'success', title: 'Inventory Synced' });
-                }
-            });
-        }
-    }
-
-    function viewLogs(productId) {
-        fetch(`/inventory/api/logs/${productId}`).then(res => res.json()).then(data => {
-            let logHtml = `<div class="text-left overflow-y-auto max-h-96 pr-2">`;
-            data.logs.forEach(log => {
-                logHtml += `
-                    <div class="flex justify-between items-center py-3 border-b border-slate-100 dark:border-slate-800">
-                        <div>
-                            <p class="text-[9px] font-black uppercase text-slate-400">${log.timestamp}</p>
-                            <p class="text-sm font-bold text-slate-700 dark:text-slate-300">${log.reason}</p>
-                        </div>
-                        <span class="font-black ${log.change > 0 ? 'text-emerald-500' : 'text-rose-500'}">${log.change > 0 ? '+' : ''}${log.change}</span>
-                    </div>`;
-            });
-            logHtml += `</div>`;
-            QuikFloAlert.fire({ title: 'Audit Trail', html: logHtml });
-        });
-    }
-
-    function confirmPurge(e, name) {
-        e.preventDefault();
-        QuikFloAlert.fire({
-            title: 'Confirm Delete?',
-            text: `Permanently remove "${name}"?`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Delete'
-        }).then(result => { if (result.isConfirmed) e.target.submit(); });
-    }
-
     function openAddModal() { window.location.href = "{{ url_for('inventory_bp.add_product') }}"; }
 </script>
 {% endblock %}

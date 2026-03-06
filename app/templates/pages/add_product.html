@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
 <div class="pb-24 min-h-screen bg-slate-50/50 dark:bg-slate-950">
     <div class="max-w-5xl mx-auto px-4 lg:px-8 py-8">
-        
+
         {# --- BREADCRUMBS & HEADER --- #}
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
             <div>
@@ -21,7 +23,7 @@
             </a>
         </div>
 
-        {# Action changes based on whether we are editing #}
+        {# --- MAIN FORM START --- #}
         <form action="{{ url_for('inventory_bp.add_product', edit_id=product.id if product else None) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             
             {# --- LEFT COLUMN: PRODUCT DETAILS --- #}
@@ -30,15 +32,14 @@
                     <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-8 flex items-center gap-2">
                         <span class="w-2 h-2 bg-indigo-500 rounded-full"></span> Core Information
                     </h2>
-                    
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="md:col-span-2">
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Product Identity</label>
-                            <input type="text" name="name" required placeholder="e.g. Premium Wireless Headphones" 
+                            <input type="text" name="name" required placeholder="e.g. Premium Wireless Headphones"
                                    value="{{ product.name if product else '' }}"
                                    class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
                         </div>
-
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Category</label>
                             <input type="text" name="category" placeholder="e.g. Electronics" list="categories"
@@ -51,7 +52,6 @@
                                 <option value="Pharmacy">
                             </datalist>
                         </div>
-
                         <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Stock Keeping Unit (SKU)</label>
                             <div class="relative">
@@ -63,7 +63,6 @@
                                 </button>
                             </div>
                         </div>
-
                         <div class="md:col-span-2">
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Description</label>
                             <textarea name="description" rows="3" placeholder="Brief details about the product..."
@@ -76,41 +75,59 @@
                     <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-8 flex items-center gap-2">
                         <span class="w-2 h-2 bg-emerald-500 rounded-full"></span> Pricing & Inventory
                     </h2>
-                    
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="relative">
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Retail Price (₦)</label>
-                            <input type="number" step="0.01" name="price" required placeholder="0.00" 
+                            <input type="number" step="0.01" name="price" id="retail_price" required placeholder="0.00"
                                    value="{{ product.price if product else '' }}"
                                    class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-emerald-500 outline-none transition-all dark:text-white">
                         </div>
-
                         <div class="relative">
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Cost Price (₦)</label>
-                            <input type="number" step="0.01" name="cost_price" placeholder="0.00" 
+                            <input type="number" step="0.01" name="cost_price" id="cost_price" placeholder="0.00"
                                    value="{{ product.cost_price if product else '' }}"
                                    class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
                         </div>
 
-                        <div>
-                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Stock Quantity</label>
-                            <input type="number" name="stock_quantity" 
-                                   value="{{ product.stock_quantity if product else 0 }}" 
-                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white"
-                                   {% if product %} readonly title="Use the adjustment tool in inventory list to change stock" {% endif %}>
-                            {% if product %}
-                            <p class="text-[8px] font-bold text-slate-400 mt-1 ml-1 uppercase">Read-only in edit mode</p>
-                            {% endif %}
+                        {# Analysis Display #}
+                        <div class="md:col-span-2 -mt-2">
+                            <div id="margin-analysis" class="hidden px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest border transition-all"></div>
                         </div>
 
                         <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Stock Quantity</label>
+                            <input type="number" name="stock_quantity"
+                                   value="{{ product.stock_quantity if product else 0 }}"
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white"
+                                   {% if product %} readonly title="Use the adjustment tool in inventory list to change stock" {% endif %}>
+                            {% if product %}
+                                <p class="text-[8px] font-bold text-slate-400 mt-1 ml-1 uppercase">Read-only in edit mode</p>
+                            {% endif %}
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Min Stock Alert</label>
-                            <input type="number" name="min_stock_level" 
-                                   value="{{ product.min_stock_level if product else 5 }}" 
+                            <input type="number" name="min_stock_level"
+                                   value="{{ product.min_stock_level if product else 5 }}"
                                    class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-rose-500 outline-none transition-all dark:text-white">
                         </div>
                     </div>
                 </div>
+
+                {# --- ARCHIVE SECTION --- #}
+                {% if product %}
+                <div class="bg-amber-50/50 dark:bg-amber-950/10 rounded-[2.5rem] border border-amber-100 dark:border-amber-900/30 p-8 transition-all">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                        <div>
+                            <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-amber-600 mb-1">Archive Product</h2>
+                            <p class="text-[10px] font-bold text-slate-500 uppercase">Remove <span class="text-amber-700">"{{ product.name }}"</span> from active view while preserving sales history.</p>
+                        </div>
+                        <button type="button" onclick="confirmArchive('{{ product.id }}', '{{ product.name }}')"
+                                class="w-full md:w-auto px-8 py-4 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-amber-600 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-600 hover:text-white transition-all shadow-sm">
+                            Archive Product
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
             </div>
 
             {# --- RIGHT COLUMN: MEDIA & SUBMIT --- #}
@@ -119,7 +136,6 @@
                     <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
                         <span class="w-2 h-2 bg-amber-500 rounded-full"></span> Media
                     </h2>
-                    
                     <div class="border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl p-6 text-center group hover:border-indigo-400 transition-all cursor-pointer relative">
                         <input type="file" name="product_images" multiple accept="image/*" onchange="previewImages(this)"
                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
@@ -131,23 +147,15 @@
                             <p class="text-[8px] font-bold text-slate-300 mt-1 uppercase">{% if product %}Replaces or Adds to existing{% else %}PNG, JPG up to 5MB{% endif %}</p>
                         </div>
                     </div>
-                    
-                    {# Show existing images with Delete Capability #}
                     <div id="image_preview_container" class="grid grid-cols-3 gap-2 mt-4">
                         {% if product and product.gallery %}
                             {% for img in product.gallery %}
                             <div id="img-wrapper-{{ img.id }}" class="aspect-square rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 relative group">
                                 <img src="{{ img.image_path }}" class="w-full h-full object-cover">
-                                
-                                {# --- DELETE BUTTON OVERLAY --- #}
-                                <button type="button" onclick="deleteExistingImage({{ img.id }})" 
+                                <button type="button" onclick="deleteExistingImage({{ img.id }})"
                                         class="absolute top-1 right-1 w-6 h-6 bg-rose-500 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-lg hover:bg-rose-600">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                                 </button>
-
-                                <div class="absolute bottom-0 inset-x-0 bg-black/40 py-1 text-center opacity-100 group-hover:opacity-0 transition-opacity">
-                                    <span class="text-[7px] font-black text-white uppercase tracking-tighter">Current</span>
-                                </div>
                             </div>
                             {% endfor %}
                         {% endif %}
@@ -158,7 +166,6 @@
                     <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
                         <span class="w-2 h-2 bg-slate-400 rounded-full"></span> Distribution
                     </h2>
-                    
                     <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Target Branch</label>
                     <select name="branch_id" class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-[11px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none appearance-none cursor-pointer">
                         <option value="">Global / Headquarters</option>
@@ -169,7 +176,7 @@
 
                     <div class="mt-6 p-4 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100/50 dark:border-indigo-800/50">
                         <div class="flex items-center gap-3">
-                            <input type="checkbox" name="is_visible_on_store" 
+                            <input type="checkbox" name="is_visible_on_store"
                                    {% if product %} {{ 'checked' if product.is_visible_on_store else '' }} {% else %} checked {% endif %}
                                    class="w-5 h-5 rounded-lg text-indigo-600 focus:ring-indigo-500 border-slate-300">
                             <div>
@@ -185,10 +192,69 @@
                 </button>
             </div>
         </form>
+
+        {# --- HIDDEN DELETE FORM --- #}
+        {% if product %}
+        <form id="delete-form-{{ product.id }}" action="{{ url_for('inventory_bp.delete_product', product_id=product.id) }}" method="POST" class="hidden"></form>
+        {% endif %}
     </div>
 </div>
 
 <script>
+    const QuikFloAlert = Swal.mixin({
+        customClass: {
+            popup: 'rounded-[2.5rem] border-none shadow-2xl dark:bg-slate-900',
+            title: 'font-black uppercase tracking-tighter text-slate-900 dark:text-white',
+            confirmButton: 'bg-amber-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2',
+            cancelButton: 'bg-slate-100 dark:bg-slate-800 text-slate-400 px-8 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest mx-2'
+        },
+        buttonsStyling: false
+    });
+
+    // Profit Margin Live Logic
+    const priceInput = document.getElementById('retail_price');
+    const costInput = document.getElementById('cost_price');
+    const analysisDiv = document.getElementById('margin-analysis');
+
+    function calculateLiveMargin() {
+        const price = parseFloat(priceInput.value) || 0;
+        const cost = parseFloat(costInput.value) || 0;
+        
+        if (price > 0 && cost > 0) {
+            analysisDiv.classList.remove('hidden');
+            const profit = price - cost;
+            const margin = (profit / price) * 100;
+            
+            if (profit < 0) {
+                analysisDiv.className = "px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest bg-rose-50 text-rose-600 border-rose-100";
+                analysisDiv.innerHTML = `⚠️ Warning: Loss of ₦${Math.abs(profit).toLocaleString()} per unit (${margin.toFixed(1)}% margin)`;
+            } else {
+                analysisDiv.className = "px-4 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest bg-emerald-50 text-emerald-600 border-emerald-100";
+                analysisDiv.innerHTML = `✅ Profit: ₦${profit.toLocaleString()} per unit (${margin.toFixed(1)}% margin)`;
+            }
+        } else {
+            analysisDiv.classList.add('hidden');
+        }
+    }
+
+    priceInput.addEventListener('input', calculateLiveMargin);
+    costInput.addEventListener('input', calculateLiveMargin);
+    window.addEventListener('load', calculateLiveMargin); // Check on load if editing
+
+    function confirmArchive(id, name) {
+        QuikFloAlert.fire({
+            title: 'Archive Product?',
+            text: `Remove "${name}" from your active inventory? Sales records will be preserved.`,
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, Archive'
+        }).then(result => {
+            if (result.isConfirmed) {
+                document.getElementById(`delete-form-${id}`).submit();
+            }
+        });
+    }
+
     function generateSKU() {
         const prefix = "SKU";
         const random = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -197,7 +263,6 @@
 
     function previewImages(input) {
         const container = document.getElementById('image_preview_container');
-        // Clear previous previews if new ones are selected
         container.innerHTML = '';
         if (input.files) {
             Array.from(input.files).forEach(file => {
@@ -213,31 +278,22 @@
         }
     }
 
-    // --- AJAX DELETE FOR EXISTING IMAGES ---
     function deleteExistingImage(imageId) {
         if (!confirm("Are you sure you want to remove this image permanently?")) return;
-
         fetch(`/inventory/api/delete-image/${imageId}`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            }
+            headers: { 'Content-Type': 'application/json' }
         })
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success') {
                 const element = document.getElementById(`img-wrapper-${imageId}`);
-                // Simple animation before removal
                 element.style.opacity = '0';
                 element.style.transform = 'scale(0.9)';
                 setTimeout(() => element.remove(), 300);
             } else {
                 alert("Error: " + data.message);
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert("An error occurred while deleting the image.");
         });
     }
 </script>

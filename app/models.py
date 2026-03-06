@@ -222,6 +222,7 @@ class Product(db.Model):
     stock_quantity = db.Column(db.Integer, default=0)
     min_stock_level = db.Column(db.Integer, default=5)
     is_visible_on_store = db.Column(db.Boolean, default=True)
+    is_deleted = db.Column(db.Boolean, default=False)  # ADDED FOR SOFT DELETE
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     synced = db.Column(db.Boolean, default=True)
@@ -276,7 +277,7 @@ class Invoice(db.Model):
     payment_method = db.Column(db.String(50), nullable=True)
     date = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     signature = db.Column(db.Text, nullable=True)
-    notes = db.Column(db.Text, nullable=True)  # ADDED: PRODUCTION FIX
+    notes = db.Column(db.Text, nullable=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
