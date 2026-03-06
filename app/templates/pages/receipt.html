@@ -62,7 +62,7 @@
     }
     .watermark-debt { display: block !important; color: #e11d48; opacity: 0.08; }
     .watermark-paid { display: block !important; color: #10b981; opacity: 0.06; }
-
+    
     .currency-selector {
         display: flex; gap: 8px; margin-bottom: 24px;
         width: 100%; max-width: var(--pos-width);
@@ -193,11 +193,11 @@
         </table>
 
         <div style="border-top: 2px solid #000; padding-top: 12px; position: relative; z-index: 10;">
-            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px;">
+            <div id="subtotal-row" style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px;">
                 <span>Subtotal</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-subtotal">{{ "{:,.2f}".format(invoice.total - (invoice.tax_amount or 0)) if (invoice and invoice.total) else '0.00' }}</span></span>
             </div>
-            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
+            <div id="tax-row" style="display: {% if invoice and (invoice.tax_rate or 0) > 0 %}flex{% else %}none{% endif %}; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
                 <span>Tax (<span id="receipt-tax-rate">{{ (invoice.tax_rate if invoice else organization.tax_rate) if (invoice or organization) else 0 }}</span>%)</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-tax-amount">{{ "{:,.2f}".format(invoice.tax_amount or 0) if (invoice and invoice.tax_amount) else '0.00' }}</span></span>
             </div>
@@ -243,7 +243,7 @@
         <div style="text-align: center; margin-top: 20px; position: relative; z-index: 10;">
             <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
                  style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
-
+            
             <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
@@ -373,26 +373,45 @@
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
-        // Payment Method Fix for Offline
+        // Fix: VAT Calculation for Offline
+        let rawTotal = parseFloat(data.total || 0);
+        let taxRate = parseFloat(data.tax_rate || 0);
+        let taxAmount = 0;
+        let subtotal = 0;
+
+        if (taxRate > 0) {
+            // Logic: Total = Subtotal + (Subtotal * taxRate / 100)
+            // Hence: Subtotal = Total / (1 + taxRate/100)
+            subtotal = rawTotal / (1 + (taxRate / 100));
+            taxAmount = rawTotal - subtotal;
+            document.getElementById('tax-row').style.display = 'flex';
+            document.getElementById('receipt-tax-rate').innerText = taxRate;
+            document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
+        } else {
+            subtotal = rawTotal;
+            document.getElementById('tax-row').style.display = 'none';
+        }
+
+        document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
+        document.getElementById('receipt-total').innerText = rawTotal.toLocaleString(undefined, {minimumFractionDigits: 2});
+
         const paymentMethodEl = document.getElementById('receipt-payment-method');
         if (paymentMethodEl) {
             paymentMethodEl.innerText = (!data.is_paid) ? 'ACCOUNTS RECEIVABLE' : (data.payment_method || 'CASH');
         }
 
-        // Safe Date Parsing for Offline
         const dateEl = document.getElementById('receipt-date');
         if (data.date) {
             const dateStr = data.date.includes('Z') ? data.date : data.date + 'Z';
             const dateObj = new Date(dateStr);
             if (!isNaN(dateObj.getTime())) {
                 dateEl.innerText = dateObj.toLocaleDateString('en-GB') + ' ' +
-                                  dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             } else {
                 dateEl.innerText = new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             }
         }
 
-        // Fix: Prevent empty notes from showing "N/A"
         const notesBox = document.getElementById('receipt-notes-box');
         const notesText = document.getElementById('receipt-notes-text');
         if (data.notes && data.notes !== "N/A" && data.notes.trim() !== "") {
@@ -403,17 +422,13 @@
         }
 
         updateUIStatus(data.is_paid);
-        let subtotal = 0;
         const itemsHtml = (data.items || []).map(item => {
             const qty = parseFloat(item.qty || 1);
             const price = parseFloat(item.price || 0);
             const lineTotal = qty * price;
-            subtotal += lineTotal;
             return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || 'Item'}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
         }).join('');
         document.getElementById('receipt-items-body').innerHTML = itemsHtml;
-        document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('receipt-total').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         generateQRCode(data.invoice_number || 'offline');
     }
 
@@ -448,7 +463,6 @@
     }
 
     function clearSig() { if(signaturePad) signaturePad.clear(); }
-
     async function saveSignature() {
         if (!signaturePad || signaturePad.isEmpty()) return;
         const dataURL = signaturePad.toDataURL();
@@ -467,6 +481,12 @@
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
+        const offlineBadge = document.getElementById('offline-badge');
+        
+        // Hide badge temporarily for the PDF
+        const wasOfflineBadgeVisible = offlineBadge.style.display === 'block';
+        if (wasOfflineBadgeVisible) offlineBadge.style.display = 'none';
+
         const heightPx = element.scrollHeight;
         const heightMm = (heightPx * 25.4) / 96;
         const finalHeightMm = heightMm + 15;
@@ -488,7 +508,15 @@
                 orientation: 'portrait'
             }
         };
-        return html2pdf().set(opt).from(element).output('blob');
+
+        const pdfPromise = html2pdf().set(opt).from(element).output('blob');
+        
+        // Restore badge visibility after generating
+        pdfPromise.then(() => {
+            if (wasOfflineBadgeVisible) offlineBadge.style.display = 'block';
+        });
+
+        return pdfPromise;
     }
 
     async function downloadPDF() {
