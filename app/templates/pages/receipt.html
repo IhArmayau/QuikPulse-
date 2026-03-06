@@ -45,7 +45,6 @@
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); border-radius: 2px;
         color: #000; box-sizing: border-box; position: relative;
         margin-left: auto; margin-right: auto;
-        /* Fix: Ensure container expands for all items */
         height: auto !important;
         overflow: visible !important;
     }
@@ -321,10 +320,10 @@
     document.addEventListener('DOMContentLoaded', async () => {
         const dateEl = document.getElementById('receipt-date');
         const utcTime = dateEl.getAttribute('data-utc');
-        if (utcTime && utcTime.length > 1) {
+        if (utcTime && utcTime.length > 1 && utcTime !== 'Z') {
             const localDate = new Date(utcTime);
             if (!isNaN(localDate)) {
-                dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' + 
+                dateEl.innerText = localDate.toLocaleDateString('en-GB') + ' ' +
                                    localDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             }
         }
@@ -354,7 +353,7 @@
         const watermarkEl = document.getElementById('status-watermark-el');
         const debtWarning = document.getElementById('debt-warning');
         const bankBox = document.getElementById('bank-details');
-        
+
         watermarkEl.classList.remove('watermark-paid', 'watermark-debt');
         if (isPaid) {
             if(statusEl) { statusEl.innerText = 'PAID'; statusEl.style.color = 'inherit'; }
@@ -374,17 +373,27 @@
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
+        // Fix 1: Safe Date Parsing for Offline
+        const dateEl = document.getElementById('receipt-date');
         if (data.date) {
-            const dateObj = new Date(data.date + "Z");
-            const formattedDate = dateObj.toLocaleDateString('en-GB') + ' ' + 
+            const dateStr = data.date.includes('Z') ? data.date : data.date + 'Z';
+            const dateObj = new Date(dateStr);
+            if (!isNaN(dateObj.getTime())) {
+                dateEl.innerText = dateObj.toLocaleDateString('en-GB') + ' ' +
                                   dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-            document.getElementById('receipt-date').innerText = formattedDate;
+            } else {
+                dateEl.innerText = new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            }
         }
 
-        // Hydrate notes
-        if (data.notes) {
-            document.getElementById('receipt-notes-box').style.display = 'block';
-            document.getElementById('receipt-notes-text').innerText = `"${data.notes}"`;
+        // Fix 2: Prevent empty notes from showing "N/A" on Paid/Offline receipts
+        const notesBox = document.getElementById('receipt-notes-box');
+        const notesText = document.getElementById('receipt-notes-text');
+        if (data.notes && data.notes !== "N/A" && data.notes.trim() !== "") {
+            notesBox.style.display = 'block';
+            notesText.innerText = `"${data.notes}"`;
+        } else {
+            notesBox.style.display = 'none';
         }
 
         updateUIStatus(data.is_paid);
@@ -449,31 +458,28 @@
 
     function triggerPrint() { window.print(); }
 
-    // Fix: Updated PDF generation for Long Receipts
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
-        
-        // 1. Force the element to its full height for capture
         const heightPx = element.scrollHeight;
-        const heightMm = (heightPx * 25.4) / 96; // Convert 96dpi pixels to mm
-        const finalHeightMm = heightMm + 15; // Buffer for safety
+        const heightMm = (heightPx * 25.4) / 96;
+        const finalHeightMm = heightMm + 15;
 
         const opt = {
             margin: 0,
             filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { 
-                scale: 3, 
+            html2canvas: {
+                scale: 3,
                 useCORS: true,
-                scrollY: 0, // Critical: prevent capturing from scroll position
-                windowHeight: element.scrollHeight, // Capture full length
+                scrollY: 0,
+                windowHeight: element.scrollHeight,
                 scrollX: 0
             },
-            jsPDF: { 
-                unit: 'mm', 
-                format: [80, finalHeightMm], // Dynamic height based on items
-                orientation: 'portrait' 
+            jsPDF: {
+                unit: 'mm',
+                format: [80, finalHeightMm],
+                orientation: 'portrait'
             }
         };
         return html2pdf().set(opt).from(element).output('blob');
