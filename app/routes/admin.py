@@ -49,13 +49,12 @@ def founder_dashboard():
     now = datetime.now(timezone.utc)
     search_query = request.args.get('q', '')
 
-    # Ensure Core Plans Exist (Updated to match your testing reality)
+    # Ensure Core Plans Exist
     required_plans = {
         'Starter': {'price': 100, 'inv': 100, 'staff': 2, 'prod': 100},
         'Business': {'price': 6500, 'inv': 1000, 'staff': 10, 'prod': 1000},
         'Premium': {'price': 12000, 'inv': 99999, 'staff': 50, 'prod': 99999}
     }
-
     for name, data in required_plans.items():
         p = Plan.query.filter_by(name=name).first()
         if not p:
@@ -67,22 +66,33 @@ def founder_dashboard():
                 inventory_products=data['prod']
             )
             db.session.add(new_p)
-
     db.session.commit()
 
-    # --- REVENUE CALCULATIONS ---
-    total_mrr = db.session.query(func.sum(Plan.price))\
-                  .select_from(Organization).join(Plan)\
-                  .filter(Organization.is_active == True).scalar() or 0
+    # --- FIXED REVENUE CALCULATIONS ---
+    # MRR should only count actual successful payments in the last 30 days
+    last_30_days = now - timedelta(days=30)
+    total_mrr = db.session.query(func.sum(Transaction.amount))\
+        .filter(Transaction.status == 'success', Transaction.created_at >= last_30_days).scalar() or 0
 
-    active_org_count = Organization.query.filter_by(is_active=True).count()
-    paystack_fixed = active_org_count * 100
-    paystack_percent = total_mrr * 0.015
-    net_revenue = total_mrr - (paystack_percent + paystack_fixed)
+    # Net Revenue: Gross - (Actual Paystack Fees)
+    # We only calculate fees for transactions that actually exist and succeeded
+    all_success_txs = Transaction.query.filter_by(status='success').all()
+    total_gross = 0
+    total_fees = 0
+
+    for tx in all_success_txs:
+        total_gross += tx.amount
+        # Paystack Fee Logic: 1.5% + 100 (if >= 2500)
+        fee = tx.amount * 0.015
+        if tx.amount >= 2500:
+            fee += 100
+        total_fees += fee
+    
+    net_revenue = total_gross - total_fees
 
     # --- USER & BIZ STATS ---
     total_users = User.query.filter_by(is_founder=False).count()
-    new_users_24h = User.query.filter(User.is_founder == False, User.id > (total_users - 10)).count()
+    new_users_24h = User.query.filter(User.is_founder == False, User.created_at >= (now - timedelta(hours=24))).count()
 
     query = User.query.filter(User.is_founder == False)
     if search_query:
@@ -91,19 +101,18 @@ def founder_dashboard():
             (User.email.ilike(f'%{search_query}%')) |
             (Organization.name.ilike(f'%{search_query}%'))
         )
-
     businesses = query.order_by(User.id.desc()).all()
-    total_biz = len(businesses) or 1
-
+    
+    total_biz = Organization.query.count() or 1
     plan_stats = []
     counts = db.session.query(User.plan_name, func.count(User.id))\
-               .filter(User.is_founder == False).group_by(User.plan_name).all()
+        .filter(User.is_founder == False).group_by(User.plan_name).all()
 
     for name, count in counts:
         plan_stats.append({
             'plan_name': name or "Starter",
             'count': count,
-            'percentage': (count / total_biz) * 100
+            'percentage': (count / total_users * 100) if total_users > 0 else 0
         })
 
     hourly_activity = []
@@ -138,14 +147,12 @@ def founder_dashboard():
         pending_compliance_count=len(pending_compliance)
     )
 
-# --- COMPLIANCE & VERIFICATION ---
 @admin_bp.route('/founder/verify-org/<int:org_id>', methods=['POST'])
 @login_required
 @founder_required
 def verify_org_compliance(org_id):
     org = Organization.query.get_or_404(org_id)
     action = request.form.get('action')
-
     if action == 'approve':
         org.is_verified = True
         if org.sender_id_status == 'Pending':
@@ -159,14 +166,12 @@ def verify_org_compliance(org_id):
     else:
         org.is_verified = False
         msg, cat = f"Verification for {org.name} was rejected.", "warning"
-
     db.session.commit()
     if is_ajax():
         return jsonify({"status": "success", "message": msg}), 200
     flash(msg, cat)
     return redirect(url_for('admin_bp.founder_dashboard'))
 
-# --- MANUAL SUBSCRIPTION APPROVAL ---
 @admin_bp.route("/founder/approve/<int:request_id>", methods=['POST'])
 @login_required
 @founder_required
@@ -180,14 +185,12 @@ def approve_subscription(request_id):
         org.plan_type = plan.name
         now = datetime.now(timezone.utc)
         expiry = now + timedelta(days=31)
-
         User.query.filter_by(org_id=org.id).update({
             'plan_id': plan.id,
             'plan_name': plan.name,
             'subscription_end': expiry,
             'is_active': True
         })
-
         sub_request.status = 'Approved'
         db.session.add(Milestone(
             event_title=f"MANUAL PAYMENT: {plan.name} for {org.name}",
@@ -226,7 +229,6 @@ def reject_subscription(request_id):
         flash(f"Error: {str(e)}", "danger")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
-# --- SAAS PLAN UPDATES ---
 @admin_bp.route('/founder/update-plan', methods=['POST'])
 @login_required
 @founder_required
@@ -239,7 +241,6 @@ def update_plan():
         plan.deliveries_per_month = int(request.form.get('deliveries_per_month') or 0)
         plan.staff_limit = int(request.form.get('staff_limit') or 0)
         plan.inventory_products = int(request.form.get('inventory_products') or 0)
-
         plan.pdf_export = 'pdf_export' in request.form
         plan.branding = 'branding' in request.form
         db.session.commit()
@@ -253,7 +254,6 @@ def update_plan():
         flash(f"Error: {str(e)}", "error")
     return redirect(url_for('admin_bp.founder_dashboard'))
 
-# --- PRODUCTION BROADCAST ENGINE ---
 @admin_bp.route('/founder/broadcast', methods=['POST'])
 @login_required
 @founder_required
