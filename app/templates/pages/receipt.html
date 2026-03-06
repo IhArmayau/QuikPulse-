@@ -193,11 +193,11 @@
         </table>
 
         <div style="border-top: 2px solid #000; padding-top: 12px; position: relative; z-index: 10;">
-            <div id="subtotal-row" style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px;">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 4px;">
                 <span>Subtotal</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-subtotal">{{ "{:,.2f}".format(invoice.total - (invoice.tax_amount or 0)) if (invoice and invoice.total) else '0.00' }}</span></span>
             </div>
-            <div id="tax-row" style="display: {% if invoice and (invoice.tax_rate or 0) > 0 %}flex{% else %}none{% endif %}; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
+            <div id="tax-row" style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px;">
                 <span>Tax (<span id="receipt-tax-rate">{{ (invoice.tax_rate if invoice else organization.tax_rate) if (invoice or organization) else 0 }}</span>%)</span>
                 <span><span class="curr-sym">₦</span><span id="receipt-tax-amount">{{ "{:,.2f}".format(invoice.tax_amount or 0) if (invoice and invoice.tax_amount) else '0.00' }}</span></span>
             </div>
@@ -374,26 +374,24 @@
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
         // Fix: VAT Calculation for Offline
-        let rawTotal = parseFloat(data.total || 0);
+        let total = parseFloat(data.total || 0);
         let taxRate = parseFloat(data.tax_rate || 0);
         let taxAmount = 0;
-        let subtotal = 0;
+        let subtotal = total;
 
         if (taxRate > 0) {
-            // Logic: Total = Subtotal + (Subtotal * taxRate / 100)
-            // Hence: Subtotal = Total / (1 + taxRate/100)
-            subtotal = rawTotal / (1 + (taxRate / 100));
-            taxAmount = rawTotal - subtotal;
+            // Formula: Subtotal = Total / (1 + Rate/100)
+            subtotal = total / (1 + (taxRate / 100));
+            taxAmount = total - subtotal;
             document.getElementById('tax-row').style.display = 'flex';
-            document.getElementById('receipt-tax-rate').innerText = taxRate;
-            document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
         } else {
-            subtotal = rawTotal;
             document.getElementById('tax-row').style.display = 'none';
         }
 
+        document.getElementById('receipt-tax-rate').innerText = taxRate;
+        document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('receipt-total').innerText = rawTotal.toLocaleString(undefined, {minimumFractionDigits: 2});
+        document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
 
         const paymentMethodEl = document.getElementById('receipt-payment-method');
         if (paymentMethodEl) {
@@ -483,9 +481,9 @@
         const element = document.getElementById('receiptArea');
         const offlineBadge = document.getElementById('offline-badge');
         
-        // Hide badge temporarily for the PDF
-        const wasOfflineBadgeVisible = offlineBadge.style.display === 'block';
-        if (wasOfflineBadgeVisible) offlineBadge.style.display = 'none';
+        // Temporarily hide the offline badge if it's visible
+        const badgeWasVisible = offlineBadge.style.display === 'block';
+        if (badgeWasVisible) offlineBadge.style.display = 'none';
 
         const heightPx = element.scrollHeight;
         const heightMm = (heightPx * 25.4) / 96;
@@ -509,14 +507,12 @@
             }
         };
 
-        const pdfPromise = html2pdf().set(opt).from(element).output('blob');
+        const blob = await html2pdf().set(opt).from(element).output('blob');
         
-        // Restore badge visibility after generating
-        pdfPromise.then(() => {
-            if (wasOfflineBadgeVisible) offlineBadge.style.display = 'block';
-        });
-
-        return pdfPromise;
+        // Restore badge visibility if it was hidden
+        if (badgeWasVisible) offlineBadge.style.display = 'block';
+        
+        return blob;
     }
 
     async function downloadPDF() {
