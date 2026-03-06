@@ -373,7 +373,13 @@
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
-        // Fix 1: Safe Date Parsing for Offline
+        // Payment Method Fix for Offline
+        const paymentMethodEl = document.getElementById('receipt-payment-method');
+        if (paymentMethodEl) {
+            paymentMethodEl.innerText = (!data.is_paid) ? 'ACCOUNTS RECEIVABLE' : (data.payment_method || 'CASH');
+        }
+
+        // Safe Date Parsing for Offline
         const dateEl = document.getElementById('receipt-date');
         if (data.date) {
             const dateStr = data.date.includes('Z') ? data.date : data.date + 'Z';
@@ -386,7 +392,7 @@
             }
         }
 
-        // Fix 2: Prevent empty notes from showing "N/A" on Paid/Offline receipts
+        // Fix: Prevent empty notes from showing "N/A"
         const notesBox = document.getElementById('receipt-notes-box');
         const notesText = document.getElementById('receipt-notes-text');
         if (data.notes && data.notes !== "N/A" && data.notes.trim() !== "") {
