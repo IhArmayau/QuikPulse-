@@ -62,7 +62,7 @@
     }
     .watermark-debt { display: block !important; color: #e11d48; opacity: 0.08; }
     .watermark-paid { display: block !important; color: #10b981; opacity: 0.06; }
-    
+
     .currency-selector {
         display: flex; gap: 8px; margin-bottom: 24px;
         width: 100%; max-width: var(--pos-width);
@@ -243,7 +243,7 @@
         <div style="text-align: center; margin-top: 20px; position: relative; z-index: 10;">
             <img id="sig-img" src="{{ invoice.signature if (invoice and invoice.signature) else '' }}"
                  style="max-width: 160px; display: {{ 'block' if (invoice and invoice.signature) else 'none' }}; margin: 0 auto; border-bottom: 1.5px solid #000;" crossorigin="anonymous">
-            
+
             <div id="sig-pad-box" style="display: none; border: 2px dashed #cbd5e1; padding: 12px; background: #fff; border-radius: 12px;" class="no-print">
                 <canvas id="sig-canvas"></canvas>
                 <div style="display: flex; gap: 8px; margin-top: 12px;">
@@ -373,14 +373,14 @@
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
-        // Fix: VAT Calculation for Offline
+        // 1. VAT Logic Fallback to Business Settings
         let total = parseFloat(data.total || 0);
-        let taxRate = parseFloat(data.tax_rate || 0);
+        let taxRate = parseFloat(data.tax_rate) || parseFloat("{{ organization.tax_rate if organization else 0 }}");
         let taxAmount = 0;
         let subtotal = total;
 
+        // 2. Sync UI Visibility and Calculation
         if (taxRate > 0) {
-            // Formula: Subtotal = Total / (1 + Rate/100)
             subtotal = total / (1 + (taxRate / 100));
             taxAmount = total - subtotal;
             document.getElementById('tax-row').style.display = 'flex';
@@ -388,10 +388,15 @@
             document.getElementById('tax-row').style.display = 'none';
         }
 
+        // 3. Update Text Values
         document.getElementById('receipt-tax-rate').innerText = taxRate;
         document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
+
+        // 4. Persistence of Currency Symbol Choice
+        const activeSymbol = document.querySelector('.currency-btn.active').innerText.split(' ')[0] || '₦';
+        document.querySelectorAll('.curr-sym').forEach(el => el.innerText = activeSymbol);
 
         const paymentMethodEl = document.getElementById('receipt-payment-method');
         if (paymentMethodEl) {
@@ -424,7 +429,7 @@
             const qty = parseFloat(item.qty || 1);
             const price = parseFloat(item.price || 0);
             const lineTotal = qty * price;
-            return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || 'Item'}</span><br><small>${qty} x ₦${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;">₦${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
+            return `<tr class="item-row"><td><span style="font-weight:800">${item.product_name || 'Item'}</span><br><small>${qty} x <span class="curr-sym">${activeSymbol}</span>${price.toLocaleString(undefined, {minimumFractionDigits: 2})}</small></td><td style="text-align: right; font-weight:800;"><span class="curr-sym">${activeSymbol}</span>${lineTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}</td></tr>`;
         }).join('');
         document.getElementById('receipt-items-body').innerHTML = itemsHtml;
         generateQRCode(data.invoice_number || 'offline');
@@ -480,8 +485,7 @@
         await logoToBase64();
         const element = document.getElementById('receiptArea');
         const offlineBadge = document.getElementById('offline-badge');
-        
-        // Temporarily hide the offline badge if it's visible
+
         const badgeWasVisible = offlineBadge.style.display === 'block';
         if (badgeWasVisible) offlineBadge.style.display = 'none';
 
@@ -508,10 +512,9 @@
         };
 
         const blob = await html2pdf().set(opt).from(element).output('blob');
-        
-        // Restore badge visibility if it was hidden
+
         if (badgeWasVisible) offlineBadge.style.display = 'block';
-        
+
         return blob;
     }
 
