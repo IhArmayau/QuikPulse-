@@ -5,6 +5,7 @@ import json
 import hashlib
 import hmac
 import math
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 from flask import (
@@ -24,7 +25,6 @@ from app.models import (
 from app.decorators import subscription_required
 from app.utils.sms_service import send_quikflo_sms
 from app.utils import upload_to_cloudinary
-# Integrated usage guard for accurate billing usage stats
 from app.utils.usage_guard import get_usage_stats
 
 main_bp = Blueprint("main_bp", __name__)
@@ -247,7 +247,6 @@ def billing():
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
 
-    # Accurate usage counting using our guard utility
     usage_stats = get_usage_stats(current_user.org_id)
     invoice_count = usage_stats.get('invoices', 0)
     delivery_count = usage_stats.get('deliveries_per_month', 0)
@@ -264,26 +263,39 @@ def verify_subscription():
     if not reference:
         flash("No reference provided.", "error")
         return redirect(url_for('main_bp.billing'))
+
+    # Wait 1.5 seconds for the webhook to finish its background update
+    time.sleep(1.5)
+
+    # Refresh current_user from the DB to get the latest plan_id/subscription_end set by webhook
+    db.session.refresh(current_user)
+
+    if check_subscription():
+        # Force login refresh so the UI immediately sees the 'Premium' status
+        login_user(current_user, force=True)
+        flash("Subscription Verified! Welcome to your new plan.", "success")
+        return redirect(url_for('main_bp.dashboard'))
+
+    # Fallback: Manual verification if webhook hasn't hit yet
     url = f"https://api.paystack.co/transaction/verify/{reference}"
     headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
         response = requests.get(url, headers=headers).json()
-        if response['status'] and response['data']['status'] == 'success':
+        if response.get('status') and response['data']['status'] == 'success':
             plan = Plan.query.get(plan_id)
             if plan:
                 new_expiry = calculate_subscription_extension(current_user, plan)
                 current_user.plan_id = plan.id
                 current_user.subscription_end = new_expiry
                 db.session.commit()
-                
-                # FORCE SESSION REFRESH: Ensures the new plan shows up immediately in the UI
                 login_user(current_user, force=True)
-
                 flash(f"Payment Verified! {plan.name} plan is now active.", "success")
                 return redirect(url_for('main_bp.dashboard'))
-        flash("Verification failed.", "error")
+        flash("Verification failed. If you were debited, please wait a moment and refresh.", "error")
     except Exception as e:
-        flash(f"Error: {str(e)}", "error")
+        current_app.logger.error(f"Manual verify error: {e}")
+        flash("A server error occurred. Please refresh your dashboard in a moment.", "error")
+
     return redirect(url_for('main_bp.billing'))
 
 @main_bp.route("/verify-credits", methods=['POST'])
@@ -403,7 +415,6 @@ def store_orders():
         Invoice.referred_by.label('phone'), func.count(Invoice.id).label('count'),
         func.sum(Invoice.total).label('revenue')
     ).filter(Invoice.org_id == org_id, Invoice.referred_by != None, Invoice.referred_by != '').group_by(Invoice.referred_by).order_by(desc('revenue')).all()
-
     referral_stats = []
     for stat in referral_query:
         msg = f"Sannu! You have referred {stat.count} successful orders to {org.name}. Total value: ₦{stat.revenue:,.2f}. Keep it up!"
@@ -493,7 +504,7 @@ def sync_data():
                         org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
-        db.session.commit()
+            db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
         db.session.rollback()
@@ -632,6 +643,6 @@ def serve_sw():
     response = make_response(send_from_directory(current_app.static_folder, 'sw.js'))
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/'
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    # Stronger Cache-Control to fix icon visibility issues in normal Chrome
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
     return response
-

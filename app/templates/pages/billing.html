@@ -3,8 +3,7 @@
 <script src="https://js.paystack.co/v1/inline.js"></script>
 
 <div class="pb-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">                          
         {# --- HEADER SECTION --- #}
         <div class="text-center mb-12 md:mb-20">
             <h1 class="text-4xl sm:text-5xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tighter uppercase mb-6 leading-none">
@@ -55,7 +54,6 @@
                     <div class="h-full rounded-full transition-all duration-1000 ease-out {% if inv_perc > 90 %}bg-rose-500{% elif inv_perc > 70 %}bg-amber-500{% else %}bg-indigo-600{% endif %}" style="width: {{ inv_perc if inv_perc <= 100 else 100 }}%"></div>
                 </div>
             </div>
-
             {# Delivery Progress #}
             <div class="bg-white dark:bg-slate-900 border-4 border-slate-900 dark:border-slate-800 rounded-[2.5rem] p-8 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)] dark:shadow-[8px_8px_0px_0px_rgba(30,41,59,1)] transition-transform hover:-translate-y-1">
                 <div class="flex justify-between items-end mb-6">
@@ -76,7 +74,7 @@
             </div>
         </div>
 
-        {# --- PRICING CARDS (STRICT ORDER: STARTER -> BUSINESS -> PREMIUM) --- #}
+        {# --- PRICING CARDS --- #}
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto">
             {% set plan_order = ['Starter', 'Business', 'Premium'] %}
             {% for plan_name in plan_order %}
@@ -85,16 +83,12 @@
                     {% set is_business = plan.name == 'Business' %}
                     {% set is_premium = plan.name == 'Premium' %}
                     {% set is_current = current_user.organization.plan_id == plan.id %}
-
                     <div class="relative flex flex-col h-full transition-all duration-500
-                        {% if is_business %}
-                            bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
-                        {% elif is_premium %}
-                            bg-white dark:bg-slate-900 rounded-[3rem] p-10 border-4 border-amber-400 shadow-xl
-                        {% else %}
-                            bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg
+                        {% if is_business %} bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
+                        {% elif is_premium %} bg-white dark:bg-slate-900 rounded-[3rem] p-10 border-4 border-amber-400 shadow-xl
+                        {% else %} bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg
                         {% endif %}">
-
+                        
                         {# --- BADGES --- #}
                         {% if is_current and not is_expired %}
                             <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl z-20">Active Plan</div>
@@ -103,7 +97,7 @@
                         {% elif is_premium %}
                             <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-amber-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl z-20">Elite Tier</div>
                         {% endif %}
-
+                        
                         <div class="mb-10 text-center lg:text-left">
                             <h3 class="text-3xl font-black {% if is_business %}text-white{% else %}text-slate-900 dark:text-white{% endif %} uppercase tracking-tighter">{{ plan.name }}</h3>
                             <div class="mt-6 flex items-baseline justify-center lg:justify-start gap-2">
@@ -112,30 +106,25 @@
                             </div>
                         </div>
 
-                        {# --- DYNAMIC FEATURES FROM DB --- #}
+                        {# --- FEATURES --- #}
                         <ul class="space-y-5 mb-12 flex-1">
                             {% set text_color = "text-slate-300" if is_business else "text-slate-600 dark:text-slate-300" %}
-                            
                             <li class="flex items-center gap-4 text-sm font-bold {{ text_color }}">
                                 <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-xs">✓</div>
                                 <span>{{ plan.deliveries_per_month if plan.deliveries_per_month < 999999 else 'Unlimited' }} Deliveries</span>
                             </li>
-                            
                             <li class="flex items-center gap-4 text-sm font-bold {{ text_color }}">
                                 <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-xs">✓</div>
                                 <span>{{ plan.invoice_limit if plan.invoice_limit < 999999 else 'Unlimited' }} Invoices</span>
                             </li>
-                            
                             <li class="flex items-center gap-4 text-sm font-bold {{ text_color }}">
                                 <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-xs">✓</div>
                                 <span>{{ plan.max_branches }} Business Location{{ 's' if plan.max_branches > 1 else '' }}</span>
                             </li>
-                            
                             <li class="flex items-center gap-4 text-sm font-bold {{ text_color }}">
                                 <div class="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-xs">✓</div>
                                 <span>{{ 'Unlimited' if plan.inventory_products >= 999999 else plan.inventory_products }} Products</span>
                             </li>
-                            
                             <li class="flex items-center gap-4 text-sm font-bold {% if plan.branding %}{{ text_color }}{% else %}text-slate-400/40 line-through{% endif %}">
                                 <div class="w-6 h-6 rounded-full {% if plan.branding %}bg-emerald-500/20 text-emerald-500{% else %}bg-slate-200 dark:bg-slate-700 text-slate-400{% endif %} flex items-center justify-center text-xs">{% if plan.branding %}✓{% else %}✕{% endif %}</div>
                                 <span>Custom PDF Branding</span>
@@ -149,26 +138,18 @@
                                     Currently Active
                                 </button>
                             {% else %}
-                                <button onclick="initiatePaystack({
+                                <button id="btn-plan-{{ plan.id }}" onclick="initiatePaystack({
                                     email: '{{ current_user.email }}',
                                     amount: {{ plan.price }},
                                     plan_id: {{ plan.id }},
                                     plan_name: '{{ plan.name }}',
                                     org_id: '{{ current_user.organization.id }}'
-                                    })"
-                                    class="w-full text-center py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.25em] transition-all transform active:scale-95 shadow-xl
-                                    {% if is_business %}
-                                        bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20
-                                    {% elif is_premium %}
-                                        bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20
-                                    {% else %}
-                                        bg-slate-900 dark:bg-slate-700 text-white hover:bg-indigo-600
+                                })" class="w-full text-center py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.25em] transition-all transform active:scale-95 shadow-xl
+                                    {% if is_business %} bg-indigo-600 text-white hover:bg-indigo-500
+                                    {% elif is_premium %} bg-amber-500 text-white hover:bg-amber-600
+                                    {% else %} bg-slate-900 dark:bg-slate-700 text-white hover:bg-indigo-600
                                     {% endif %}">
-                                    {% if is_current and is_expired %}
-                                        Renew Access
-                                    {% else %}
-                                        Upgrade to {{ plan.name }}
-                                    {% endif %}
+                                    {% if is_current and is_expired %} Renew Access {% else %} Upgrade to {{ plan.name }} {% endif %}
                                 </button>
                             {% endif %}
                         </div>
@@ -183,23 +164,37 @@
 function initiatePaystack(data) {
     const koboAmount = data.amount * 100;
     const isDark = document.documentElement.classList.contains('dark');
-    
+    const btn = document.getElementById(`btn-plan-${data.plan_id}`);
+    const originalText = btn.innerHTML;
+
+    // UI Feedback
+    btn.disabled = true;
+    btn.innerHTML = `<span class="flex items-center justify-center gap-2"><svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> SECURING GATEWAY...</span>`;
+
     let handler = PaystackPop.setup({
         key: '{{ paystack_public_key }}',
         email: data.email,
         amount: koboAmount,
         currency: 'NGN',
-        ref: 'PULSE_' + Math.floor((Math.random() * 1000000000) + 1),
+        ref: 'PULSE_' + Date.now() + '_' + Math.floor((Math.random() * 1000000) + 1),
         metadata: {
             org_id: data.org_id,
             plan_id: data.plan_id,
             user_id: "{{ current_user.id }}",
-            plan_name: data.plan_name
+            plan_name: data.plan_name,
+            custom_fields: [
+                { display_name: "Plan", variable_name: "plan_id", value: data.plan_id },
+                { display_name: "Organization", variable_name: "org_id", value: data.org_id }
+            ]
         },
         callback: function(response) {
-            window.location.href = "{{ url_for('main_bp.verify_subscription') }}?reference=" + response.reference + "&plan_id=" + data.plan_id;
+            btn.innerHTML = "FINALIZING UPGRADE...";
+            // Use window.location.href directly to avoid any Jinja/JS encoding issues
+            window.location.href = "/verify-payment?reference=" + response.reference + "&plan_id=" + data.plan_id;
         },
         onClose: function() {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
             Swal.fire({
                 icon: 'info',
                 title: 'PAYMENT HALTED',
