@@ -11,7 +11,7 @@ from flask import (
     session, Blueprint, render_template, request, redirect, url_for,
     flash, current_app, jsonify, make_response, send_from_directory
 )
-from flask_login import login_required, current_user
+from flask_login import login_required, current_user, login_user
 from sqlalchemy import func, desc, or_
 from sqlalchemy.sql.functions import coalesce
 from werkzeug.utils import secure_filename
@@ -246,11 +246,11 @@ def billing():
     all_plans = Plan.query.order_by(Plan.price.asc()).all()
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
-    
+
     # Accurate usage counting using our guard utility
     usage_stats = get_usage_stats(current_user.org_id)
     invoice_count = usage_stats.get('invoices', 0)
-    delivery_count = usage_stats.get('deliveries_per_month', 0) # Falls back from config in check_usage
+    delivery_count = usage_stats.get('deliveries_per_month', 0)
 
     return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired,
                            pending_request=pending_request, invoice_count=invoice_count,
@@ -275,6 +275,10 @@ def verify_subscription():
                 current_user.plan_id = plan.id
                 current_user.subscription_end = new_expiry
                 db.session.commit()
+                
+                # FORCE SESSION REFRESH: Ensures the new plan shows up immediately in the UI
+                login_user(current_user, force=True)
+
                 flash(f"Payment Verified! {plan.name} plan is now active.", "success")
                 return redirect(url_for('main_bp.dashboard'))
         flash("Verification failed.", "error")
@@ -454,6 +458,7 @@ def sync_data():
             if customer_id and referred_by:
                 customer_obj = Customer.query.get(customer_id)
                 if customer_obj and customer_obj.phone == referred_by: referred_by = None
+
             new_inv = Invoice(
                 invoice_number=inv_no, status=inv.get('status', 'Paid'), payment_method=inv.get('payment_method', 'Cash'),
                 org_id=org.id, user_id=current_user.id, customer_id=customer_id, branch_id=target_branch_id,
@@ -475,6 +480,7 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
+            
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             try:
@@ -628,3 +634,4 @@ def serve_sw():
     response.headers['Service-Worker-Allowed'] = '/'
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
+
