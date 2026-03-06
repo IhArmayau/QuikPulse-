@@ -24,6 +24,8 @@ from app.models import (
 from app.decorators import subscription_required
 from app.utils.sms_service import send_quikflo_sms
 from app.utils import upload_to_cloudinary
+# Integrated usage guard for accurate billing usage stats
+from app.utils.usage_guard import get_usage_stats
 
 main_bp = Blueprint("main_bp", __name__)
 
@@ -212,13 +214,11 @@ def api_revenue_pulse():
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
     branch_id = requested_branch if user_is_admin else current_user.branch_id
-
     def get_filters(model):
         f = [model.org_id == org_id]
         if branch_id:
             f.append(model.branch_id == branch_id)
         return f
-
     now = datetime.now(timezone.utc)
     chart_labels, chart_data = [], []
     for i in range(6, -1, -1):
@@ -246,8 +246,12 @@ def billing():
     all_plans = Plan.query.order_by(Plan.price.asc()).all()
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
-    invoice_count = Invoice.query.filter_by(org_id=current_user.org_id).count()
-    delivery_count = Delivery.query.filter_by(org_id=current_user.org_id).count()
+    
+    # Accurate usage counting using our guard utility
+    usage_stats = get_usage_stats(current_user.org_id)
+    invoice_count = usage_stats.get('invoices', 0)
+    delivery_count = usage_stats.get('deliveries_per_month', 0) # Falls back from config in check_usage
+
     return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired,
                            pending_request=pending_request, invoice_count=invoice_count,
                            delivery_count=delivery_count)
@@ -361,12 +365,10 @@ def process_bulk_sms():
     elif target == 'vips':
         customers = Customer.query.filter_by(org_id=org.id).order_by(Customer.id.desc()).limit(int(Customer.query.filter_by(org_id=org.id).count() * 0.2)).all()
     elif target in ['weekend', 'holiday']: customers = Customer.query.filter_by(org_id=org.id).all()
-
     cost = len(customers)
     if not customers: return jsonify({'error': 'No customers found in this segment.'}), 400
     if (org.growth_credits or 0) < cost:
         return jsonify({'error': f'Insufficient credits. Need {cost}, have {org.growth_credits}'}), 400
-
     try:
         sent_count = 0
         for customer in customers:
@@ -397,7 +399,7 @@ def store_orders():
         Invoice.referred_by.label('phone'), func.count(Invoice.id).label('count'),
         func.sum(Invoice.total).label('revenue')
     ).filter(Invoice.org_id == org_id, Invoice.referred_by != None, Invoice.referred_by != '').group_by(Invoice.referred_by).order_by(desc('revenue')).all()
-    
+
     referral_stats = []
     for stat in referral_query:
         msg = f"Sannu! You have referred {stat.count} successful orders to {org.name}. Total value: ₦{stat.revenue:,.2f}. Keep it up!"
@@ -437,26 +439,21 @@ def sync_data():
     if not check_subscription(): return jsonify({"status": "error", "message": "Subscription required"}), 403
     payload = request.get_json()
     if not payload: return jsonify({"status": "error", "message": "No data received"}), 400
-    
     invoices_to_process = payload.get('invoices') if isinstance(payload, dict) and 'invoices' in payload else [payload]
     org = Organization.query.get(current_user.org_id)
     tax_rate, count = float(org.tax_rate or 0), 0
-    
     try:
         for inv in invoices_to_process:
             if not inv or not isinstance(inv, dict): continue
             inv_no = str(inv.get('invoice_number') or f"QS-{uuid.uuid4().hex[:6].upper()}")
             if Invoice.query.filter_by(org_id=org.id, invoice_number=inv_no).first(): continue
-            
             raw_c_id = inv.get('customer_id')
             customer_id = int(raw_c_id) if (raw_c_id and str(raw_c_id).isdigit()) else None
             target_branch_id = inv.get('branch_id') or current_user.branch_id
             referred_by = inv.get('referred_by')
-            
             if customer_id and referred_by:
                 customer_obj = Customer.query.get(customer_id)
                 if customer_obj and customer_obj.phone == referred_by: referred_by = None
-
             new_inv = Invoice(
                 invoice_number=inv_no, status=inv.get('status', 'Paid'), payment_method=inv.get('payment_method', 'Cash'),
                 org_id=org.id, user_id=current_user.id, customer_id=customer_id, branch_id=target_branch_id,
@@ -464,7 +461,6 @@ def sync_data():
             )
             db.session.add(new_inv)
             db.session.flush()
-
             subtotal = 0
             for item in inv.get('items', []):
                 p_id = item.get('product_id')
@@ -479,21 +475,18 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
-
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
-            
             try:
                 admin_msg = f"Sannu! Sabon oda {inv_no} ya shigo na ₦{new_inv.total:,.2f}. Duba dashboard dinka don sarrafa shi."
-                if org.phone and send_quikflo_sms(org.phone, admin_msg): 
+                if org.phone and send_quikflo_sms(org.phone, admin_msg):
                     org.growth_credits = (org.growth_credits or 0) - 1
                 if referred_by:
                     ref_msg = f"Madalla! An yi amfani da link dinka wajen sayayya a {org.name}. Ka samu sabon maki!"
-                    if send_quikflo_sms(referred_by, ref_msg): 
+                    if send_quikflo_sms(referred_by, ref_msg):
                         org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
-            
         db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
@@ -522,13 +515,11 @@ def settings():
         org.account_name = request.form.get('account_name')
         org.sender_id = request.form.get('sender_id')
         org.rc_number = request.form.get('rc_number')
-
         new_slug = request.form.get('slug', '').lower().strip().replace(' ', '-')
         if new_slug and new_slug != org.slug:
             existing_slug = Organization.query.filter(Organization.slug == new_slug, Organization.id != org.id).first()
             if not existing_slug: org.slug = new_slug
             else: flash("The network slug is already in use.", "error")
-
         if request.form.get('remove_logo') == 'true': org.logo_path = None
         if 'logo' in request.files:
             file = request.files['logo']
@@ -536,7 +527,6 @@ def settings():
                 secure_url = upload_to_cloudinary(file, folder=f"quikflo/{org.slug}/branding")
                 if secure_url:
                     org.logo_path = secure_url
-
         if 'cac_document' in request.files:
             cac_file = request.files['cac_document']
             if cac_file and cac_file.filename != '':
@@ -544,7 +534,6 @@ def settings():
                 if secure_url:
                     org.cac_path = secure_url
                     org.is_verified = False
-
         db.session.commit()
         flash("Configuration deployed successfully.", "success")
         response = make_response(redirect(url_for('main_bp.settings')))

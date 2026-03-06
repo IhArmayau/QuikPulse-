@@ -3,7 +3,6 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import login_user, logout_user, login_required, current_user
 from itsdangerous import URLSafeTimedSerializer
 from ..models import User, Organization, Plan, db
-# Removed flask_mail as we use the Brevo API helper
 from ..utils.logger import log_activity
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import func
@@ -35,7 +34,7 @@ def login():
         password = request.form.get('password', '')
 
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) | 
+            (db.func.lower(User.username) == db.func.lower(identity)) |
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
@@ -48,25 +47,19 @@ def login():
                     return redirect(url_for('auth_bp.login'))
 
             # 2. Subscription & Trial Check
-            # Founders are exempted from the automated trial lockout
             if not user.is_founder:
                 now = datetime.now(timezone.utc)
-                
-                # We check the explicit subscription_end column
                 if user.subscription_end:
                     sub_end = user.subscription_end
                     if sub_end.tzinfo is None:
                         sub_end = sub_end.replace(tzinfo=timezone.utc)
-                    
                     if now > sub_end:
                         flash('Your 15-day trial or subscription has ended. Please contact support.', 'warning')
                         return redirect(url_for('auth_bp.login'))
                 else:
-                    # Fallback for old users without a subscription_end date
                     created_date = user.created_at or now
                     if created_date.tzinfo is None:
                         created_date = created_date.replace(tzinfo=timezone.utc)
-                    
                     if now > (created_date + timedelta(days=15)):
                         flash('Your 15-day trial period has ended.', 'warning')
                         return redirect(url_for('auth_bp.login'))
@@ -131,10 +124,12 @@ def register():
             starter_plan = Plan.query.filter_by(name="Starter").first()
             now = datetime.now(timezone.utc)
 
+            # --- GROWTH CREDITS REMOVED HERE ---
             new_org = Organization(
                 name=business_name,
                 slug=generate_slug(business_name),
                 is_active=True,
+                growth_credits=0,  # Explicitly set to 0 for new SaaS users
                 plan_id=starter_plan.id if starter_plan else None,
                 plan_type="Starter",
                 created_at=now
@@ -150,7 +145,6 @@ def register():
                 role="admin",
                 is_founder=False,
                 is_verified=False,
-                # STAMP THE 15-DAY TRIAL HERE
                 subscription_end=now + timedelta(days=15),
                 plan_name="Starter"
             )
@@ -160,7 +154,6 @@ def register():
             send_verification_email(new_user)
             flash('Protocol initiated. Check terminal (email) for activation.', 'success')
             return redirect(url_for('auth_bp.login'))
-
         except Exception as e:
             db.session.rollback()
             flash(f'Initialization failed: {str(e)}', 'danger')
@@ -188,14 +181,14 @@ def send_verification_email(user):
     subject = "Verify Your Quikflo Identity"
     body = f"""
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-            <h2 style="color: #e91e63;">Welcome to the Network</h2>
-            <p>Your 15-day free trial has been initiated. Activate your account below:</p>
+            <h2 style="color: #4f46e5;">Welcome to the Network</h2>
+            <p>Your 15-day free trial has been initiated. Activate your account below to access the command center:</p>
             <div style="text-align: center; margin: 30px 0;">
-                <a href="{verify_url}" style="background:#e91e63; color:white; padding:15px 25px; text-decoration:none; border-radius:5px; font-weight: bold;">ACTIVATE ACCESS KEY</a>
+                <a href="{verify_url}" style="background:#4f46e5; color:white; padding:15px 25px; text-decoration:none; border-radius:5px; font-weight: bold;">ACTIVATE ACCESS KEY</a>
             </div>
+            <p style="font-size: 10px; color: #666;">If you did not request this, please ignore this email.</p>
         </div>
-    """
-
+        """
     current_app.send_email(user.email, subject, body)
     print(f"\n[DEBUG] VERIFICATION LINK: {verify_url}\n")
 
@@ -223,10 +216,8 @@ def reset_request():
             s = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
             token = s.dumps(user.email, salt='password-reset-salt')
             reset_url = url_for('auth_bp.reset_token', token=token, _external=True)
-
             subject = "Quikflo Password Reset Request"
             body = f"To reset your access key, visit the following link: <a href='{reset_url}'>{reset_url}</a>"
-
             current_app.send_email(user.email, subject, body)
             flash('Recovery instructions sent.', 'success')
         else:

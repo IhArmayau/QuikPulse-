@@ -13,9 +13,9 @@
                 <i class="fas fa-bullhorn text-indigo-500"></i> Mass Engagement & Revenue Recovery
             </p>
         </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4 rounded-[2rem] flex items-center gap-6 shadow-sm">
+        <div class="bg-white dark:bg-slate-900 border-4 border-slate-900 dark:border-slate-800 p-4 rounded-[2rem] flex items-center gap-6 shadow-[6px_6px_0px_0px_rgba(15,23,42,1)] dark:shadow-[6px_6px_0px_0px_rgba(30,41,59,1)]">
             <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white">
+                <div class="w-12 h-12 {% if stats.total_credits > 0 %}bg-indigo-600{% else %}bg-rose-500 animate-pulse{% endif %} rounded-2xl flex items-center justify-center text-white transition-colors">
                     <i class="fas fa-bolt"></i>
                 </div>
                 <div>
@@ -23,11 +23,22 @@
                     <p class="text-xl font-black text-slate-900 dark:text-white">{{ stats.total_credits }}</p>
                 </div>
             </div>
-            <button onclick="openTopUpModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase rounded-xl transition-all shadow-lg shadow-indigo-500/20">
+            <button onclick="openTopUpModal()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95">
                 <i class="fas fa-plus mr-1"></i> Top Up
             </button>
         </div>
     </div>
+
+    {% if stats.total_credits == 0 %}
+    <div class="bg-amber-50 dark:bg-amber-900/20 border-2 border-dashed border-amber-200 dark:border-amber-800 rounded-[2.5rem] p-6 flex items-center gap-4">
+        <div class="w-10 h-10 bg-amber-100 dark:bg-amber-800 rounded-full flex items-center justify-center text-amber-600 dark:text-amber-400 flex-shrink-0">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <p class="text-sm font-bold text-amber-800 dark:text-amber-300">
+            Marketing blast is offline. <span class="underline cursor-pointer decoration-2" onclick="openTopUpModal()">Recharge credits</span> to start reaching your customers.
+        </p>
+    </div>
+    {% endif %}
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {# CAMPAIGN CREATOR #}
@@ -87,7 +98,7 @@
                             <span id="charCount" class="text-[9px] font-black text-indigo-500 uppercase">0 / 160</span>
                         </div>
                     </div>
-                    <textarea id="smsContent" rows="5" placeholder="Hello {name}, check out our new arrivals..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-[2.5rem] p-8 text-sm font-bold outline-none focus:ring-4 focus:ring-indigo-500/10 dark:text-white transition-all shadow-inner" oninput="updatePreview()"></textarea>
+                    <textarea id="smsContent" rows="5" placeholder="Hello {name}, check out our new arrivals..." class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-[2.5rem] p-8 text-sm font-bold outline-none focus:ring-4 focus:ring-indigo-500/10 dark:text-white transition-all shadow-inner" oninput="updatePreview()"></textarea>
                     <div class="flex flex-wrap gap-3 px-2">
                         <span class="text-[9px] font-bold text-slate-400 italic">Tags: {name} (Name)</span>
                         <span class="text-[9px] font-bold text-rose-400 italic">Tag: {balance} (Debt Amount)</span>
@@ -96,7 +107,8 @@
 
                 {# SUBMIT #}
                 <div class="pt-4">
-                    <button type="button" onclick="launchCampaign()" class="w-full py-6 bg-slate-900 dark:bg-indigo-600 text-white rounded-[2rem] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3">
+                    <button type="button" id="launchBtn" onclick="launchCampaign()" 
+                        class="w-full py-6 {% if stats.total_credits > 0 %}bg-slate-900 dark:bg-indigo-600{% else %}bg-slate-400 cursor-not-allowed{% endif %} text-white rounded-[2rem] font-black uppercase tracking-[0.2em] shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-3">
                         <i class="fas fa-paper-plane"></i> Launch Blast
                     </button>
                 </div>
@@ -145,6 +157,7 @@
         holiday: {{ total_customers or 0 }}
     };
 
+    const currentCredits = {{ stats.total_credits or 0 }};
     const shopUrl = `${window.location.origin}/s/{{ org.slug }}`;
     const bankName = "{{ org.bank_name or 'Bank' }}";
     const bankAcc = "{{ org.account_number or 'Acc No.' }}";
@@ -153,7 +166,8 @@
     const templates = {
         all: `Sannu {name}, sabbin kaya sun iso {{ org.name }}! Duba su anan: ${shopUrl}. Mun gode.`,
         debtors: `Sannu {name}, muna tunatar da kai game da sauran bashi ₦{balance}. A tura zuwa: ${bankName} ${bankAcc}. WhatsApp Proof: ${bizWa}. Mun gode.`,
-        vips: `Sannu {name}, {{ org.name }} na godiya da kasancewa babban abokin cinikinmu! Ga kyauta ta musamman anan: ${shopUrl}`,
+        // Updated VIP template to encourage purchases instead of giving a gift
+        vips: `Sannu {name}, muna matukar godiya da yadda kake cinikayya da mu a {{ org.name }}! Akwai sabbin kaya da za su burge ka, duba su anan: ${shopUrl}`,
         weekend: `Barka da karshen mako {name}! Samun ragi na musamman akan duk kayanmu a wannan karshen mako: ${shopUrl}`,
         holiday: `Barka da hutu {name}! {{ org.name }} na muku fatan alheri da farin ciki. Yi siyayya anan: ${shopUrl}`
     };
@@ -187,23 +201,59 @@
         if (!targetEl) return;
         const target = targetEl.value;
         const smsContent = document.getElementById('smsContent');
+        
+        // Auto-fill template
         smsContent.value = templates[target];
-        document.getElementById('estRecipients').innerText = counts[target];
-        document.getElementById('estTotal').innerText = counts[target];
+        
+        const estRecipients = counts[target];
+        document.getElementById('estRecipients').innerText = estRecipients;
+        
+        const estTotalEl = document.getElementById('estTotal');
+        estTotalEl.innerText = estRecipients;
+        
+        // Visual indicator if insufficient credits
+        if (estRecipients > currentCredits) {
+            estTotalEl.classList.replace('text-indigo-400', 'text-rose-500');
+        } else {
+            estTotalEl.classList.replace('text-rose-500', 'text-indigo-400');
+        }
+        
         updatePreview();
     }
 
     async function launchCampaign() {
+        if (currentCredits <= 0) {
+            Swal.fire({ 
+                icon: 'error', 
+                title: 'CREDITS EXHAUSTED', 
+                text: 'Please top up your credits to launch a campaign.',
+                confirmButtonColor: '#4f46e5'
+            });
+            return;
+        }
+
         const target = document.querySelector('input[name="target"]:checked').value;
         const content = document.getElementById('smsContent').value;
         const cost = counts[target];
+
         if(!content) {
             Swal.fire({ icon: 'error', title: 'Empty Message', text: 'Please enter message content.' });
             return;
         }
+
+        if (cost > currentCredits) {
+            Swal.fire({ 
+                icon: 'warning', 
+                title: 'INSUFFICIENT BALANCE', 
+                text: `You need ${cost} credits for this blast, but you have ${currentCredits}.`,
+                confirmButtonColor: '#4f46e5'
+            });
+            return;
+        }
+
         const result = await Swal.fire({
             title: 'Confirm Campaign',
-            text: `This will blast ${cost} SMS. Total Credits: ${cost}. Proceed?`,
+            text: `This will blast ${cost} SMS. Proceed?`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: '🚀 Launch Now',
@@ -211,6 +261,7 @@
             background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
             color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
         });
+
         if (result.isConfirmed) {
             Swal.fire({ title: 'Blasting SMS...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
             try {
@@ -233,6 +284,7 @@
     }
 
     function openTopUpModal() {
+        const isDark = document.documentElement.classList.contains('dark');
         Swal.fire({
             title: 'RECHARGE POWER',
             html: `
@@ -255,8 +307,12 @@
             `,
             showConfirmButton: false,
             showCloseButton: true,
-            background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
-            color: document.documentElement.classList.contains('dark') ? '#ffffff' : '#000000'
+            background: isDark ? '#0f172a' : '#ffffff',
+            color: isDark ? '#ffffff' : '#000000',
+            customClass: {
+                popup: 'rounded-[2.5rem] border-2 border-slate-100 dark:border-slate-800',
+                title: 'font-black tracking-tighter uppercase'
+            }
         });
     }
 
@@ -269,14 +325,10 @@
             currency: 'NGN',
             callback: function(response) {
                 Swal.fire({ title: 'Verifying Transaction...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-                // Updated to match your blueprint route and logic
                 fetch("{{ url_for('main_bp.verify_credits') }}", {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        reference: response.reference,
-                        credits: credits
-                    })
+                    body: JSON.stringify({ reference: response.reference, credits: credits })
                 })
                 .then(res => res.json())
                 .then(data => {
@@ -294,7 +346,6 @@
         });
         handler.openIframe();
     }
-
     document.addEventListener('DOMContentLoaded', updateEstimates);
 </script>
 {% endblock %}
