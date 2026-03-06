@@ -12,7 +12,7 @@
             <p class="text-slate-500 dark:text-slate-400 font-bold max-w-2xl mx-auto text-sm sm:text-lg px-4 italic uppercase tracking-wide">
                 Choose the perfect tier for your growth. Scale from a single shop to a multi-branch enterprise.
             </p>
-
+            
             <div class="mt-8">
                 {% if current_user.subscription_end and not is_expired %}
                 <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-full shadow-sm">
@@ -89,7 +89,7 @@
                         {% elif is_premium %} bg-white dark:bg-slate-900 rounded-[3rem] p-10 border-4 border-amber-400 shadow-xl
                         {% else %} bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg
                         {% endif %}">
-                        
+
                         {% if is_current and not is_expired %}
                             <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl z-20">Active Plan</div>
                         {% elif is_business %}
@@ -97,7 +97,7 @@
                         {% elif is_premium %}
                             <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-amber-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl z-20">Elite Tier</div>
                         {% endif %}
-                        
+
                         <div class="mb-10 text-center lg:text-left">
                             <h3 class="text-3xl font-black {% if is_business %}text-white{% else %}text-slate-900 dark:text-white{% endif %} uppercase tracking-tighter">{{ plan.name }}</h3>
                             <div class="mt-6 flex items-baseline justify-center lg:justify-start gap-2">
@@ -159,12 +159,17 @@
 </div>
 
 <script>
-// Pass the key from Jinja2 to a global JS variable to prevent rendering errors
+// Pass the key from Jinja2 to a global JS variable
 const PAYSTACK_PUBLIC_KEY = "{{ paystack_public_key }}";
 
 function initiatePaystack(data) {
-    if (!PAYSTACK_PUBLIC_KEY || PAYSTACK_PUBLIC_KEY.includes('your_public_key')) {
-        Swal.fire('Configuration Error', 'Gateway key is missing. Please contact support.', 'error');
+    if (!PAYSTACK_PUBLIC_KEY || PAYSTACK_PUBLIC_KEY === "" || PAYSTACK_PUBLIC_KEY === "None") {
+        Swal.fire({
+            icon: 'error',
+            title: 'GATEWAY ERROR',
+            text: 'Paystack Public Key is missing in server configuration.',
+            confirmButtonColor: '#4f46e5'
+        });
         return;
     }
 
@@ -181,19 +186,28 @@ function initiatePaystack(data) {
         email: data.email,
         amount: koboAmount,
         currency: 'NGN',
-        ref: 'PLSE_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        ref: 'QS_SUB_' + Math.floor((Math.random() * 1000000000) + 1),
         metadata: {
-            org_id: data.org_id,
-            plan_id: data.plan_id,
             user_id: "{{ current_user.id }}",
+            plan_id: data.plan_id,
+            org_id: data.org_id,
             plan_name: data.plan_name,
-            custom_filters: {
-                "SaaS_Platform": "Quikflo"
-            }
+            custom_fields: [
+                {
+                    display_name: "Plan Name",
+                    variable_name: "plan_name",
+                    value: data.plan_name
+                },
+                {
+                    display_name: "User ID",
+                    variable_name: "user_id",
+                    value: "{{ current_user.id }}"
+                }
+            ]
         },
         callback: function(response) {
-            btn.innerHTML = '<i class="fas fa-check-circle mr-2"></i> Payment Successful';
-            // Route handles pro-rata calculations and webhook sync
+            btn.innerHTML = '<i class="fas fa-check-circle mr-2"></i> Verifying...';
+            // Redirect for pro-rata and organization level updates
             window.location.href = "{{ url_for('main_bp.verify_subscription') }}?reference=" + response.reference + "&plan_id=" + data.plan_id;
         },
         onClose: function() {
@@ -201,7 +215,7 @@ function initiatePaystack(data) {
             btn.innerHTML = originalText;
             Swal.fire({
                 icon: 'info',
-                title: 'SECURE CHECKOUT CLOSED',
+                title: 'CHECKOUT CLOSED',
                 text: 'Your transaction was not completed.',
                 confirmButtonColor: '#4f46e5',
                 background: isDark ? '#0f172a' : '#ffffff',

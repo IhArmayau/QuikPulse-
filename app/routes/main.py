@@ -91,12 +91,12 @@ def dashboard():
         return redirect(url_for('admin_bp.founder_dashboard'))
     if not check_subscription() and not session.get("impersonator_id"):
         return redirect(url_for('main_bp.trial_expired'))
-    
+
     org_id = current_user.org_id
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
     branch_id = requested_branch if user_is_admin else current_user.branch_id
-    
+
     def get_filters(model):
         f = [model.org_id == org_id]
         if branch_id:
@@ -107,7 +107,7 @@ def dashboard():
     collected_cash = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(*get_filters(Invoice), Invoice.status == 'Paid').scalar()
     outstanding_debt = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(*get_filters(Invoice), Invoice.status == 'Unpaid').scalar()
     total_exp = db.session.query(coalesce(func.sum(Expense.amount), 0)).filter(*get_filters(Expense)).scalar()
-    
+
     now = datetime.now(timezone.utc)
     progress_data = None
     active_goal = SalesGoal.query.filter(SalesGoal.org_id == org_id, SalesGoal.is_active == True, SalesGoal.end_date >= now).first()
@@ -245,18 +245,15 @@ def billing():
     all_plans = Plan.query.order_by(Plan.price.asc()).all()
     is_expired = not check_subscription()
     pending_request = SubscriptionRequest.query.filter_by(org_id=current_user.org_id, status='Pending').first()
-
     usage_stats = get_usage_stats(current_user.org_id)
     invoice_count = usage_stats.get('invoices', 0)
     delivery_count = usage_stats.get('deliveries_per_month', 0)
-    
-    # CRITICAL: Pass the Public Key to the template
     paystack_pk = current_app.config.get('PAYSTACK_PUBLIC_KEY')
 
-    return render_template("pages/billing.html", 
-                           all_plans=all_plans, 
+    return render_template("pages/billing.html",
+                           all_plans=all_plans,
                            is_expired=is_expired,
-                           pending_request=pending_request, 
+                           pending_request=pending_request,
                            invoice_count=invoice_count,
                            delivery_count=delivery_count,
                            paystack_public_key=paystack_pk)
@@ -270,18 +267,14 @@ def verify_subscription():
         flash("No reference provided.", "error")
         return redirect(url_for('main_bp.billing'))
 
-    # Wait 1.5 seconds for the webhook to finish its background update
     time.sleep(1.5)
-    
-    # Refresh current_user from the DB to get the latest plan_id/subscription_end set by webhook
     db.session.refresh(current_user)
-    
+
     if check_subscription():
         login_user(current_user, force=True)
         flash("Subscription Verified! Welcome to your new plan.", "success")
         return redirect(url_for('main_bp.dashboard'))
-    
-    # Fallback: Manual verification
+
     url = f"https://api.paystack.co/transaction/verify/{reference}"
     headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
@@ -290,8 +283,16 @@ def verify_subscription():
             plan = Plan.query.get(plan_id)
             if plan:
                 new_expiry = calculate_subscription_extension(current_user, plan)
+                # Update User
                 current_user.plan_id = plan.id
                 current_user.subscription_end = new_expiry
+                
+                # Update Organization
+                org = Organization.query.get(current_user.org_id)
+                if org:
+                    org.plan_id = plan.id
+                    org.subscription_end = new_expiry
+                
                 db.session.commit()
                 login_user(current_user, force=True)
                 flash(f"Payment Verified! {plan.name} plan is now active.", "success")
@@ -300,7 +301,7 @@ def verify_subscription():
     except Exception as e:
         current_app.logger.error(f"Manual verify error: {e}")
         flash("A server error occurred. Please refresh your dashboard in a moment.", "error")
-    
+
     return redirect(url_for('main_bp.billing'))
 
 @main_bp.route("/verify-credits", methods=['POST'])
@@ -343,11 +344,18 @@ def paystack_webhook():
         plan = Plan.query.get(plan_id)
         if user and plan:
             new_expiry = calculate_subscription_extension(user, plan)
+            # Update User
             user.plan_id = plan.id
             user.subscription_end = new_expiry
+            
+            # Update Organization
             org = Organization.query.get(user.org_id)
+            if org:
+                org.plan_id = plan.id
+                org.subscription_end = new_expiry
+            
             admin_phone = "+2348065395103"
-            notification_msg = f"Alert! {org.name} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
+            notification_msg = f"Alert! {org.name if org else 'An org'} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
             try:
                 send_quikflo_sms(admin_phone, notification_msg)
             except: pass
@@ -496,7 +504,7 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
-            
+
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             try:
