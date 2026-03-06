@@ -91,12 +91,12 @@ def dashboard():
         return redirect(url_for('admin_bp.founder_dashboard'))
     if not check_subscription() and not session.get("impersonator_id"):
         return redirect(url_for('main_bp.trial_expired'))
-
+    
     org_id = current_user.org_id
     user_is_admin = has_admin_privileges()
     requested_branch = request.args.get('branch_id', type=int)
     branch_id = requested_branch if user_is_admin else current_user.branch_id
-
+    
     def get_filters(model):
         f = [model.org_id == org_id]
         if branch_id:
@@ -107,7 +107,7 @@ def dashboard():
     collected_cash = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(*get_filters(Invoice), Invoice.status == 'Paid').scalar()
     outstanding_debt = db.session.query(coalesce(func.sum(Invoice.total), 0)).filter(*get_filters(Invoice), Invoice.status == 'Unpaid').scalar()
     total_exp = db.session.query(coalesce(func.sum(Expense.amount), 0)).filter(*get_filters(Expense)).scalar()
-
+    
     now = datetime.now(timezone.utc)
     progress_data = None
     active_goal = SalesGoal.query.filter(SalesGoal.org_id == org_id, SalesGoal.is_active == True, SalesGoal.end_date >= now).first()
@@ -139,7 +139,6 @@ def dashboard():
     thirty_days_ago = now - timedelta(days=30)
     sales_velocity = db.session.query(InvoiceItem.product_id, func.sum(InvoiceItem.quantity).label('total_sold')).join(Invoice).filter(*get_filters(Invoice), Invoice.date >= thirty_days_ago).group_by(InvoiceItem.product_id).all()
     velocity_map = {item.product_id: (item.total_sold / 30) for item in sales_velocity}
-
     all_products = Product.query.filter(*get_filters(Product)).all()
     forecast_data = []
     for prod in all_products:
@@ -250,10 +249,17 @@ def billing():
     usage_stats = get_usage_stats(current_user.org_id)
     invoice_count = usage_stats.get('invoices', 0)
     delivery_count = usage_stats.get('deliveries_per_month', 0)
+    
+    # CRITICAL: Pass the Public Key to the template
+    paystack_pk = current_app.config.get('PAYSTACK_PUBLIC_KEY')
 
-    return render_template("pages/billing.html", all_plans=all_plans, is_expired=is_expired,
-                           pending_request=pending_request, invoice_count=invoice_count,
-                           delivery_count=delivery_count)
+    return render_template("pages/billing.html", 
+                           all_plans=all_plans, 
+                           is_expired=is_expired,
+                           pending_request=pending_request, 
+                           invoice_count=invoice_count,
+                           delivery_count=delivery_count,
+                           paystack_public_key=paystack_pk)
 
 @main_bp.route("/verify-payment")
 @login_required
@@ -266,17 +272,16 @@ def verify_subscription():
 
     # Wait 1.5 seconds for the webhook to finish its background update
     time.sleep(1.5)
-
+    
     # Refresh current_user from the DB to get the latest plan_id/subscription_end set by webhook
     db.session.refresh(current_user)
-
+    
     if check_subscription():
-        # Force login refresh so the UI immediately sees the 'Premium' status
         login_user(current_user, force=True)
         flash("Subscription Verified! Welcome to your new plan.", "success")
         return redirect(url_for('main_bp.dashboard'))
-
-    # Fallback: Manual verification if webhook hasn't hit yet
+    
+    # Fallback: Manual verification
     url = f"https://api.paystack.co/transaction/verify/{reference}"
     headers = {"Authorization": f"Bearer {current_app.config['PAYSTACK_SECRET_KEY']}"}
     try:
@@ -295,7 +300,7 @@ def verify_subscription():
     except Exception as e:
         current_app.logger.error(f"Manual verify error: {e}")
         flash("A server error occurred. Please refresh your dashboard in a moment.", "error")
-
+    
     return redirect(url_for('main_bp.billing'))
 
 @main_bp.route("/verify-credits", methods=['POST'])
@@ -504,7 +509,7 @@ def sync_data():
                         org.growth_credits = (org.growth_credits or 0) - 1
             except Exception as sms_err: print(f"Auto-SMS delivery failed: {sms_err}")
             count += 1
-            db.session.commit()
+        db.session.commit()
         return jsonify({"status": "success", "processed": count}), 200
     except Exception as e:
         db.session.rollback()
@@ -550,7 +555,7 @@ def settings():
                 secure_url = upload_to_cloudinary(cac_file, folder=f"quikflo/{org.slug}/legal")
                 if secure_url:
                     org.cac_path = secure_url
-                    org.is_verified = False
+                org.is_verified = False
         db.session.commit()
         flash("Configuration deployed successfully.", "success")
         response = make_response(redirect(url_for('main_bp.settings')))
@@ -563,7 +568,8 @@ def settings():
 def profile():
     if request.method == 'POST':
         current_user.name = request.form.get('name')
-        if request.form.get('password'): current_user.password = generate_password_hash(request.form.get('password'))
+        if request.form.get('password'):
+            current_user.password = generate_password_hash(request.form.get('password'))
         db.session.commit()
         flash("Profile updated.", "success")
     return render_template("pages/profile.html")
@@ -643,6 +649,5 @@ def serve_sw():
     response = make_response(send_from_directory(current_app.static_folder, 'sw.js'))
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/'
-    # Stronger Cache-Control to fix icon visibility issues in normal Chrome
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
     return response
