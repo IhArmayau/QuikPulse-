@@ -35,36 +35,40 @@ def login():
         password = request.form.get('password', '')
 
         user = User.query.filter(
-            (db.func.lower(User.username) == db.func.lower(identity)) |
+            (db.func.lower(User.username) == db.func.lower(identity)) | 
             (db.func.lower(User.email) == db.func.lower(identity))
         ).first()
 
         if user and check_password_hash(user.password, password):
-            # --- THE TRIAL GUARD ---
+            # --- THE ACCESS GUARD ---
             if user.organization:
                 # 1. Manual Suspension Check
                 if not user.organization.is_active:
                     flash('Your organization access has been suspended.', 'danger')
                     return redirect(url_for('auth_bp.login'))
 
-                # --- SAFETY NET: Ensure created_at exists ---
-                if not user.organization.created_at:
-                    user.organization.created_at = datetime.now(timezone.utc)
-                    db.session.commit()
-
-                # 2. 15-Day Trial Check
-                # Founders are exempted from the automated trial lockout
-                if not user.is_founder:
-                    created_date = user.organization.created_at
+            # 2. Subscription & Trial Check
+            # Founders are exempted from the automated trial lockout
+            if not user.is_founder:
+                now = datetime.now(timezone.utc)
+                
+                # We check the explicit subscription_end column
+                if user.subscription_end:
+                    sub_end = user.subscription_end
+                    if sub_end.tzinfo is None:
+                        sub_end = sub_end.replace(tzinfo=timezone.utc)
                     
-                    # Ensure created_at is offset-aware for comparison
+                    if now > sub_end:
+                        flash('Your 15-day trial or subscription has ended. Please contact support.', 'warning')
+                        return redirect(url_for('auth_bp.login'))
+                else:
+                    # Fallback for old users without a subscription_end date
+                    created_date = user.created_at or now
                     if created_date.tzinfo is None:
                         created_date = created_date.replace(tzinfo=timezone.utc)
-
-                    trial_expiry = created_date + timedelta(days=15)
                     
-                    if datetime.now(timezone.utc) > trial_expiry:
-                        flash('Your 15-day trial period has ended. Please choose a subscription plan.', 'warning')
+                    if now > (created_date + timedelta(days=15)):
+                        flash('Your 15-day trial period has ended.', 'warning')
                         return redirect(url_for('auth_bp.login'))
 
             if not user.is_verified:
@@ -125,6 +129,7 @@ def register():
 
         try:
             starter_plan = Plan.query.filter_by(name="Starter").first()
+            now = datetime.now(timezone.utc)
 
             new_org = Organization(
                 name=business_name,
@@ -132,7 +137,7 @@ def register():
                 is_active=True,
                 plan_id=starter_plan.id if starter_plan else None,
                 plan_type="Starter",
-                created_at=datetime.now(timezone.utc)
+                created_at=now
             )
             db.session.add(new_org)
             db.session.flush()
@@ -143,8 +148,11 @@ def register():
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=False, # Public signups are NOT SaaS Founders
-                is_verified=False
+                is_founder=False,
+                is_verified=False,
+                # STAMP THE 15-DAY TRIAL HERE
+                subscription_end=now + timedelta(days=15),
+                plan_name="Starter"
             )
             db.session.add(new_user)
             db.session.commit()

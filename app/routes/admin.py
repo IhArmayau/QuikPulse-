@@ -12,7 +12,7 @@ from flask import (
 from flask_login import login_required, current_user, login_user
 from sqlalchemy import func
 from app.models import (
-    db, User, Milestone, Invoice, Plan, Organization, 
+    db, User, Milestone, Invoice, Plan, Organization,
     DeviceSyncLog, Transaction, SystemConfig, SubscriptionRequest, Broadcast
 )
 
@@ -49,13 +49,13 @@ def founder_dashboard():
     now = datetime.now(timezone.utc)
     search_query = request.args.get('q', '')
 
-    # Ensure Core Plans Exist
+    # Ensure Core Plans Exist (Updated to match your testing reality)
     required_plans = {
-        'Starter': {'price': 2500, 'inv': 100, 'staff': 2, 'prod': 100},
+        'Starter': {'price': 100, 'inv': 100, 'staff': 2, 'prod': 100},
         'Business': {'price': 6500, 'inv': 1000, 'staff': 10, 'prod': 1000},
         'Premium': {'price': 12000, 'inv': 99999, 'staff': 50, 'prod': 99999}
     }
-    
+
     for name, data in required_plans.items():
         p = Plan.query.filter_by(name=name).first()
         if not p:
@@ -71,15 +71,11 @@ def founder_dashboard():
     db.session.commit()
 
     # --- REVENUE CALCULATIONS ---
-    # MRR based on organizations assigned to a plan
     total_mrr = db.session.query(func.sum(Plan.price))\
                   .select_from(Organization).join(Plan)\
                   .filter(Organization.is_active == True).scalar() or 0
 
     active_org_count = Organization.query.filter_by(is_active=True).count()
-    
-    # Calculate Net Revenue (Deducting Paystack fees: 1.5% + 100 Naira flat fee)
-    # Note: Paystack flat fee (100) applies to transactions above 2500.
     paystack_fixed = active_org_count * 100
     paystack_percent = total_mrr * 0.015
     net_revenue = total_mrr - (paystack_percent + paystack_fixed)
@@ -110,7 +106,6 @@ def founder_dashboard():
             'percentage': (count / total_biz) * 100
         })
 
-    # Activity Heatmap Logic
     hourly_activity = []
     for h in range(24):
         count = Invoice.query.filter(extract('hour', Invoice.date) == h).count()
@@ -179,20 +174,20 @@ def approve_subscription(request_id):
     sub_request = SubscriptionRequest.query.get_or_404(request_id)
     org = Organization.query.get(sub_request.org_id)
     plan = Plan.query.get(sub_request.plan_id)
-    
+
     if org and plan:
         org.plan_id = plan.id
         org.plan_type = plan.name
         now = datetime.now(timezone.utc)
         expiry = now + timedelta(days=31)
-        
+
         User.query.filter_by(org_id=org.id).update({
             'plan_id': plan.id,
             'plan_name': plan.name,
             'subscription_end': expiry,
             'is_active': True
         })
-        
+
         sub_request.status = 'Approved'
         db.session.add(Milestone(
             event_title=f"MANUAL PAYMENT: {plan.name} for {org.name}",
@@ -244,7 +239,7 @@ def update_plan():
         plan.deliveries_per_month = int(request.form.get('deliveries_per_month') or 0)
         plan.staff_limit = int(request.form.get('staff_limit') or 0)
         plan.inventory_products = int(request.form.get('inventory_products') or 0)
-        
+
         plan.pdf_export = 'pdf_export' in request.form
         plan.branding = 'branding' in request.form
         db.session.commit()

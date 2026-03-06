@@ -32,7 +32,6 @@ def list_inventory():
     query = Product.query.filter_by(org_id=current_user.org_id)
     selected_branch_id = request.args.get('branch_id')
 
-    # Logic: If user is staff, force their branch. If admin selects a branch, filter by it.
     if current_user.role not in ['founder', 'admin']:
         if current_user.branch_id:
             query = query.filter_by(branch_id=current_user.branch_id)
@@ -44,14 +43,11 @@ def list_inventory():
         query = query.filter(Product.name.ilike(f"%{search}%") | Product.sku.ilike(f"%{search}%"))
 
     all_products = query.order_by(Product.name).all()
-    
-    # Filter for low stock alert items
     low_stock_items = [p for p in all_products if p.stock_quantity <= (p.min_stock_level or 0)]
 
     filter_type = request.args.get('filter')
     products = low_stock_items if filter_type == 'low_stock' else all_products
 
-    # Metrics calculation
     total_cost_value = sum((p.stock_quantity * (p.cost_price or 0.0)) for p in all_products)
     total_retail_value = sum((p.stock_quantity * (p.price or 0.0)) for p in all_products)
     potential_profit = total_retail_value - total_cost_value
@@ -73,113 +69,126 @@ def list_inventory():
         cloudinary_name=os.environ.get('CLOUDINARY_CLOUD_NAME')
     )
 
-@inventory_bp.route("/api/list")
-@login_required
-@subscription_required
-def get_inventory_api():
-    """Returns JSON product list for POS/Invoicing autocomplete."""
-    query = Product.query.filter_by(org_id=current_user.org_id)
-    if current_user.role not in ['founder', 'admin'] and current_user.branch_id:
-        query = query.filter_by(branch_id=current_user.branch_id)
-    
-    products = query.order_by(Product.name).all()
-    return jsonify([
-        {
-            "id": p.id,
-            "name": p.name,
-            "price": float(p.price or 0),
-            "stock_quantity": p.stock_quantity,
-            "sku": p.sku
-        } for p in products
-    ])
-
-@inventory_bp.route("/add", methods=["POST"])
+@inventory_bp.route("/add", methods=["GET", "POST"])
 @login_required
 @subscription_required
 def add_product():
-    limit_check = guard_access("inventory_products", redirect_to="inventory_bp.list_inventory")
-    if limit_check:
-        return limit_check
+    """Unified route to handle both Product Creation and Product Updates."""
+    edit_id = request.args.get('edit_id')
+    product = None
+    
+    if edit_id:
+        product = Product.query.filter_by(id=edit_id, org_id=current_user.org_id).first_or_404()
 
-    target_branch_id = None
+    if request.method == "GET":
+        branches = Branch.query.filter_by(org_id=current_user.org_id).all()
+        return render_template("pages/add_product.html", branches=branches, product=product)
+
     try:
-        data = request.get_json() if request.is_json else request.form
-        form_branch_id = data.get("branch_id")
-        
-        # Security Guard: Verify branch belongs to the user's organization
-        if form_branch_id and form_branch_id != 'None' and form_branch_id != '':
-            branch = Branch.query.filter_by(id=form_branch_id, org_id=current_user.org_id).first()
-            if not branch:
-                if request.is_json: return jsonify({"status": "error", "message": "Unauthorized branch selection."}), 403
-                flash("Unauthorized branch selection.", "danger")
-                return redirect(url_for("inventory_bp.list_inventory"))
-            target_branch_id = branch.id
-        else:
-            target_branch_id = current_user.branch_id
-
+        data = request.form
+        target_branch_id = data.get("branch_id") or current_user.branch_id
         sku = data.get("sku") or f"SKU-{uuid.uuid4().hex[:6].upper()}"
-        existing = Product.query.filter_by(org_id=current_user.org_id, sku=sku, branch_id=target_branch_id).first()
-        
-        if existing:
-            if request.is_json:
-                return jsonify({"status": "error", "message": f"SKU {sku} already exists."}), 400
-            flash(f"SKU {sku} already exists in this location.", "danger")
-            # Redirect back to the branch where the user tried to add it
-            return redirect(url_for("inventory_bp.list_inventory", branch_id=target_branch_id))
 
-        new_p = Product(
-            org_id=current_user.org_id,
-            branch_id=target_branch_id,
-            name=data.get("name"),
-            description=data.get("description"),
-            sku=sku,
-            category=data.get("category", "General"),
-            price=float(data.get("price", 0.0)),
-            cost_price=float(data.get("cost_price", 0.0)),
-            stock_quantity=int(data.get("stock_quantity", 0)),
-            min_stock_level=int(data.get("min_stock_level", 5)),
-            is_visible_on_store=data.get('is_visible_on_store') in ['on', 'true', True, '1']
-        )
-        db.session.add(new_p)
-        db.session.flush()
+        if product:
+            # --- UPDATE LOGIC ---
+            if sku != product.sku:
+                existing = Product.query.filter_by(org_id=current_user.org_id, sku=sku).first()
+                if existing:
+                    flash(f"SKU {sku} is already assigned to another product.", "danger")
+                    return redirect(url_for("inventory_bp.add_product", edit_id=product.id))
+            
+            product.name = data.get("name")
+            product.description = data.get("description")
+            product.sku = sku
+            product.category = data.get("category", "General")
+            product.price = float(data.get("price", 0.0))
+            product.cost_price = float(data.get("cost_price", 0.0))
+            product.min_stock_level = int(data.get("min_stock_level", 5))
+            product.branch_id = target_branch_id
+            product.is_visible_on_store = data.get('is_visible_on_store') in ['on', 'true', True, '1']
+            
+            flash_msg = f"'{product.name}' updated successfully."
+            log_reason = "Metadata Update"
+        else:
+            # --- CREATE LOGIC ---
+            limit_check = guard_access("inventory_products", redirect_to="inventory_bp.list_inventory")
+            if limit_check: return limit_check
 
-        org_identifier = f"org_{current_user.org_id}"
-        if hasattr(current_user, 'organization') and current_user.organization:
-            org_identifier = current_user.organization.slug
+            if Product.query.filter_by(org_id=current_user.org_id, sku=sku).first():
+                flash(f"SKU {sku} already exists.", "danger")
+                return redirect(url_for("inventory_bp.list_inventory"))
 
+            product = Product(
+                org_id=current_user.org_id,
+                branch_id=target_branch_id,
+                name=data.get("name"),
+                description=data.get("description"),
+                sku=sku,
+                category=data.get("category", "General"),
+                price=float(data.get("price", 0.0)),
+                cost_price=float(data.get("cost_price", 0.0)),
+                stock_quantity=int(data.get("stock_quantity", 0)),
+                min_stock_level=int(data.get("min_stock_level", 5)),
+                is_visible_on_store=data.get('is_visible_on_store') in ['on', 'true', True, '1']
+            )
+            db.session.add(product)
+            db.session.flush() 
+            flash_msg = f"'{product.name}' provisioned successfully."
+            log_reason = "Initial Setup Entry"
+
+        # --- IMAGE UPLOAD ---
+        org_slug = current_user.organization.slug if current_user.organization else f"org_{current_user.org_id}"
         if 'product_images' in request.files:
             for file in request.files.getlist('product_images'):
                 if file and file.filename != '':
-                    try:
-                        upload_result = cloudinary.uploader.upload(
-                            file,
-                            folder=f"quikflo/{org_identifier}/products",
-                            transformation=[{"quality": "auto", "fetch_format": "auto"}]
-                        )
-                        db.session.add(ProductImage(image_path=upload_result['secure_url'], product_id=new_p.id))
-                    except Exception as img_err:
-                        current_app.logger.error(f"Cloudinary Upload Failed: {str(img_err)}")
+                    upload_result = cloudinary.uploader.upload(
+                        file,
+                        folder=f"quikflo/{org_slug}/products",
+                        transformation=[{"quality": "auto", "fetch_format": "auto"}]
+                    )
+                    db.session.add(ProductImage(image_path=upload_result['secure_url'], product_id=product.id))
 
+        # --- AUDIT LOG ---
         db.session.add(StockLog(
-            product_id=new_p.id, user_id=current_user.id,
-            change_amount=new_p.stock_quantity, reason="Initial Setup Entry",
-            timestamp=datetime.now(timezone.utc)
+            product_id=product.id, user_id=current_user.id,
+            change_amount=0 if edit_id else product.stock_quantity, 
+            reason=log_reason, timestamp=datetime.now(timezone.utc)
         ))
 
         db.session.commit()
-        if request.is_json:
-            return jsonify({"status": "success", "message": f"{new_p.name} added."}), 201
-        flash(f"'{new_p.name}' added successfully.", "success")
-        
+        flash(flash_msg, "success")
+                         
     except Exception as e:
         db.session.rollback()
-        current_app.logger.error(f"Inventory Add Error: {str(e)}")
-        if request.is_json:
-            return jsonify({"status": "error", "message": str(e)}), 500
+        current_app.logger.error(f"Inventory Error: {str(e)}")
         flash(f"Error: {str(e)}", "danger")
 
-    # FIX: Redirect to the specific branch view where product was added to ensure visibility
     return redirect(url_for("inventory_bp.list_inventory", branch_id=target_branch_id))
+
+@inventory_bp.route("/api/delete-image/<int:image_id>", methods=["POST"])
+@login_required
+def delete_product_image(image_id):
+    """Deletes a specific image from Cloudinary and the database."""
+    img = ProductImage.query.get_or_404(image_id)
+    product = Product.query.get(img.product_id)
+
+    # Multi-tenant security check
+    if not product or product.org_id != current_user.org_id:
+        return jsonify({"status": "error", "message": "Unauthorized"}), 403
+
+    try:
+        org_slug = current_user.organization.slug if current_user.organization else f"org_{current_user.org_id}"
+        # Extract public_id for Cloudinary
+        filename = img.image_path.split('/')[-1].split('.')[0]
+        public_id = f"quikflo/{org_slug}/products/{filename}"
+        cloudinary.uploader.destroy(public_id)
+
+        db.session.delete(img)
+        db.session.commit()
+        return jsonify({"status": "success"}), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 @inventory_bp.route("/adjust/<int:product_id>", methods=["POST"])
 @login_required
@@ -198,20 +207,29 @@ def adjust_stock(product_id):
         ))
 
         if product.stock_quantity <= (product.min_stock_level or 0) and adj < 0:
-            msg = f"QUICKFLO: {product.name} is Low! {product.stock_quantity} left."
-            if hasattr(current_user, 'organization') and current_user.organization.phone:
+            msg = f"QUIKFLO: {product.name} is Low! {product.stock_quantity} left."
+            if current_user.organization and current_user.organization.phone:
                 send_quikflo_sms(current_user.organization.phone, msg)
             email_html = f"<h2>Low Stock Alert</h2><p>{product.name} is running out.</p>"
             send_quikflo_email(current_user.email, f"⚠️ Low Stock: {product.name}", email_html)
 
         db.session.commit()
+        
         if request.is_json:
-            return jsonify({"status": "success", "new_quantity": product.stock_quantity}), 200
+            # RETURN min_stock_level so JS can update the UI colors
+            return jsonify({
+                "status": "success", 
+                "new_quantity": product.stock_quantity,
+                "min_stock_level": product.min_stock_level or 0
+            }), 200
+            
         flash(f"Stock for {product.name} adjusted.", "success")
     except Exception as e:
         db.session.rollback()
+        if request.is_json:
+            return jsonify({"status": "error", "message": str(e)}), 400
         flash(f"Adjustment failed: {str(e)}", "danger")
-    
+
     return redirect(url_for('inventory_bp.list_inventory', branch_id=product.branch_id))
 
 @inventory_bp.route("/delete/<int:product_id>", methods=["POST"])
@@ -219,7 +237,6 @@ def adjust_stock(product_id):
 @subscription_required
 def delete_product(product_id):
     product = Product.query.filter_by(id=product_id, org_id=current_user.org_id).first_or_404()
-    name = product.name
     branch_id = product.branch_id
     try:
         org_slug = current_user.organization.slug if current_user.organization else f"org_{current_user.org_id}"
@@ -228,15 +245,14 @@ def delete_product(product_id):
                 filename = img.image_path.split('/')[-1].split('.')[0]
                 public_id = f"quikflo/{org_slug}/products/{filename}"
                 cloudinary.uploader.destroy(public_id)
-            except Exception as e:
-                current_app.logger.error(f"Failed to delete Cloudinary asset: {str(e)}")
+            except Exception:
+                pass 
 
         db.session.delete(product)
         db.session.commit()
-        flash(f"Product '{name}' and its assets purged.", "success")
+        flash(f"Product '{product.name}' purged.", "success")
     except Exception as e:
         db.session.rollback()
-        current_app.logger.error(f"Delete Error: {str(e)}")
         flash("Failed to purge product.", "danger")
     return redirect(url_for('inventory_bp.list_inventory', branch_id=branch_id))
 

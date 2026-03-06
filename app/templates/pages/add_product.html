@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pb-24 min-h-screen bg-slate-50/50 dark:bg-slate-950">
+    <div class="max-w-5xl mx-auto px-4 lg:px-8 py-8">
+        
+        {# --- BREADCRUMBS & HEADER --- #}
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
+            <div>
+                <nav class="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 mb-2">
+                    <a href="{{ url_for('inventory_bp.list_inventory') }}" class="hover:underline">Inventory</a>
+                    <span class="text-slate-300">/</span>
+                    <span class="text-slate-400">{% if product %}Modify Asset{% else %}New Product{% endif %}</span>
+                </nav>
+                <h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
+                    {% if product %}Update <span class="text-indigo-600">Product</span>{% else %}Provision <span class="text-indigo-600">Asset</span>{% endif %}
+                </h1>
+            </div>
+            <a href="{{ url_for('inventory_bp.list_inventory') }}" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-rose-500 transition-colors flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                Discard Changes
+            </a>
+        </div>
+
+        {# Action changes based on whether we are editing #}
+        <form action="{{ url_for('inventory_bp.add_product', edit_id=product.id if product else None) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            {# --- LEFT COLUMN: PRODUCT DETAILS --- #}
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 shadow-sm">
+                    <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-8 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-indigo-500 rounded-full"></span> Core Information
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Product Identity</label>
+                            <input type="text" name="name" required placeholder="e.g. Premium Wireless Headphones" 
+                                   value="{{ product.name if product else '' }}"
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Category</label>
+                            <input type="text" name="category" placeholder="e.g. Electronics" list="categories"
+                                   value="{{ product.category if product else '' }}"
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
+                            <datalist id="categories">
+                                <option value="General">
+                                <option value="Food & Beverages">
+                                <option value="Apparel">
+                                <option value="Pharmacy">
+                            </datalist>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Stock Keeping Unit (SKU)</label>
+                            <div class="relative">
+                                <input type="text" name="sku" id="sku_input" placeholder="AUTO-GENERATE"
+                                       value="{{ product.sku if product else '' }}"
+                                       class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-mono font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
+                                <button type="button" onclick="generateSKU()" class="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-white dark:bg-slate-700 rounded-lg shadow-sm hover:text-indigo-600 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Description</label>
+                            <textarea name="description" rows="3" placeholder="Brief details about the product..."
+                                      class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">{{ product.description if product else '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 shadow-sm">
+                    <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-8 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-emerald-500 rounded-full"></span> Pricing & Inventory
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="relative">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Retail Price (₦)</label>
+                            <input type="number" step="0.01" name="price" required placeholder="0.00" 
+                                   value="{{ product.price if product else '' }}"
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-emerald-500 outline-none transition-all dark:text-white">
+                        </div>
+
+                        <div class="relative">
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Cost Price (₦)</label>
+                            <input type="number" step="0.01" name="cost_price" placeholder="0.00" 
+                                   value="{{ product.cost_price if product else '' }}"
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white">
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Stock Quantity</label>
+                            <input type="number" name="stock_quantity" 
+                                   value="{{ product.stock_quantity if product else 0 }}" 
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-indigo-500 outline-none transition-all dark:text-white"
+                                   {% if product %} readonly title="Use the adjustment tool in inventory list to change stock" {% endif %}>
+                            {% if product %}
+                            <p class="text-[8px] font-bold text-slate-400 mt-1 ml-1 uppercase">Read-only in edit mode</p>
+                            {% endif %}
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Min Stock Alert</label>
+                            <input type="number" name="min_stock_level" 
+                                   value="{{ product.min_stock_level if product else 5 }}" 
+                                   class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-sm font-black focus:ring-2 focus:ring-rose-500 outline-none transition-all dark:text-white">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# --- RIGHT COLUMN: MEDIA & SUBMIT --- #}
+            <div class="space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 shadow-sm">
+                    <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-amber-500 rounded-full"></span> Media
+                    </h2>
+                    
+                    <div class="border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl p-6 text-center group hover:border-indigo-400 transition-all cursor-pointer relative">
+                        <input type="file" name="product_images" multiple accept="image/*" onchange="previewImages(this)"
+                               class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div class="py-4">
+                            <div class="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+                            </div>
+                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Add New Assets</p>
+                            <p class="text-[8px] font-bold text-slate-300 mt-1 uppercase">{% if product %}Replaces or Adds to existing{% else %}PNG, JPG up to 5MB{% endif %}</p>
+                        </div>
+                    </div>
+                    
+                    {# Show existing images with Delete Capability #}
+                    <div id="image_preview_container" class="grid grid-cols-3 gap-2 mt-4">
+                        {% if product and product.gallery %}
+                            {% for img in product.gallery %}
+                            <div id="img-wrapper-{{ img.id }}" class="aspect-square rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 relative group">
+                                <img src="{{ img.image_path }}" class="w-full h-full object-cover">
+                                
+                                {# --- DELETE BUTTON OVERLAY --- #}
+                                <button type="button" onclick="deleteExistingImage({{ img.id }})" 
+                                        class="absolute top-1 right-1 w-6 h-6 bg-rose-500 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-lg hover:bg-rose-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+
+                                <div class="absolute bottom-0 inset-x-0 bg-black/40 py-1 text-center opacity-100 group-hover:opacity-0 transition-opacity">
+                                    <span class="text-[7px] font-black text-white uppercase tracking-tighter">Current</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 p-8 shadow-sm">
+                    <h2 class="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-slate-400 rounded-full"></span> Distribution
+                    </h2>
+                    
+                    <label class="block text-[10px] font-black uppercase text-slate-500 mb-2 ml-1">Target Branch</label>
+                    <select name="branch_id" class="w-full bg-slate-50 dark:bg-slate-800/50 border-none rounded-2xl py-4 px-6 text-[11px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none appearance-none cursor-pointer">
+                        <option value="">Global / Headquarters</option>
+                        {% for b in branches %}
+                        <option value="{{ b.id }}" {% if product and product.branch_id == b.id %}selected{% elif not product and current_user.branch_id == b.id %}selected{% endif %}>📍 {{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <div class="mt-6 p-4 bg-indigo-50/50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100/50 dark:border-indigo-800/50">
+                        <div class="flex items-center gap-3">
+                            <input type="checkbox" name="is_visible_on_store" 
+                                   {% if product %} {{ 'checked' if product.is_visible_on_store else '' }} {% else %} checked {% endif %}
+                                   class="w-5 h-5 rounded-lg text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                            <div>
+                                <p class="text-[10px] font-black uppercase text-slate-700 dark:text-slate-300">Publish to Store</p>
+                                <p class="text-[8px] font-bold text-slate-400 uppercase">Visible to customers online</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-indigo-600 text-white py-5 rounded-[2rem] font-black text-[11px] uppercase tracking-[0.3em] shadow-xl shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 hover:-translate-y-1 transition-all">
+                    {% if product %}Save Modifications{% else %}Initialize Product{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function generateSKU() {
+        const prefix = "SKU";
+        const random = Math.random().toString(36).substring(2, 8).toUpperCase();
+        document.getElementById('sku_input').value = `${prefix}-${random}`;
+    }
+
+    function previewImages(input) {
+        const container = document.getElementById('image_preview_container');
+        // Clear previous previews if new ones are selected
+        container.innerHTML = '';
+        if (input.files) {
+            Array.from(input.files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const div = document.createElement('div');
+                    div.className = "aspect-square rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700";
+                    div.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover">`;
+                    container.appendChild(div);
+                }
+                reader.readAsDataURL(file);
+            });
+        }
+    }
+
+    // --- AJAX DELETE FOR EXISTING IMAGES ---
+    function deleteExistingImage(imageId) {
+        if (!confirm("Are you sure you want to remove this image permanently?")) return;
+
+        fetch(`/inventory/api/delete-image/${imageId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const element = document.getElementById(`img-wrapper-${imageId}`);
+                // Simple animation before removal
+                element.style.opacity = '0';
+                element.style.transform = 'scale(0.9)';
+                setTimeout(() => element.remove(), 300);
+            } else {
+                alert("Error: " + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert("An error occurred while deleting the image.");
+        });
+    }
+</script>
+{% endblock %}

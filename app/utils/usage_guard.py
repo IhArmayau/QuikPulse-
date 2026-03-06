@@ -29,27 +29,41 @@ def get_usage_stats(org_id, metric_name=None):
 
 def check_usage(org, feature_name):
     plan = getattr(org, "plan", None)
+    
+    # Logic to fetch from Plan model first, then fallback to Org columns
     config = {
         "invoice_limit": (Invoice, getattr(plan, 'invoice_limit', getattr(org, 'max_invoices', 100))),
         "invoices_per_month": (Invoice, getattr(plan, 'invoice_limit', getattr(org, 'max_invoices', 100))),
-        "deliveries_per_month": (Delivery, getattr(plan, 'deliveries_per_month', 50)),
+        "deliveries_per_month": (Delivery, getattr(plan, 'deliveries_per_month', getattr(org, 'deliveries_per_month', 50))),
         "inventory_products": (Product, getattr(plan, 'inventory_products', getattr(org, 'max_products', 100))),
         "customers": (Customer, getattr(plan, 'customers', 100)),
         "branches": (Branch, getattr(plan, 'max_branches', getattr(org, 'max_branches', 1))),
         "users": (User, getattr(plan, 'staff_limit', getattr(org, 'max_staff', 2)))
     }
-
+    
     if feature_name not in config:
         return False, 0, 0
-
+        
     model, limit = config[feature_name]
-    if limit >= 999999: return False, 0, 999999
+    
+    # FIX: Increased threshold to 10M so 99,999 doesn't show as Unlimited
+    if limit >= 10000000: 
+        return False, 0, 10000000
 
+    # Monthly Reset Logic for Invoices and Deliveries
     if feature_name in ["invoice_limit", "invoices_per_month", "deliveries_per_month"]:
         now = datetime.now(timezone.utc)
         start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        date_col = Invoice.date if "invoice" in feature_name else Delivery.created_at
+        
+        # Determine the correct date column to filter by
+        if "invoice" in feature_name:
+            date_col = Invoice.date
+        else:
+            # Matches Delivery.created_at as per your model
+            date_col = Delivery.created_at
+            
         current_count = model.query.filter(model.org_id == org.id, date_col >= start_of_month).count()
+        
     elif feature_name == "users":
         current_count = model.query.filter_by(org_id=org.id, is_active=True).count()
     else:
@@ -71,8 +85,6 @@ def check_permission(feature_name):
         col_name = f"has_{feature_name}_access" if not feature_name.startswith('has') else feature_name
         allowed = getattr(org, col_name, False)
 
-    # THE MESSAGE IS REMOVED FROM HERE. 
-    # This prevents the popup from showing when the logo is checked.
     return allowed
 
 def guard_access(feature_name, redirect_to="main_bp.dashboard"):
@@ -108,7 +120,7 @@ def _handle_redirect(target_url):
 def check_invoice_limit(org):
     if not org: return False
     reached, _, _ = check_usage(org, "invoice_limit")
-    return reached 
+    return reached
 
 def has_feature(feature_name):
     return check_permission(feature_name)
