@@ -4,11 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>QuikFlo | Secure Telemetry</title>
-    
+
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
-    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
     
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='js/alpine.js') }}" defer></script>
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}">
+    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
 
@@ -18,25 +20,25 @@
 
     <style>
         [x-cloak] { display: none !important; }
-        
-        body { 
-            background-color: #fafbfc; 
-            font-family: 'Plus Jakarta Sans', sans-serif; 
+
+        body {
+            background-color: #fafbfc;
+            font-family: 'Plus Jakarta Sans', sans-serif;
             transition: background-color 0.3s ease;
             -webkit-tap-highlight-color: transparent; /* Clean mobile feel */
         }
         
         .dark body { background-color: #0f172a; color: #f1f5f9; }
-        
+
         /* Smooth Map & Element Transitions */
         #map, #driver-map { transition: opacity 0.3s ease; }
 
         /* Custom Scrollbar for Industrial Theme */
         .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { 
-            background: #cbd5e1; 
-            border-radius: 10px; 
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
         }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
     </style>
