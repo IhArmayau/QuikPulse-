@@ -379,14 +379,16 @@
         let taxAmount = parseFloat(data.tax_amount || 0);
         let taxRate = parseFloat(data.tax_rate) || parseFloat("{{ organization.tax_rate if organization else 0 }}");
 
+        // UI update for tax row
         if (taxRate > 0) {
             document.getElementById('tax-row').style.display = 'flex';
         } else {
             document.getElementById('tax-row').style.display = 'none';
         }
 
+        // Populating calculated fields
         document.getElementById('receipt-tax-rate').innerText = taxRate;
-        document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
+        document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
 
