@@ -375,22 +375,31 @@
 
         // Direct Mapping from add_invoice calculation (Exclusive Tax)
         let total = parseFloat(data.total || 0);
-        let subtotal = parseFloat(data.subtotal || total);
-        let taxAmount = parseFloat(data.tax_amount || 0);
         let taxRate = parseFloat(data.tax_rate) || parseFloat("{{ organization.tax_rate if organization else 0 }}");
+        
+        let taxAmount = parseFloat(data.tax_amount || 0);
+        let subtotal = parseFloat(data.subtotal || 0);
 
-        // UI update for tax row
+        // Recalculation logic for missing offline tax data
+        if (taxAmount === 0 && taxRate > 0 && total > 0) {
+            subtotal = total / (1 + (taxRate / 100));
+            taxAmount = total - subtotal;
+        } else if (subtotal === 0) {
+            subtotal = total - taxAmount;
+        }
+
+        // UI update for tax row visibility
         if (taxRate > 0) {
             document.getElementById('tax-row').style.display = 'flex';
         } else {
             document.getElementById('tax-row').style.display = 'none';
         }
 
-        // Populating calculated fields
+        // Populating calculated fields with fixed decimal formatting
         document.getElementById('receipt-tax-rate').innerText = taxRate;
         document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
-        document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
+        document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
         const activeSymbol = document.querySelector('.currency-btn.active').innerText.split(' ')[0] || '₦';
         document.querySelectorAll('.curr-sym').forEach(el => el.innerText = activeSymbol);
