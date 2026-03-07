@@ -12,7 +12,7 @@
             <p class="text-slate-500 dark:text-slate-400 font-bold max-w-2xl mx-auto text-sm sm:text-lg px-4 italic uppercase tracking-wide">
                 Choose the perfect tier for your growth. Scale from a single shop to a multi-branch enterprise.
             </p>
-            
+
             <div class="mt-8">
                 {% if current_user.subscription_end and not is_expired %}
                 <div class="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-full shadow-sm">
@@ -84,12 +84,12 @@
                     {% set is_business = plan.name == 'Business' %}
                     {% set is_premium = plan.name == 'Premium' %}
                     {% set is_current = current_user.organization.plan_id == plan.id %}
-                    <div class="relative flex flex-col h-full transition-all duration-500
-                        {% if is_business %} bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10
+                    <div class="relative flex flex-col h-full transition-all duration-500 
+                        {% if is_business %} bg-slate-900 dark:bg-indigo-950 rounded-[3rem] p-10 border-[6px] border-indigo-600 shadow-2xl lg:scale-105 z-10 
                         {% elif is_premium %} bg-white dark:bg-slate-900 rounded-[3rem] p-10 border-4 border-amber-400 shadow-xl
-                        {% else %} bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg
+                        {% else %} bg-white dark:bg-slate-800 rounded-[3rem] p-10 border border-slate-200 dark:border-slate-700 shadow-lg 
                         {% endif %}">
-
+                        
                         {% if is_current and not is_expired %}
                             <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-emerald-500 text-white px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-xl z-20">Active Plan</div>
                         {% elif is_business %}
@@ -143,9 +143,9 @@
                                     plan_name: '{{ plan.name }}',
                                     org_id: '{{ current_user.org_id }}'
                                 })" class="w-full text-center py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.25em] transition-all transform active:scale-95 shadow-xl
-                                    {% if is_business %} bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20
-                                    {% elif is_premium %} bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20
-                                    {% else %} bg-slate-900 dark:bg-slate-700 text-white hover:bg-indigo-600
+                                    {% if is_business %} bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20 
+                                    {% elif is_premium %} bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20 
+                                    {% else %} bg-slate-900 dark:bg-slate-700 text-white hover:bg-indigo-600 
                                     {% endif %}">
                                     {% if is_current and is_expired %} Renew Access {% else %} Upgrade to {{ plan.name }} {% endif %}
                                 </button>
@@ -207,8 +207,8 @@ function initiatePaystack(data) {
         },
         callback: function(response) {
             btn.innerHTML = '<i class="fas fa-check-circle mr-2"></i> Verifying...';
-            // Redirect for pro-rata and organization level updates
-            window.location.href = "{{ url_for('main_bp.verify_subscription') }}?reference=" + response.reference + "&plan_id=" + data.plan_id;
+            // Secure Redirect to verify the transaction reference
+            window.location.href = "{{ url_for('main_bp.verify_subscription') }}?reference=" + response.reference;
         },
         onClose: function() {
             btn.disabled = false;

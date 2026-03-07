@@ -1,10 +1,11 @@
 import hmac
 import hashlib
-import os
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, current_app
 from app.models import db, Organization, User, Plan
-from app.utils.plan_mapper import get_limits_for_plan
+
+# Import the logic from main to ensure identical behavior
+from app.routes.main import calculate_subscription_extension
 
 webhook_bp = Blueprint("webhook_bp", __name__)
 
@@ -19,7 +20,6 @@ def paystack_webhook():
         return jsonify({"status": "error", "message": "Missing security context"}), 400
 
     hash_check = hmac.new(secret.encode('utf-8'), payload, hashlib.sha512).hexdigest()
-    
     if not hmac.compare_digest(hash_check, signature):
         current_app.logger.error("🚫 INVALID WEBHOOK SIGNATURE RECEIVED")
         return jsonify({"status": "error", "message": "Invalid signature"}), 400
@@ -27,85 +27,88 @@ def paystack_webhook():
     data = request.get_json()
     event = data.get('event')
     event_data = data.get('data', {})
-
+    
     metadata = event_data.get('metadata', {})
     org_id = metadata.get('org_id')
-    # Metadata plan_id is safer than Paystack's plan_code for your internal DB IDs
-    plan_id = metadata.get('plan_id') 
+    plan_id = metadata.get('plan_id')
+    user_id = metadata.get('user_id') 
     email = event_data.get('customer', {}).get('email')
 
     if event in ['charge.success', 'subscription.create']:
-        handle_upgrade(email, plan_id, org_id)
-    elif event == 'subscription.not_renewed':
+        handle_upgrade(email, plan_id, org_id, user_id)
+    elif event == 'subscription.not_renewed' or event == 'subscription.disable':
         handle_expiry(email, org_id)
 
     return jsonify({"status": "success"}), 200
 
-def handle_upgrade(email, plan_id, org_id=None):
-    """Updates both Organization limits AND User subscription status."""
-    org = None
-    if org_id:
-        org = Organization.query.get(org_id)
+def handle_upgrade(email, plan_id, org_id=None, user_id=None):
+    """Updates Organization AND User with shared Pro-Rata logic."""
+    try:
+        # 1. Resolve Plan and User first (needed for calculate_subscription_extension)
+        plan = Plan.query.get(plan_id)
+        if not plan:
+            current_app.logger.error(f"❌ Webhook Error: Plan {plan_id} not found.")
+            return
 
-    if not org:
-        org = Organization.query.filter_by(billing_email=email).first()
-
-    if not org:
-        user_lookup = User.query.filter_by(email=email).first()
-        org = user_lookup.organization if user_lookup else None
-
-    if org:
-        try:
-            # 1. Update Organization Limits
-            limits = get_limits_for_plan(plan_id)
-            org.subscription_plan = str(plan_id)
-            org.max_products = limits.get('max_products', 10)
-            org.max_branches = limits.get('max_branches', 1)
-            org.max_staff = limits.get('max_staff', 2)
-            org.has_branding_access = limits.get('branding', False)
-            org.subscription_status = 'active'
-            org.billing_email = email
-
-            # 2. Update User Subscription (Crucial for Dashboard check_subscription)
-            # Find the admin/owner of this organization
+        user = None
+        if user_id:
+            user = User.query.get(user_id)
+        
+        # 2. Resolve Organization
+        org = None
+        if org_id:
+            org = Organization.query.get(org_id)
+        
+        # Fallbacks for missing ID data
+        if not user and not org:
+            user = User.query.filter_by(email=email).first()
+            if user:
+                org = Organization.query.get(user.org_id)
+        elif user and not org:
+            org = Organization.query.get(user.org_id)
+        elif org and not user:
             user = User.query.filter_by(org_id=org.id).filter(
                 (User.role.ilike('admin')) | (User.role.ilike('founder'))
             ).first()
-            
-            # Fallback if roles aren't strictly 'admin'
-            if not user:
-                user = User.query.filter_by(email=email).first()
 
-            if user:
-                # Use your existing logic: 30 days extension
-                # If plan_id from metadata is your DB primary key:
-                plan = Plan.query.get(plan_id)
-                if plan:
-                    user.plan_id = plan.id
-                    # Professional Conversion: Add 30 days to now
-                    user.subscription_end = datetime.now(timezone.utc) + timedelta(days=30)
-                    current_app.logger.info(f"Updated User {user.email} to Plan {plan.name}")
+        if not org or not user:
+            current_app.logger.error(f"⚠️ WEBHOOK ERROR: Could not map payment to Org/User for {email}")
+            return
 
-            db.session.commit()
-            current_app.logger.info(f"✅ WEBHOOK SUCCESS: {org.name} fully upgraded.")
-        except Exception as e:
-            db.session.rollback()
-            current_app.logger.error(f"❌ WEBHOOK ERROR: {str(e)}")
-    else:
-        current_app.logger.error(f"⚠️ WEBHOOK ERROR: No Org found for {email}")
+        # 3. Calculate New Expiry using central logic (Pro-Rata)
+        new_expiry = calculate_subscription_extension(user, plan)
+
+        # 4. Apply Updates
+        org.plan_id = plan.id
+        org.subscription_end = new_expiry
+        org.subscription_status = 'active' # Explicitly set
+        org.billing_email = email
+
+        user.plan_id = plan.id
+        user.subscription_end = new_expiry
+        
+        db.session.commit()
+        current_app.logger.info(f"🚀 WEBHOOK PRO-RATA SUCCESS: {org.name} upgraded to {plan.name} until {new_expiry}")
+
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"❌ WEBHOOK DATABASE ERROR: {str(e)}")
 
 def handle_expiry(email, org_id=None):
-    org = None
-    if org_id:
-        org = Organization.query.get(org_id)
-    if not org:
-        org = Organization.query.filter_by(billing_email=email).first()
-
-    if org:
-        org.subscription_status = 'expired'
-        # Also expire the user's end date to be safe
-        user = User.query.filter_by(org_id=org.id).first()
-        if user:
-            user.subscription_end = datetime.now(timezone.utc) - timedelta(seconds=1)
-        db.session.commit()
-        current_app.logger.info(f"🚨 WEBHOOK: {org.name} expired.")
+    """Marks the entire organization and its users as expired."""
+    try:
+        org = Organization.query.get(org_id) if org_id else Organization.query.filter_by(billing_email=email).first()
+        if org:
+            expiry_time = datetime.now(timezone.utc) - timedelta(seconds=1)
+            org.subscription_end = expiry_time
+            org.subscription_status = 'expired'
+            
+            users = User.query.filter_by(org_id=org.id).all()
+            for u in users:
+                u.subscription_end = expiry_time
+            
+            db.session.commit()
+            current_app.logger.info(f"🚨 WEBHOOK: {org.name} and all associated users expired.")
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"❌ WEBHOOK EXPIRY ERROR: {str(e)}")

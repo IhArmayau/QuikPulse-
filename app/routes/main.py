@@ -56,12 +56,19 @@ def calculate_subscription_extension(user, new_plan):
     """Calculates the new expiry date based on pro-rata value of the old plan."""
     now = datetime.now(timezone.utc)
     base_extension = timedelta(days=30)
-    if not user.subscription_end or user.subscription_end.replace(tzinfo=timezone.utc) < now:
+    
+    current_end = user.subscription_end
+    if current_end and current_end.tzinfo is None:
+        current_end = current_end.replace(tzinfo=timezone.utc)
+
+    if not current_end or current_end < now:
         return now + base_extension
+        
     current_plan = Plan.query.get(user.plan_id)
     if not current_plan or current_plan.price == 0:
         return now + base_extension
-    time_left = user.subscription_end.replace(tzinfo=timezone.utc) - now
+        
+    time_left = current_end - now
     days_left = time_left.total_seconds() / 86400
     daily_value = current_plan.price / 30
     remaining_value = days_left * daily_value
@@ -262,17 +269,15 @@ def billing():
 @login_required
 def verify_subscription():
     reference = request.args.get('reference')
-    plan_id = request.args.get('plan_id')
     if not reference:
         flash("No reference provided.", "error")
         return redirect(url_for('main_bp.billing'))
 
-    time.sleep(1.5)
+    time.sleep(1.5) # Wait for potential webhook race condition
     db.session.refresh(current_user)
 
     if check_subscription():
-        login_user(current_user, force=True)
-        flash("Subscription Verified! Welcome to your new plan.", "success")
+        flash("Subscription Verified! Welcome to your plan.", "success")
         return redirect(url_for('main_bp.dashboard'))
 
     url = f"https://api.paystack.co/transaction/verify/{reference}"
@@ -280,27 +285,32 @@ def verify_subscription():
     try:
         response = requests.get(url, headers=headers).json()
         if response.get('status') and response['data']['status'] == 'success':
+            data = response['data']
+            metadata = data.get('metadata', {})
+            plan_id = metadata.get('plan_id')
             plan = Plan.query.get(plan_id)
+            
             if plan:
                 new_expiry = calculate_subscription_extension(current_user, plan)
-                # Update User
-                current_user.plan_id = plan.id
-                current_user.subscription_end = new_expiry
                 
-                # Update Organization
+                # Update Organization (for global limits)
                 org = Organization.query.get(current_user.org_id)
                 if org:
                     org.plan_id = plan.id
                     org.subscription_end = new_expiry
                 
+                # Update Current User
+                current_user.plan_id = plan.id
+                current_user.subscription_end = new_expiry
+                
                 db.session.commit()
                 login_user(current_user, force=True)
                 flash(f"Payment Verified! {plan.name} plan is now active.", "success")
                 return redirect(url_for('main_bp.dashboard'))
-        flash("Verification failed. If you were debited, please wait a moment and refresh.", "error")
+        flash("Verification failed. If you were debited, please wait and refresh.", "error")
     except Exception as e:
         current_app.logger.error(f"Manual verify error: {e}")
-        flash("A server error occurred. Please refresh your dashboard in a moment.", "error")
+        flash("A server error occurred. Please refresh in a moment.", "error")
 
     return redirect(url_for('main_bp.billing'))
 
@@ -330,9 +340,11 @@ def paystack_webhook():
     payload = request.data
     sig_header = request.headers.get('x-paystack-signature')
     if not sig_header: return "No signature", 400
+    
     hash_object = hmac.new(current_app.config['PAYSTACK_SECRET_KEY'].encode('utf-8'), payload, hashlib.sha512)
     expected_signature = hash_object.hexdigest()
     if sig_header != expected_signature: return "Invalid signature", 400
+    
     event = request.get_json()
     if event['event'] == 'charge.success':
         data = event['data']
@@ -340,13 +352,11 @@ def paystack_webhook():
         metadata = data.get('metadata', {})
         user_id = metadata.get('user_id')
         plan_id = metadata.get('plan_id')
+        
         user = User.query.get(user_id)
         plan = Plan.query.get(plan_id)
         if user and plan:
             new_expiry = calculate_subscription_extension(user, plan)
-            # Update User
-            user.plan_id = plan.id
-            user.subscription_end = new_expiry
             
             # Update Organization
             org = Organization.query.get(user.org_id)
@@ -354,12 +364,19 @@ def paystack_webhook():
                 org.plan_id = plan.id
                 org.subscription_end = new_expiry
             
-            admin_phone = "+2348065395103"
-            notification_msg = f"Alert! {org.name if org else 'An org'} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
+            # Update User
+            user.plan_id = plan.id
+            user.subscription_end = new_expiry
+            
+            db.session.commit()
+            
+            # Sales Notification
             try:
+                admin_phone = "+2348065395103"
+                notification_msg = f"Alert! {org.name if org else 'An org'} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
                 send_quikflo_sms(admin_phone, notification_msg)
             except: pass
-            db.session.commit()
+            
             return "Success", 200
     return "Event not handled", 200
 
