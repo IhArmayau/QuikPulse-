@@ -123,6 +123,9 @@ class User(db.Model, UserMixin):
     subscription_end = db.Column(db.DateTime, nullable=True)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
+    
+    # ADDED: This fixes the AttributeError on /founder/dashboard
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     branch = db.relationship('Branch', backref='staff', lazy='selectin', foreign_keys=[branch_id])
     stock_logs = db.relationship('StockLog', backref='user', lazy='selectin')
@@ -222,7 +225,7 @@ class Product(db.Model):
     stock_quantity = db.Column(db.Integer, default=0)
     min_stock_level = db.Column(db.Integer, default=5)
     is_visible_on_store = db.Column(db.Boolean, default=True)
-    is_deleted = db.Column(db.Boolean, default=False)  # ADDED FOR SOFT DELETE
+    is_deleted = db.Column(db.Boolean, default=False)
     org_id = db.Column(db.Integer, db.ForeignKey('organization.id'), nullable=False, index=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branch.id'), nullable=True)
     synced = db.Column(db.Boolean, default=True)

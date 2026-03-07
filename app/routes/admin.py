@@ -1,4 +1,4 @@
-from sqlalchemy import extract
+from sqlalchemy import extract, func
 import csv
 import os
 import requests
@@ -10,7 +10,6 @@ from flask import (
     abort, request, send_file, make_response, jsonify, current_app
 )
 from flask_login import login_required, current_user, login_user
-from sqlalchemy import func
 from app.models import (
     db, User, Milestone, Invoice, Plan, Organization,
     DeviceSyncLog, Transaction, SystemConfig, SubscriptionRequest, Broadcast
@@ -69,29 +68,26 @@ def founder_dashboard():
     db.session.commit()
 
     # --- FIXED REVENUE CALCULATIONS ---
-    # MRR should only count actual successful payments in the last 30 days
     last_30_days = now - timedelta(days=30)
     total_mrr = db.session.query(func.sum(Transaction.amount))\
         .filter(Transaction.status == 'success', Transaction.created_at >= last_30_days).scalar() or 0
 
-    # Net Revenue: Gross - (Actual Paystack Fees)
-    # We only calculate fees for transactions that actually exist and succeeded
     all_success_txs = Transaction.query.filter_by(status='success').all()
     total_gross = 0
     total_fees = 0
 
     for tx in all_success_txs:
         total_gross += tx.amount
-        # Paystack Fee Logic: 1.5% + 100 (if >= 2500)
         fee = tx.amount * 0.015
         if tx.amount >= 2500:
             fee += 100
         total_fees += fee
-    
+
     net_revenue = total_gross - total_fees
 
     # --- USER & BIZ STATS ---
     total_users = User.query.filter_by(is_founder=False).count()
+    # This line below was causing the crash; ensured it matches the updated User model
     new_users_24h = User.query.filter(User.is_founder == False, User.created_at >= (now - timedelta(hours=24))).count()
 
     query = User.query.filter(User.is_founder == False)
@@ -102,7 +98,7 @@ def founder_dashboard():
             (Organization.name.ilike(f'%{search_query}%'))
         )
     businesses = query.order_by(User.id.desc()).all()
-    
+
     total_biz = Organization.query.count() or 1
     plan_stats = []
     counts = db.session.query(User.plan_name, func.count(User.id))\
