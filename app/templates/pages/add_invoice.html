@@ -14,7 +14,6 @@
     .custom-input {
         @apply w-full bg-white border-none shadow-sm rounded-2xl text-sm font-bold p-4 outline-none focus:ring-2 focus:ring-indigo-500 transition-all;
     }
-    /* Smooth expand for Debt Notes */
     #debt-note-container {
         max-height: 0;
         overflow: hidden;
@@ -52,14 +51,12 @@
             <div class="lg:col-span-2 space-y-8">
                 <div class="bg-white dark:bg-slate-900 p-8 lg:p-10 rounded-brand border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none">
                     <div id="itemsContainer" class="space-y-6">
-                        {# Table Header #}
                         <div class="grid grid-cols-12 gap-4 px-4 hidden md:grid">
                             <div class="col-span-6 text-[10px] font-black uppercase text-slate-400 tracking-widest">Service / Subscription Plan</div>
                             <div class="col-span-2 text-[10px] font-black uppercase text-slate-400 text-center tracking-widest">Units</div>
                             <div class="col-span-4 text-[10px] font-black uppercase text-slate-400 tracking-widest">Unit Rate (₦)</div>
                         </div>
 
-                        {# Item Row #}
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-50 dark:bg-slate-800/50 p-6 rounded-[2rem] border border-slate-100 dark:border-slate-800 item-row group">
                             <div class="col-span-1 md:col-span-6">
                                 <select name="product_id[]" onchange="updatePrice(this)" class="w-full bg-white dark:bg-slate-800 border-none shadow-sm rounded-xl text-sm font-bold p-4 outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" required>
@@ -98,7 +95,6 @@
                     <h3 class="text-[11px] font-black uppercase text-slate-400 tracking-[0.2em] mb-10">Billing Core</h3>
 
                     <div class="space-y-8">
-                        {# --- STATUS TOGGLE (PAID/DEBT) --- #}
                         <div class="p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl flex gap-1">
                             <button type="button" onclick="setStatus(true)" id="btn-paid" class="flex-1 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all bg-white dark:bg-slate-700 text-indigo-600 shadow-sm">
                                 Settled
@@ -128,7 +124,6 @@
                             </select>
                         </div>
 
-                        {# --- DYNAMIC DEBT NOTES --- #}
                         <div id="debt-note-container">
                             <label class="text-[10px] font-black text-rose-400 uppercase block mb-3 tracking-widest">Collection Notes</label>
                             <textarea id="debt_notes" placeholder="e.g. Promised to pay by next Tuesday..." class="w-full bg-rose-50/30 dark:bg-rose-900/10 border-none rounded-2xl text-xs font-bold p-5 outline-none focus:ring-2 focus:ring-rose-500 dark:text-white h-24 resize-none"></textarea>
@@ -160,13 +155,11 @@
 
 <script>
     (function() {
-        // Initialize Dexie for SaaS Offline Support
         const db = new Dexie("QuikFlo_Offline");
         db.version(4).stores({
             outbox: '++id, type, action, url, data, timestamp'
         });
 
-        // --- STATUS TOGGLE LOGIC ---
         window.setStatus = function(isPaid) {
             const paidBtn = document.getElementById('btn-paid');
             const debtBtn = document.getElementById('btn-debt');
@@ -206,12 +199,11 @@
                 submitBtn.innerText = "PROCESSING...";
                 submitBtn.disabled = true;
 
-                const totalAmount = window.calculateTotal();
+                const billing = window.calculateTotal();
                 const custSelect = document.getElementById('customer_id');
                 const invoiceNum = document.getElementById('inv_num_val').value;
                 const isPaid = document.getElementById('is_paid_val').value === 'true';
 
-                // Payment logic consistency
                 const payMethod = isPaid ? document.getElementById('payment_method_ui').value : 'Debt';
                 const notes = document.getElementById('debt_notes').value;
 
@@ -235,20 +227,21 @@
                     return;
                 }
 
-                // FIX: Ensure Walk-in (value="0") is sent as null to the backend
                 const invoiceData = {
                     customer_id: (custSelect.value === "0" || !custSelect.value) ? null : custSelect.value,
                     invoice_number: invoiceNum,
                     customer_name: custSelect.options[custSelect.selectedIndex].getAttribute('data-name'),
                     items: itemsList,
-                    total: totalAmount,
+                    subtotal: billing.subtotal,
+                    tax_amount: billing.tax_amount,
+                    tax_rate: billing.tax_rate,
+                    total: billing.grandTotal,
                     date: new Date().toISOString(),
                     is_paid: isPaid,
                     payment_method: payMethod,
                     notes: notes
                 };
 
-                // Save for receipt display context
                 localStorage.setItem('last_pos_invoice', JSON.stringify(invoiceData));
 
                 if (!navigator.onLine) {
@@ -267,27 +260,31 @@
                         const result = await response.json();
                         window.location.href = `/invoices/receipt/${result.id}?success=true`;
                     } else {
-                        console.error("Server error, saving offline...");
                         await saveOffline(invoiceData);
                     }
                 } catch (err) {
-                    console.error("Network error, saving offline...");
                     await saveOffline(invoiceData);
                 }
             });
         };
 
         window.calculateTotal = function() {
-            let total = 0;
+            let subtotal = 0;
             document.querySelectorAll('.item-row').forEach(row => {
                 const q = parseFloat(row.querySelector('input[name="qty[]"]').value) || 0;
                 const p = parseFloat(row.querySelector('input[name="price[]"]').value) || 0;
-                total += (q * p);
+                subtotal += (q * p);
             });
-            const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(total);
+            
+            const taxRate = parseFloat("{{ organization.tax_rate if organization and organization.tax_rate is not none else 0 }}");
+            const taxAmount = subtotal * (taxRate / 100);
+            const grandTotal = subtotal + taxAmount;
+
+            const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(grandTotal);
             const label = document.getElementById('totalLabel');
             if(label) label.innerText = formatted;
-            return total;
+            
+            return { subtotal, taxAmount, grandTotal, taxRate };
         };
 
         window.updatePrice = function(select) {
@@ -321,14 +318,12 @@
                 data: data,
                 timestamp: Date.now()
             });
-
-            // FIXED: Triggering route name consistent with backend string ID support
             window.location.href = "/invoices/receipt/offline?offline=true";
-        }                                                                     
+        }
+
         window.initProvisioning();
         document.addEventListener('htmx:afterSwap', window.initProvisioning);
 
-        // Safety interval to re-bind if elements are replaced by dynamic loads
         setInterval(() => {
             if (document.getElementById('invoiceForm') && !document.getElementById('invoiceForm').getAttribute('data-init')) {
                 window.initProvisioning();

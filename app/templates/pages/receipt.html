@@ -373,28 +373,23 @@
         document.getElementById('receipt-invoice-number').innerText = data.invoice_number || 'OFFLINE-POS';
         document.getElementById('receipt-customer-name').innerText = data.customer_name || 'Walk-in Customer';
 
-        // 1. VAT Logic Fallback to Business Settings
+        // Direct Mapping from add_invoice calculation (Exclusive Tax)
         let total = parseFloat(data.total || 0);
+        let subtotal = parseFloat(data.subtotal || total);
+        let taxAmount = parseFloat(data.tax_amount || 0);
         let taxRate = parseFloat(data.tax_rate) || parseFloat("{{ organization.tax_rate if organization else 0 }}");
-        let taxAmount = 0;
-        let subtotal = total;
 
-        // 2. Sync UI Visibility and Calculation
         if (taxRate > 0) {
-            subtotal = total / (1 + (taxRate / 100));
-            taxAmount = total - subtotal;
             document.getElementById('tax-row').style.display = 'flex';
         } else {
             document.getElementById('tax-row').style.display = 'none';
         }
 
-        // 3. Update Text Values
         document.getElementById('receipt-tax-rate').innerText = taxRate;
         document.getElementById('receipt-tax-amount').innerText = taxAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-subtotal').innerText = subtotal.toLocaleString(undefined, {minimumFractionDigits: 2});
         document.getElementById('receipt-total').innerText = total.toLocaleString(undefined, {minimumFractionDigits: 2});
 
-        // 4. Persistence of Currency Symbol Choice
         const activeSymbol = document.querySelector('.currency-btn.active').innerText.split(' ')[0] || '₦';
         document.querySelectorAll('.curr-sym').forEach(el => el.innerText = activeSymbol);
 
@@ -480,41 +475,25 @@
     }
 
     function triggerPrint() { window.print(); }
-
     async function generatePDFBlob() {
         await logoToBase64();
         const element = document.getElementById('receiptArea');
         const offlineBadge = document.getElementById('offline-badge');
-
         const badgeWasVisible = offlineBadge.style.display === 'block';
         if (badgeWasVisible) offlineBadge.style.display = 'none';
 
         const heightPx = element.scrollHeight;
         const heightMm = (heightPx * 25.4) / 96;
         const finalHeightMm = heightMm + 15;
-
         const opt = {
             margin: 0,
             filename: `Invoice_${document.getElementById('receipt-invoice-number').innerText}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: {
-                scale: 3,
-                useCORS: true,
-                scrollY: 0,
-                windowHeight: element.scrollHeight,
-                scrollX: 0
-            },
-            jsPDF: {
-                unit: 'mm',
-                format: [80, finalHeightMm],
-                orientation: 'portrait'
-            }
+            html2canvas: { scale: 3, useCORS: true, scrollY: 0, windowHeight: element.scrollHeight, scrollX: 0 },
+            jsPDF: { unit: 'mm', format: [80, finalHeightMm], orientation: 'portrait' }
         };
-
         const blob = await html2pdf().set(opt).from(element).output('blob');
-
         if (badgeWasVisible) offlineBadge.style.display = 'block';
-
         return blob;
     }
 
