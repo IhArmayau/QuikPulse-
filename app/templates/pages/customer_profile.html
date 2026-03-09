@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -327,4 +328,5 @@
     }
     .custom-div-icon { background: none; border: none; }
 </style>
+</div>
 {% endblock %}

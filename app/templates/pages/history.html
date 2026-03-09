@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
 <style>
     /* DataTables Overrides for SaaS Branding */
@@ -167,4 +168,5 @@
         }
     }
 </script>
+</div>
 {% endblock %}

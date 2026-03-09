@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>                     
 <style>
     .glass-card { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(226, 232, 240, 0.8); }                                                  
@@ -168,4 +169,5 @@
 <script>
     function openAddModal() { window.location.href = "{{ url_for('inventory_bp.add_product') }}"; }
 </script>
+</div>
 {% endblock %}

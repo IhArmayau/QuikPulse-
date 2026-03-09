@@ -1,6 +1,7 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 
 {% block content %}
+<div id="page-content">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <div class="max-w-md mx-auto mt-16 px-4">
@@ -89,4 +90,5 @@
         {% endwith %}
     });
 </script>
+</div>
 {% endblock %}

@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <div class="min-h-screen bg-[#f8fafc] dark:bg-slate-950 transition-colors duration-300 pb-10">
     <div class="max-w-[1600px] mx-auto px-4 md:px-6 py-4 md:py-8">
         
@@ -274,4 +275,5 @@
         if (window.fleetTimer) clearInterval(window.fleetTimer);
     });
 </script>
+</div>
 {% endblock %}

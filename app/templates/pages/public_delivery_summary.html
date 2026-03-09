@@ -1,6 +1,7 @@
-{% extends "base_external.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 
 {% block content %}
+<div id="page-content">
 <div class="max-w-xl mx-auto py-12 px-4">
     <div class="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100">
         
@@ -72,5 +73,6 @@
     <div class="mt-8 text-center text-slate-400">
         <p class="text-[10px] uppercase tracking-[0.3em] font-bold">Powered by QuikFlo Security Protocol</p>
     </div>
+</div>
 </div>
 {% endblock %}

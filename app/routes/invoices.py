@@ -9,7 +9,10 @@ import cloudinary.uploader
 
 invoices_bp = Blueprint("invoices_bp", __name__, url_prefix="/invoices")
 
-# --- HELPER FOR RECEIPT LOGIC (OFFLINE/SAAS OPTIMIZED) ---
+# --- HELPERS ---
+def is_htmx():
+    return request.headers.get('HX-Request') == 'true'
+
 def get_receipt_context(invoice_id, is_public=False):
     """Generates QR and Logo as Base64 for offline/PDF consistency."""
     try:
@@ -17,7 +20,7 @@ def get_receipt_context(invoice_id, is_public=False):
             invoice = Invoice.query.get_or_404(invoice_id)
         else:
             invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
-
+        
         org = Organization.query.get(invoice.org_id)
     except Exception as e:
         current_app.logger.error(f"Receipt Context Error: {e}")
@@ -47,7 +50,6 @@ def get_receipt_context(invoice_id, is_public=False):
     img.save(buf, format='PNG')
     qr_base64 = base64.b64encode(buf.getvalue()).decode('utf-8')
 
-    # --- UPDATED LOGO LOGIC FOR SAAS/CLOUDINARY ---
     logo_base64 = None
     l_path = getattr(org, 'logo_path', None)
     if l_path:
@@ -86,6 +88,7 @@ def invoices():
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
 
     query = Invoice.query.filter(Invoice.org_id == current_user.org_id)
+
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
 
@@ -100,15 +103,21 @@ def invoices():
     products = Product.query.filter_by(org_id=current_user.org_id).all()
     available_branches = Branch.query.filter_by(org_id=current_user.org_id).all() if current_user.role == 'admin' else []
 
-    return render_template("pages/invoices.html",
-                         invoices=pagination.items,
-                         pagination=pagination,
-                         customers=customers,
-                         products=products,
-                         usage_data=usage,
-                         available_branches=available_branches,
-                         active_branch_id=branch_id or 0,
-                         now=datetime.now(timezone.utc))
+    render_params = {
+        "invoices": pagination.items,
+        "pagination": pagination,
+        "customers": customers,
+        "products": products,
+        "usage_data": usage,
+        "available_branches": available_branches,
+        "active_branch_id": branch_id or 0,
+        "now": datetime.now(timezone.utc),
+        "search_query": search_query
+    }
+
+    # FIX: Use pages/invoices.html instead of missing partial.
+    # The template handles slimming the layout via blank_layout.html on HTMX requests.
+    return render_template("pages/invoices.html", **render_params)
 
 @invoices_bp.route("/export_csv/<int:branch_id>")
 @login_required
@@ -137,24 +146,24 @@ def export_csv(branch_id):
     response.headers["Content-type"] = "text/csv"
     return response
 
-# --- NEW: PROVISION SERVICE PAGE (DUAL JSON/FORM SUPPORT) ---
+# --- ADD INVOICE (DUAL JSON/FORM SUPPORT) ---
 @invoices_bp.route("/add", methods=["GET", "POST"])
 @login_required
 def add_invoice():
     org = Organization.query.get(current_user.org_id)
     if request.method == "POST":
         try:
-            # Detect JSON vs Form
             if request.is_json:
                 data = request.get_json()
                 invoice_num = data.get('invoice_number')
                 customer_id = data.get('customer_id')
-                is_paid = data.get('is_paid') # Boolean from JS
+                is_paid = data.get('is_paid')
                 pay_method = data.get('payment_method', 'Transfer')
                 notes = data.get('notes', '')
-                product_ids = [item.get('product_id') for item in data.get('items', [])]
-                qtys = [item.get('qty') for item in data.get('items', [])]
-                prices = [item.get('price') for item in data.get('items', [])]
+                items = data.get('items', [])
+                product_ids = [item.get('product_id') for item in items]
+                qtys = [item.get('qty') for item in items]
+                prices = [item.get('price') for item in items]
             else:
                 invoice_num = request.form.get('invoice_num')
                 customer_id = request.form.get('customer_id')
@@ -165,7 +174,6 @@ def add_invoice():
                 qtys = request.form.getlist('qty[]')
                 prices = request.form.getlist('price[]')
 
-            # Idempotency: Check if this invoice number already exists
             existing = Invoice.query.filter_by(invoice_number=invoice_num, org_id=org.id).first()
             if existing:
                 if request.is_json:
@@ -237,11 +245,7 @@ def add_invoice():
     products = Product.query.filter_by(org_id=current_user.org_id).all()
     customers = Customer.query.filter_by(org_id=current_user.org_id).order_by(Customer.name).all()
     organization = Organization.query.get(current_user.org_id)
-    return render_template("pages/add_invoice.html",
-                           products=products,
-                           customers=customers,
-                           organization=organization,
-                           now=datetime.now())
+    return render_template("pages/add_invoice.html", products=products, customers=customers, organization=organization, now=datetime.now())
 
 # --- API & CREATION (MODERN SYNC SUPPORT) ---
 @invoices_bp.route("/create_api", methods=["POST"])
@@ -252,7 +256,6 @@ def create_api():
     if not data or not data.get('items'):
         return jsonify({"error": "No items provided"}), 400
 
-    # Idempotency Check: Prevent duplicate processing of sync queue
     client_invoice_num = data.get('invoice_number')
     if client_invoice_num:
         existing = Invoice.query.filter_by(invoice_number=client_invoice_num, org_id=org.id).first()
@@ -354,7 +357,6 @@ def debtors():
 @invoices_bp.route("/receipt/<id>")
 @login_required
 def view_invoice(id):
-    # Fix for Offline Shell/Redirects
     if id == "offline":
         org = Organization.query.get(current_user.org_id)
         return render_template("pages/receipt.html",
@@ -364,7 +366,6 @@ def view_invoice(id):
                                logo_base64=None,
                                is_public=False,
                                is_offline_shell=True)
-
     try:
         id_int = int(id)
     except (ValueError, TypeError):

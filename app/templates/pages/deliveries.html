@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <style>
     :root {
@@ -638,4 +639,5 @@
     // Handle initial state if scripts load fast
     if (document.getElementById('fleet-map-container')) initFleetMap();
 </script>
+</div>
 {% endblock %}

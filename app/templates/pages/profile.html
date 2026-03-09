@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <div class="max-w-2xl mx-auto py-10">
     <h1 class="text-3xl font-black text-slate-900 uppercase mb-8">My Account</h1>
 
@@ -24,5 +25,6 @@
             Update My Info
         </button>
     </form>
+</div>
 </div>
 {% endblock %}

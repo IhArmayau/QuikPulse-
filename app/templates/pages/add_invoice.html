@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
 
@@ -331,4 +332,5 @@
         }, 1000);
     })();
 </script>
+</div>
 {% endblock %}

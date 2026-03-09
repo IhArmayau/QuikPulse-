@@ -14,6 +14,10 @@ from app.utils.sms_service import send_quikflo_sms
 
 customers_bp = Blueprint('customers_bp', __name__, url_prefix='/customers')
 
+# Helper to check if request is from HTMX
+def is_htmx():
+    return request.headers.get('HX-Request') == 'true'
+
 # --- Subscription Receipt Upload ---
 @customers_bp.route("/upload-receipt", methods=['POST'])
 @login_required
@@ -68,7 +72,14 @@ def customers():
             (Customer.email.ilike(f"%{search_query}%")) |
             (Customer.phone.ilike(f"%{search_query}%"))
         )
-    customers_results = query.order_by(Customer.name.asc()).all()
+    
+    # PRODUCTION OPTIMIZATION: If HTMX search, we can limit results to 50 for speed
+    # while maintaining the original sort logic.
+    if is_htmx() and search_query:
+        customers_results = query.order_by(Customer.name.asc()).limit(50).all()
+    else:
+        customers_results = query.order_by(Customer.name.asc()).all()
+
     for customer in customers_results:
         customer.total_spent = db.session.query(func.sum(Invoice.total))\
             .filter(Invoice.customer_id == customer.id, Invoice.status == 'Paid').scalar() or 0
@@ -78,6 +89,7 @@ def customers():
             Delivery.customer_id == customer.id,
             Delivery.status != 'Completed'
         ).count()
+
     return render_template("pages/customers.html", customers=customers_results, search_query=search_query)
 
 # --- ONE-CLICK CUSTOMER SMS ---
@@ -98,7 +110,6 @@ def send_customer_sms(id):
     if not message_content:
         return jsonify({"success": False, "error": "No message content provided."}), 400
 
-    # Using the centralized utility with existing organization logic
     success = send_quikflo_sms(customer.phone, message_content, sender=org.sender_id or 'QuikFlo')
 
     if success:
@@ -133,7 +144,6 @@ def message_customer(id):
 
     personalized_text = message_body.replace("{name}", customer.name or "Customer")
 
-    # Using the centralized utility
     success = send_quikflo_sms(customer.phone, personalized_text, sender=org.sender_id or 'QuikFlo')
 
     if success:
@@ -241,6 +251,11 @@ def delete_customer(id):
     try:
         db.session.delete(customer)
         db.session.commit()
+        
+        # HTMX Support: Return an empty response so the row disappears immediately
+        if is_htmx():
+            return "", 200
+            
         flash("Customer deleted.", "info")
     except Exception:
         db.session.rollback()

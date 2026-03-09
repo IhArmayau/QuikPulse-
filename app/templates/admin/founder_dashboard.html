@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
 {# --- IMPERSONATION OVERLAY --- #}
 {% if session.get('impersonator_id') %}

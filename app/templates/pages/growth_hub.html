@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://js.paystack.co/v1/inline.js"></script>
 
 <div class="space-y-10 pb-20">
@@ -348,4 +349,5 @@
     }
     document.addEventListener('DOMContentLoaded', updateEstimates);
 </script>
+</div>
 {% endblock %}

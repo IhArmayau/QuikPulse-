@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <div class="max-w-7xl mx-auto px-6 py-12 lg:py-20">
@@ -173,4 +174,5 @@ window.triggerHausaSMS = function(custId, name, amount, invNum, rawPhone) {
     });
 }
 </script>
+</div>
 {% endblock %}

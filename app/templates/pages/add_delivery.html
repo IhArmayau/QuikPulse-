@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 
 <div class="max-w-6xl mx-auto px-4 py-10">
     {% if usage_data %}
@@ -320,4 +321,5 @@
     .custom-icon { border: none; background: none; }
     .leaflet-routing-container { display: none !important; }
 </style>
+</div>
 {% endblock %}

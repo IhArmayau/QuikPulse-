@@ -1,3 +1,4 @@
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 <!DOCTYPE html>
 <html>
 <body style="background-color: #fafbfc; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; margin: 0;">

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 
 {% block content %}
 <div class="p-6 max-w-4xl mx-auto">

@@ -1,3 +1,4 @@
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 <!DOCTYPE html>
 <html lang="en" x-data="{ darkMode: localStorage.getItem('dark') === 'true' }" :class="{ 'dark': darkMode }">
 <head>

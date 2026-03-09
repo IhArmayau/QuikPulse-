@@ -4,9 +4,10 @@ import string
 import base64
 from io import BytesIO
 from datetime import datetime, timezone
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response, abort
+from flask import session, Blueprint, render_template, request, redirect, url_for, flash, jsonify, make_response, abort, current_app
 from flask_login import login_required, current_user
 from app.models import Delivery, Customer, User, Branch, db
+
 # Import SaaS guards and subscription decorator
 from app.utils.usage_guard import guard_access, get_usage_stats
 from app.decorators import subscription_required
@@ -14,6 +15,7 @@ from app.decorators import subscription_required
 deliveries_bp = Blueprint("deliveries_bp", __name__, url_prefix="/deliveries")
 
 # ===================== UTILITIES =====================
+
 def generate_secure_token(length=12):
     """Generates a secure random token for public tracking URLs."""
     alphabet = string.ascii_lowercase + string.digits
@@ -21,20 +23,27 @@ def generate_secure_token(length=12):
 
 def haversine(lat1, lng1, lat2, lng2):
     """Calculate distance in KM using Haversine formula."""
-    if None in [lat1, lng1, lat2, lng2]: return 0.0
+    if None in [lat1, lng1, lat2, lng2]: 
+        return 0.0
     try:
+        # Convert degrees to radians
         lat1, lng1, lat2, lng2 = map(math.radians, map(float, [lat1, lng1, lat2, lng2]))
         dlat, dlng = lat2 - lat1, lng2 - lng1
         a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlng / 2) ** 2
+        # 6371 is the radius of the Earth in km
         return 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    except: return 0.0
+    except (ValueError, TypeError): 
+        return 0.0
 
 def get_live_metrics(delivery):
     """Calculate remaining distance, ETA, and progress percentage."""
     rem_km = haversine(delivery.latitude, delivery.longitude, delivery.dest_lat, delivery.dest_lng)
-    # Speed assumption: 22km/h for city delivery
+    
+    # Speed assumption: 22km/h (average for delivery bikes in Kano traffic)
     eta_mins = round((rem_km / 22) * 60) if rem_km > 0.1 else 0
-    progress = max(0, min(100, round(100 - (rem_km * 5))))
+    # Progress calculation based on distance from destination
+    progress = max(0, min(100, round(100 - (rem_km * 5)))) 
+    
     return round(rem_km, 2), eta_mins, progress
 
 # ===================== CORE ROUTES =====================
@@ -45,19 +54,22 @@ def get_live_metrics(delivery):
 def deliveries():
     if current_user.role == "driver":
         abort(403)
-    
-    # Show active deliveries
+
+    # Show active deliveries (exclude Completed status)
     records = Delivery.query.filter_by(org_id=current_user.org_id)\
         .filter(Delivery.status != "Completed").order_by(Delivery.id.desc()).all()
 
     for d in records:
         d.remaining_km, d.eta_mins, d.progress = get_live_metrics(d)
 
-    # UPDATED: Filter to only show active drivers (assuming is_active=True)
+    # Filter to only show active drivers belonging to this organization
     drivers = User.query.filter_by(org_id=current_user.org_id, role="driver", is_active=True).all()
     usage = get_usage_stats(current_user.org_id, "deliveries_per_month")
 
-    return render_template("pages/deliveries.html", deliveries=records, drivers=drivers, usage_data=usage)
+    return render_template("pages/deliveries.html", 
+                           deliveries=records, 
+                           drivers=drivers, 
+                           usage_data=usage)
 
 @deliveries_bp.route("/add", methods=["GET", "POST"])
 @login_required
@@ -65,16 +77,17 @@ def deliveries():
 def add_delivery():
     if current_user.role == "driver":
         abort(403)
-    
+
     usage = get_usage_stats(current_user.org_id, "deliveries_per_month")
     usage['reached'] = usage['limit'] != "∞" and usage['current'] >= usage['limit']
 
     if request.method == "POST":
         if usage['reached']:
-            flash("Action Blocked: Monthly dispatch limit reached.", "warning")
+            flash("Action Blocked: Monthly dispatch limit reached. Upgrade your plan.", "warning")
             return redirect(url_for("deliveries_bp.add_delivery"))
+
         try:
-            # Pickup and Destination Logic
+            # Default coordinates for Kano (12.0022, 8.5920) if not provided
             p_lat = float(request.form.get("pickup_lat") or 12.0022)
             p_lng = float(request.form.get("pickup_lng") or 8.5920)
             d_lat = float(request.form.get("latitude"))
@@ -85,10 +98,12 @@ def add_delivery():
                 customer_id=request.form.get("customer_id") or None,
                 driver_id=request.form.get("driver_id") or None,
                 pickup_location=request.form.get("pickup_location", "Warehouse"),
-                pickup_lat=p_lat, pickup_lng=p_lng,
+                pickup_lat=p_lat, 
+                pickup_lng=p_lng,
                 dest_lat=d_lat,
                 dest_lng=d_lng,
-                latitude=p_lat, longitude=p_lng, # Start pilot at pickup point
+                latitude=p_lat, 
+                longitude=p_lng, # Start pilot tracking at pickup point
                 status="Assigned" if request.form.get("driver_id") else "Pending",
                 tracking_token=generate_secure_token(),
                 org_id=current_user.org_id,
@@ -100,14 +115,18 @@ def add_delivery():
             return redirect(url_for("deliveries_bp.deliveries"))
         except Exception as e:
             db.session.rollback()
+            current_app.logger.error(f"Add Delivery Error: {e}")
             flash(f"Error: {str(e)}", "danger")
 
     customers = Customer.query.filter_by(org_id=current_user.org_id).all()
-    # UPDATED: Filter to only show active drivers in the dropdown
     drivers = User.query.filter_by(org_id=current_user.org_id, role="driver", is_active=True).all()
     branches = Branch.query.filter_by(org_id=current_user.org_id).all()
-    
-    return render_template("pages/add_delivery.html", customers=customers, drivers=drivers, branches=branches, usage_data=usage)
+
+    return render_template("pages/add_delivery.html", 
+                           customers=customers, 
+                           drivers=drivers, 
+                           branches=branches, 
+                           usage_data=usage)
 
 # ===================== PILOT & CLIENT VIEWS =====================
 
@@ -122,10 +141,12 @@ def driver_page(token):
 def track_page(token):
     """Public Client Route - Industry Standard Professional View."""
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
+    
     if delivery.status == "Completed":
-        return render_template("pages/public_delivery_summary.html", 
+        return render_template("pages/public_delivery_summary.html",
                                delivery=delivery,
                                org=delivery.organization)
+    
     rem_km, eta, prog = get_live_metrics(delivery)
     return render_template("pages/public_truck.html",
                            delivery=delivery,
@@ -139,8 +160,10 @@ def track_page(token):
 @deliveries_bp.route("/track/api/<token>")
 def public_track_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
+    
     if delivery.status == "Completed":
         return jsonify({"status": "Completed", "lat": None, "lng": None}), 200
+        
     rem_km, eta, prog = get_live_metrics(delivery)
     return jsonify({
         "lat": delivery.latitude,
@@ -161,29 +184,35 @@ def driver_update_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     if delivery.status == "Completed":
         return jsonify({"status": "error", "message": "Expired"}), 410
-    
+
     data = request.get_json()
-    delivery.latitude = data.get('lat')
-    delivery.longitude = data.get('lng')
-    delivery.battery_level = data.get('battery')
-    delivery.status = "In Transit"
-    delivery.last_updated = datetime.now(timezone.utc)
-    db.session.commit()
-    return jsonify({"status": "success"}), 200
+    try:
+        delivery.latitude = data.get('lat')
+        delivery.longitude = data.get('lng')
+        delivery.battery_level = data.get('battery')
+        delivery.status = "In Transit"
+        delivery.last_updated = datetime.now(timezone.utc)
+        db.session.commit()
+        return jsonify({"status": "success"}), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": str(e)}), 400
 
 @deliveries_bp.route("/api/driver/complete/<token>", methods=['POST'])
 def driver_complete_api(token):
     delivery = Delivery.query.filter_by(tracking_token=token).first_or_404()
     data = request.get_json()
+    
     if data.get('signature'):
         delivery.signature = data.get('signature')
-    
+
     delivery.status = "Completed"
     delivery.last_updated = datetime.now(timezone.utc)
     db.session.commit()
+    
     return jsonify({
         "status": "success",
-        "redirect_url": "https://www.google.com"
+        "redirect_url": url_for('deliveries_bp.track_page', token=token)
     }), 200
 
 # ===================== ADMIN & MANAGEMENT CONTROLS =====================
@@ -194,11 +223,11 @@ def driver_complete_api(token):
 def assign_pilot(delivery_id, driver_id):
     if current_user.role == "driver":
         abort(403)
-    
+
     delivery = Delivery.query.filter_by(id=delivery_id, org_id=current_user.org_id).first_or_404()
-    # UPDATED: Ensure we can only assign to an active driver
+    # Validate driver is active and belongs to the same org
     driver = User.query.filter_by(id=driver_id, org_id=current_user.org_id, role="driver", is_active=True).first_or_404()
-    
+
     delivery.driver_id = driver.id
     delivery.status = "Assigned"
     db.session.commit()
@@ -210,6 +239,7 @@ def assign_pilot(delivery_id, driver_id):
 def update_phone_api():
     if current_user.role == "driver":
         abort(403)
+        
     data = request.get_json()
     try:
         if data.get('type') == 'driver':
@@ -218,9 +248,10 @@ def update_phone_api():
         else:
             target = Customer.query.filter_by(id=data.get('id'), org_id=current_user.org_id).first_or_404()
             target.phone = data.get('phone')
+            
         db.session.commit()
         return jsonify({"status": "success"}), 200
-    except:
+    except Exception:
         db.session.rollback()
         return jsonify({"status": "error"}), 400
 
@@ -233,7 +264,7 @@ def regenerate_token(delivery_id):
     delivery = Delivery.query.filter_by(id=delivery_id, org_id=current_user.org_id).first_or_404()
     delivery.tracking_token = generate_secure_token()
     db.session.commit()
-    return jsonify({"status": "success"}), 200
+    return jsonify({"status": "success", "token": delivery.tracking_token}), 200
 
 @deliveries_bp.route("/terminate/<int:delivery_id>", methods=["POST"])
 @login_required
@@ -282,7 +313,9 @@ def export_delivery_pdf(delivery_id):
         pisa.pisaDocument(BytesIO(html.encode("UTF-8")), result)
         response = make_response(result.getvalue())
         response.headers['Content-Type'] = 'application/pdf'
+        response.headers['Content-Disposition'] = f'inline; filename=delivery_{delivery.order_number}.pdf'
         return response
-    except:
-        flash("Error generating PDF", "danger")
+    except Exception as e:
+        current_app.logger.error(f"PDF Gen Error: {e}")
+        flash("Error generating PDF receipt.", "danger")
         return redirect(url_for('deliveries_bp.history'))

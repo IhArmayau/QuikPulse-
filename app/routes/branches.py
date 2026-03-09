@@ -1,4 +1,4 @@
-from flask import session, Blueprint, render_template, request, redirect, url_for, flash, Response, jsonify
+from flask import session, Blueprint, render_template, request, redirect, url_for, flash, Response, jsonify, current_app
 from flask_login import login_required, current_user
 from app.models import db, Branch, Invoice, User, Product, StockLog
 from sqlalchemy import func
@@ -21,12 +21,12 @@ def list_branches():
         flash("Unauthorized: Admin credentials required.", "danger")
         return redirect(url_for('main_bp.dashboard'))
 
-    # Strict Org Filter: Only see branches belonging to this business
+    # Multi-tenant Isolation: Only fetch branches for this business
     branches = Branch.query.filter_by(org_id=current_user.org_id).all()
     branch_stats = []
 
     for b in branches:
-        # Optimization: Filter by both branch and org to ensure data integrity
+        # Optimization: Aggregate sales data in a single query
         sales_data = db.session.query(
             func.count(Invoice.id),
             func.sum(Invoice.total)
@@ -47,7 +47,7 @@ def list_branches():
 @login_required
 @subscription_required
 def api_list_branches():
-    """API endpoint for offline Dexie cache refreshes."""
+    """API endpoint for offline Dexie.js cache refreshes and PWA sync."""
     branches = Branch.query.filter_by(org_id=current_user.org_id).all()
     return jsonify({
         "branches": [{"id": b.id, "name": b.name, "location": b.location} for b in branches]
@@ -60,6 +60,7 @@ def branch_detail(branch_id):
     """Deep-dive into a specific shop's inventory, staff, and sales performance."""
     branch = Branch.query.filter_by(id=branch_id, org_id=current_user.org_id).first_or_404()
 
+    # Get sister branches for stock transfer dropdowns
     other_branches = Branch.query.filter(
         Branch.org_id == current_user.org_id,
         Branch.id != branch_id
@@ -98,16 +99,16 @@ def transfer_stock_api():
     if amount <= 0:
         return jsonify({"error": "Invalid amount"}), 400
 
-    # Source Product
+    # Source Validation
     source_product = Product.query.filter_by(id=product_id, org_id=current_user.org_id).first_or_404()
-    
-    if source_product.stock_quantity < amount:
-        return jsonify({"error": "Insufficient stock"}), 400
 
-    # Target Product (or Create it if it doesn't exist in target branch)
+    if source_product.stock_quantity < amount:
+        return jsonify({"error": "Insufficient stock in source branch"}), 400
+
+    # Target Logic: Upsert product into target branch if SKU doesn't exist there
     target_product = Product.query.filter_by(
-        sku=source_product.sku, 
-        branch_id=to_branch_id, 
+        sku=source_product.sku,
+        branch_id=to_branch_id,
         org_id=current_user.org_id
     ).first()
 
@@ -123,13 +124,13 @@ def transfer_stock_api():
                 category=source_product.category
             )
             db.session.add(target_product)
-            db.session.flush() # Get ID
+            db.session.flush() # Secure ID for logging
 
-        # Atomic adjustment
+        # Atomic adjustment to prevent race conditions
         source_product.stock_quantity -= amount
         target_product.stock_quantity += amount
 
-        # Log the movement for both sides
+        # Multi-sided Audit Trail
         log_out = StockLog(
             product_id=source_product.id,
             change_amount=-amount,
@@ -144,25 +145,27 @@ def transfer_stock_api():
             user_id=current_user.id,
             timestamp=datetime.now(timezone.utc)
         )
-        
+
         db.session.add_all([log_out, log_in])
         db.session.commit()
-        return jsonify({"success": True, "message": "Stock transferred successfully"})
+        return jsonify({"success": True, "message": "Stock movement recorded successfully"})
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+        current_app.logger.error(f"Transfer Error: {e}")
+        return jsonify({"error": "Database error during transfer"}), 500
 
 @branches_bp.route("/reports")
 @login_required
 @subscription_required
 def branch_reports():
-    """High-level predictive analytics with search and date filtering."""
+    """Predictive analytics and performance reporting."""
     if current_user.role != 'admin':
         flash("Access Denied: Admin level required.", "danger")
         return redirect(url_for('main_bp.dashboard'))
 
-    has_premium_reports = check_permission('branding')
+    has_premium_reports = check_permission('branding') # Linked to Professional Plan
 
+    # Date Range Selection Logic
     start_date_str = request.args.get('start_date')
     end_date_str = request.args.get('end_date')
     search_query = request.args.get('search', '')
@@ -177,7 +180,7 @@ def branch_reports():
     else:
         end_date = datetime.now(timezone.utc)
 
-    # 1. Branch Performance
+    # 1. Performance Query
     performance_data = db.session.query(
         Branch.name,
         func.count(Invoice.id).label('total_sales'),
@@ -187,7 +190,7 @@ def branch_reports():
      .filter(Invoice.date.between(start_date, end_date))\
      .group_by(Branch.id).all()
 
-    # 2. Revenue Drivers (Top Products)
+    # 2. Revenue Drivers (Top 10 Products)
     top_products_query = db.session.query(
         Product.name, Product.sku,
         func.abs(func.sum(StockLog.change_amount)).label('units_sold'),
@@ -205,7 +208,7 @@ def branch_reports():
         (func.abs(func.sum(StockLog.change_amount)) * Product.price).desc()
     ).limit(10).all()
 
-    # 3. Low Stock Prediction (Premium)
+    # 3. Stock Velocity & Low Stock Prediction (Professional Plan Feature)
     predictions = []
     if has_premium_reports:
         velocity_cutoff = datetime.now(timezone.utc) - timedelta(days=30)
@@ -224,7 +227,7 @@ def branch_reports():
             velocity = float(item.daily_velocity or 0)
             if velocity > 0:
                 runway = int(item.stock_quantity / velocity)
-                if runway <= 14:
+                if runway <= 14: # Flag if stock runs out in 2 weeks
                     predictions.append({"name": item.name, "branch": item.branch_name, "stock": item.stock_quantity, "runway": runway})
         predictions = sorted(predictions, key=lambda x: x['runway'])[:10]
 
@@ -256,7 +259,7 @@ def branch_reports():
 @login_required
 @subscription_required
 def export_transfer_history():
-    """Export the stock movement audit trail to CSV."""
+    """Export the stock movement audit trail to CSV for local bookkeeping."""
     if current_user.role != 'admin': return "Unauthorized", 403
     if not check_permission('branding'):
         flash("Upgrade to the Professional plan to export reports.", "info")
@@ -287,7 +290,8 @@ def export_revenue_report():
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(['Branch', 'Date', 'Invoices', 'Revenue (₦)'])
+    writer.writerow(['Branch', 'Date', 'Invoices', 'Revenue'])
+
     revenue_logs = db.session.query(
         Branch.name,
         func.date(Invoice.date).label('sale_date'),
@@ -308,7 +312,8 @@ def export_revenue_report():
 @subscription_required
 def add_branch():
     """Initialize a new shop outlet with SaaS limit check."""
-    if current_user.role != 'admin': return redirect(url_for('main_bp.dashboard'))
+    if current_user.role != 'admin': 
+        return redirect(url_for('main_bp.dashboard'))
 
     limit_check = guard_access("branches", redirect_to="branches_bp.list_branches")
     if limit_check:
@@ -316,35 +321,44 @@ def add_branch():
 
     name = request.form.get('name')
     location = request.form.get('location')
+
     if name and location:
         try:
             new_branch = Branch(name=name, location=location, org_id=current_user.org_id)
             db.session.add(new_branch)
             db.session.commit()
             flash(f"Branch '{name}' registered successfully.", "success")
-        except Exception:
+        except Exception as e:
             db.session.rollback()
-            flash("Error creating branch. Ensure the name is unique.", "danger")
+            current_app.logger.error(f"Branch Creation Error: {e}")
+            flash("Error creating branch. Check for duplicate names.", "danger")
+    
+    # HTMX/SPA Redirect handling
+    if request.headers.get('HX-Request'):
+        return Response(headers={"HX-Redirect": url_for('branches_bp.list_branches')})
     return redirect(url_for('branches_bp.list_branches'))
 
 @branches_bp.route("/delete/<int:branch_id>", methods=['POST'])
 @login_required
 @subscription_required
 def delete_branch(branch_id):
-    """Decommission branch if no records exist."""
+    """Decommission branch only if it contains no historical records."""
     branch = Branch.query.filter_by(id=branch_id, org_id=current_user.org_id).first_or_404()
 
+    # Safety: Block deletion if branch has any historical footprint
     has_invoices = Invoice.query.filter_by(branch_id=branch_id).first()
     has_products = Product.query.filter_by(branch_id=branch_id).first()
 
     if has_invoices or has_products:
-        flash("Cannot delete: This branch has active inventory or historical invoices.", "danger")
+        flash("Safety Block: Cannot delete branch with active inventory or history. Archive it instead.", "danger")
     else:
         try:
             db.session.delete(branch)
             db.session.commit()
             flash("Branch decommissioned successfully.", "info")
-        except Exception:
+        except Exception as e:
             db.session.rollback()
+            current_app.logger.error(f"Branch Deletion Error: {e}")
             flash("System error during deletion.", "danger")
+            
     return redirect(url_for('branches_bp.list_branches'))

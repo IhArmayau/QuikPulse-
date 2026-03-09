@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <div class="max-w-4xl mx-auto px-4 py-8" x-data="{ localPending: [], isSyncing: false }" x-init="localPending = await db.outbox.toArray()">
     <div class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
@@ -120,4 +121,5 @@
         }
     }
 </script>
+</div>
 {% endblock %}

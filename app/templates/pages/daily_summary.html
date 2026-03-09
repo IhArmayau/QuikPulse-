@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 
 <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 md:py-12">
     <div class="text-center mb-8 md:mb-14">
@@ -81,4 +82,5 @@
     }
 </style>
 
+</div>
 {% endblock %}

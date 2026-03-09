@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.0/color-thief.umd.js"></script>
 
 <div class="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 pb-20">
@@ -405,4 +406,5 @@
     /* Hide scrollbar for cleaner look in the color preview */
     #previewContainer::-webkit-scrollbar { display: none; }
 </style>
+</div>
 {% endblock %}

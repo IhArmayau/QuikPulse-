@@ -29,7 +29,10 @@ from app.utils.usage_guard import get_usage_stats
 
 main_bp = Blueprint("main_bp", __name__)
 
-# --- ACCESS CONTROL HELPERS ---
+# --- HELPERS ---
+def is_htmx():
+    return request.headers.get('HX-Request') == 'true'
+
 def has_admin_privileges():
     if not current_user.is_authenticated:
         return False
@@ -53,21 +56,16 @@ def check_subscription():
     return False
 
 def calculate_subscription_extension(user, new_plan):
-    """Calculates the new expiry date based on pro-rata value of the old plan."""
     now = datetime.now(timezone.utc)
     base_extension = timedelta(days=30)
-    
     current_end = user.subscription_end
     if current_end and current_end.tzinfo is None:
         current_end = current_end.replace(tzinfo=timezone.utc)
-
     if not current_end or current_end < now:
         return now + base_extension
-        
     current_plan = Plan.query.get(user.plan_id)
     if not current_plan or current_plan.price == 0:
         return now + base_extension
-        
     time_left = current_end - now
     days_left = time_left.total_seconds() / 86400
     daily_value = current_plan.price / 30
@@ -146,7 +144,9 @@ def dashboard():
     thirty_days_ago = now - timedelta(days=30)
     sales_velocity = db.session.query(InvoiceItem.product_id, func.sum(InvoiceItem.quantity).label('total_sold')).join(Invoice).filter(*get_filters(Invoice), Invoice.date >= thirty_days_ago).group_by(InvoiceItem.product_id).all()
     velocity_map = {item.product_id: (item.total_sold / 30) for item in sales_velocity}
-    all_products = Product.query.filter(*get_filters(Product)).all()
+    
+    # PRODUCTION OPTIMIZATION: Limit dashboard product list for speed
+    all_products = Product.query.filter(*get_filters(Product)).limit(100).all()
     forecast_data = []
     for prod in all_products:
         daily_rate = velocity_map.get(prod.id, 0)
@@ -289,20 +289,15 @@ def verify_subscription():
             metadata = data.get('metadata', {})
             plan_id = metadata.get('plan_id')
             plan = Plan.query.get(plan_id)
-            
+
             if plan:
                 new_expiry = calculate_subscription_extension(current_user, plan)
-                
-                # Update Organization (for global limits)
                 org = Organization.query.get(current_user.org_id)
                 if org:
                     org.plan_id = plan.id
                     org.subscription_end = new_expiry
-                
-                # Update Current User
                 current_user.plan_id = plan.id
                 current_user.subscription_end = new_expiry
-                
                 db.session.commit()
                 login_user(current_user, force=True)
                 flash(f"Payment Verified! {plan.name} plan is now active.", "success")
@@ -311,7 +306,6 @@ def verify_subscription():
     except Exception as e:
         current_app.logger.error(f"Manual verify error: {e}")
         flash("A server error occurred. Please refresh in a moment.", "error")
-
     return redirect(url_for('main_bp.billing'))
 
 @main_bp.route("/verify-credits", methods=['POST'])
@@ -340,11 +334,10 @@ def paystack_webhook():
     payload = request.data
     sig_header = request.headers.get('x-paystack-signature')
     if not sig_header: return "No signature", 400
-    
     hash_object = hmac.new(current_app.config['PAYSTACK_SECRET_KEY'].encode('utf-8'), payload, hashlib.sha512)
     expected_signature = hash_object.hexdigest()
     if sig_header != expected_signature: return "Invalid signature", 400
-    
+
     event = request.get_json()
     if event['event'] == 'charge.success':
         data = event['data']
@@ -352,31 +345,23 @@ def paystack_webhook():
         metadata = data.get('metadata', {})
         user_id = metadata.get('user_id')
         plan_id = metadata.get('plan_id')
-        
+
         user = User.query.get(user_id)
         plan = Plan.query.get(plan_id)
         if user and plan:
             new_expiry = calculate_subscription_extension(user, plan)
-            
-            # Update Organization
             org = Organization.query.get(user.org_id)
             if org:
                 org.plan_id = plan.id
                 org.subscription_end = new_expiry
-            
-            # Update User
             user.plan_id = plan.id
             user.subscription_end = new_expiry
-            
             db.session.commit()
-            
-            # Sales Notification
             try:
                 admin_phone = "+2348065395103"
                 notification_msg = f"Alert! {org.name if org else 'An org'} just paid ₦{raw_amount:,.2f} for {plan.name}. 🚀"
                 send_quikflo_sms(admin_phone, notification_msg)
             except: pass
-            
             return "Success", 200
     return "Event not handled", 200
 
@@ -521,7 +506,6 @@ def sync_data():
                     db.session.add(InvoiceItem(invoice_id=new_inv.id, product_id=product.id, quantity=qty, unit_price=price, subtotal=line_total))
                     product.stock_quantity -= qty
                     db.session.add(StockLog(product_id=product.id, user_id=current_user.id, change_amount=-qty, reason=f"Sale: {inv_no}"))
-
             tax_val = round(subtotal * (tax_rate / 100), 2)
             new_inv.total, new_inv.tax_amount, new_inv.tax_rate = subtotal + tax_val, tax_val, tax_rate
             try:
@@ -572,20 +556,24 @@ def settings():
             file = request.files['logo']
             if file and file.filename != '':
                 secure_url = upload_to_cloudinary(file, folder=f"quikflo/{org.slug}/branding")
-                if secure_url:
-                    org.logo_path = secure_url
+                if secure_url: org.logo_path = secure_url
         if 'cac_document' in request.files:
             cac_file = request.files['cac_document']
             if cac_file and cac_file.filename != '':
                 secure_url = upload_to_cloudinary(cac_file, folder=f"quikflo/{org.slug}/legal")
-                if secure_url:
-                    org.cac_path = secure_url
-                org.is_verified = False
+                if secure_url: org.cac_path = secure_url
+        org.is_verified = False
         db.session.commit()
+        
         flash("Configuration deployed successfully.", "success")
-        response = make_response(redirect(url_for('main_bp.settings')))
-        response.headers['HX-Refresh'] = 'true'
-        return response
+        
+        # HTMX SUPPORT: Force a full page refresh if settings were updated via HTMX form
+        if is_htmx():
+            response = make_response(redirect(url_for('main_bp.settings')))
+            response.headers['HX-Refresh'] = 'true'
+            return response
+            
+        return redirect(url_for('main_bp.settings'))
     return render_template("pages/settings.html", org=org)
 
 @main_bp.route("/profile", methods=['GET', 'POST'])
@@ -597,6 +585,12 @@ def profile():
             current_user.password = generate_password_hash(request.form.get('password'))
         db.session.commit()
         flash("Profile updated.", "success")
+        
+        if is_htmx():
+             response = make_response(redirect(url_for('main_bp.profile')))
+             response.headers['HX-Refresh'] = 'true'
+             return response
+             
     return render_template("pages/profile.html")
 
 @main_bp.route("/add-sales-goal", methods=['POST'])
@@ -625,16 +619,19 @@ def dismiss_broadcast(id):
 def refresh_balance():
     org = Organization.query.get(current_user.org_id)
     credits = getattr(org, 'growth_credits', 0) or 0
+    # Returns a partial for HTMX to inject into the balance badge
     return f'<span id="credit-value">{credits}</span> <span class="text-sm text-indigo-400">Credits</span>'
 
 @main_bp.route("/settings/update-termii", methods=['POST'])
 @login_required
 def update_termii():
-    if not has_admin_privileges(): return '<span class="text-red-500 text-[10px] font-black uppercase tracking-widest">Unauthorized</span>', 403
+    if not has_admin_privileges(): 
+        return '<span class="text-red-500 text-[10px] font-black uppercase tracking-widest">Unauthorized</span>', 403
     org = Organization.query.get(current_user.org_id)
     data = request.get_json() if request.is_json else request.form
     org.sender_id = data.get('sender_id')
     db.session.commit()
+    # Returns a success button partial for HTMX inline feedback
     return '<button type="button" class="w-full bg-emerald-500 text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all"><i class="fas fa-check mr-2"></i> Configuration Saved</button>'
 
 @main_bp.route("/settings/toggle-shop", methods=['POST'])

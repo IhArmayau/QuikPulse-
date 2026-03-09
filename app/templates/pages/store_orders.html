@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <div class="min-h-screen bg-slate-50 pb-20">
     <div class="bg-white border-b border-slate-200 mb-8">
         <div class="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -173,4 +174,5 @@ async function deleteOrder(orderId) {
     }
 }
 </script>
+</div>
 {% endblock %}

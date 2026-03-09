@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <style>
     @media print {
         .no-print { display: none !important; }
@@ -69,5 +70,6 @@
             </div>
         </div>
     </div>
+</div>
 </div>
 {% endblock %}

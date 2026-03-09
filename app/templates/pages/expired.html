@@ -1,5 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" if not request.headers.get("HX-Request") else "blank_layout.html" %}
 {% block content %}
+<div id="page-content">
 <div class="max-w-xl mx-auto mt-16 px-6">
     <div class="bg-white rounded-[3rem] shadow-2xl border border-slate-100 overflow-hidden relative">
         <div class="bg-rose-600 p-8 text-center relative overflow-hidden">
@@ -33,5 +34,6 @@
             </p>
         </div>
     </div>
+</div>
 </div>
 {% endblock %}

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, jsonify, request, flash, redirect, url_for, Response
+from flask import Blueprint, render_template, jsonify, request, flash, redirect, url_for, Response, current_app
 from flask_login import login_required, current_user
 from app.models import db, User, Delivery, Invoice, Expense, Branch, InvoiceItem, Product
 from sqlalchemy import func, case, extract, or_
@@ -13,6 +13,10 @@ from app.utils.usage_guard import guard_access, check_permission
 from app.decorators import subscription_required
 
 analytics_bp = Blueprint('analytics_bp', __name__, url_prefix='/analytics')
+
+# --- HELPERS ---
+def is_htmx():
+    return request.headers.get('HX-Request') == 'true'
 
 @analytics_bp.route("/")
 @login_required
@@ -37,7 +41,7 @@ def dashboard():
         Invoice.status == 'Paid',
         extract('year', Invoice.date) == year
     )
-    
+
     exp_data_query = db.session.query(
         extract('month', Expense.date).label('month'),
         func.sum(Expense.amount).label('total')
@@ -89,9 +93,10 @@ def dashboard():
     # --- PART 3: INVENTORY HEALTH ---
     low_stock_items = Product.query.filter(
         Product.org_id == org_id,
-        Product.stock_quantity <= 10
+        Product.stock_quantity <= 10,
+        Product.is_deleted == False
     ).order_by(Product.stock_quantity.asc()).all()
-    
+
     restock_capital_needed = 0
     if has_premium:
         for item in low_stock_items:
@@ -102,10 +107,10 @@ def dashboard():
     staff_base_query = User.query.filter_by(org_id=org_id, is_active=True).filter(User.role != 'admin')
     if branch_id:
         staff_base_query = staff_base_query.filter(or_(User.branch_id == branch_id, User.branch_id == None))
-    
+
     all_staff = staff_base_query.all()
     staff_performance = []
-    
+
     for staff in all_staff:
         stats = db.session.query(
             func.count(Delivery.id).label('total'),
@@ -124,7 +129,7 @@ def dashboard():
             'efficiency': round(efficiency, 1) if has_premium else "Locked",
             'completed': completed,
             'phone': getattr(staff, 'phone_number', "") or "",
-            'branch': staff.branch
+            'branch': staff.branch.name if staff.branch else "Head Office"
         }
 
         if not search_query or (search_query in staff_info['name'].lower() or search_query in staff_info['phone']):
@@ -142,7 +147,7 @@ def dashboard():
         'has_prev': page > 1,
         'has_next': page * per_page < total_results
     }
-    
+
     recent_expenses = Expense.query.filter_by(org_id=org_id).order_by(Expense.date.desc()).limit(10).all()
 
     financial_summary = {
@@ -155,21 +160,24 @@ def dashboard():
 
     branches = Branch.query.filter_by(org_id=org_id).all()
 
-    return render_template(
-        "pages/analytics.html",
-        financial_summary=financial_summary,
-        monthly_stats=monthly_stats,
-        category_stats=category_performance,
-        low_stock_items=low_stock_items,
-        staff=paginated_staff,
-        recent_expenses=recent_expenses,
-        pagination=pagination,
-        search_query=search_query,
-        current_year=year,
-        branches=branches,
-        active_branch_id=branch_id,
-        has_premium=has_premium
-    )
+    render_params = {
+        "financial_summary": financial_summary,
+        "monthly_stats": monthly_stats,
+        "category_stats": category_performance,
+        "low_stock_items": low_stock_items,
+        "staff": paginated_staff,
+        "recent_expenses": recent_expenses,
+        "pagination": pagination,
+        "search_query": search_query,
+        "current_year": year,
+        "branches": branches,
+        "active_branch_id": branch_id,
+        "has_premium": has_premium
+    }
+
+    # FIX: Re-use analytics.html for HTMX requests to avoid TemplateNotFound.
+    # The 'blank_layout.html' extension in the template will handle the slimming of the response.
+    return render_template("pages/analytics.html", **render_params)
 
 @analytics_bp.route("/forecast")
 @login_required
@@ -178,20 +186,17 @@ def get_forecast():
     """API Endpoint to provide revenue forecasting based on past 30 days."""
     days_to_forecast = request.args.get('days', default=7, type=int)
     org_id = current_user.org_id
-    
-    # Calculate revenue from the last 30 days
+
     thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
-    
     past_revenue = db.session.query(func.sum(Invoice.total)).filter(
         Invoice.org_id == org_id,
         Invoice.status == 'Paid',
         Invoice.date >= thirty_days_ago
     ).scalar() or 0
-    
-    # Daily average
+
     daily_avg = past_revenue / 30
     projected_revenue = daily_avg * days_to_forecast
-    
+
     return jsonify({
         "status": "success",
         "days": days_to_forecast,
@@ -210,14 +215,19 @@ def add_expense():
         return redirect(url_for('analytics_bp.dashboard'))
     try:
         new_expense = Expense(
-            amount=amount, description=note, date=datetime.now(timezone.utc),
-            org_id=current_user.org_id, branch_id=current_user.branch_id, user_id=current_user.id
+            amount=amount,
+            description=note,
+            date=datetime.now(timezone.utc),
+            org_id=current_user.org_id,
+            branch_id=current_user.branch_id,
+            user_id=current_user.id
         )
         db.session.add(new_expense)
         db.session.commit()
         flash(f"Expense of ₦{amount:,.2f} recorded.", "success")
     except Exception as e:
         db.session.rollback()
+        current_app.logger.error(f"Expense Log Error: {e}")
         flash(f"Error logging expense: {str(e)}", "danger")
     return redirect(url_for('analytics_bp.dashboard'))
 
@@ -261,19 +271,23 @@ def delete_expense(expense_id):
 def add_staff():
     limit_check = guard_access("users", redirect_to="analytics_bp.dashboard")
     if limit_check: return limit_check
+
     name = request.form.get('name', '').strip()
     username = request.form.get('username', '').strip()
     email = request.form.get('email', '').strip().lower()
     password = request.form.get('password')
     role = request.form.get('role', 'staff').lower()
     branch_id = request.form.get('branch_id')
+
     if not username or not password or not email:
         flash("Required fields missing.", "danger")
         return redirect(url_for('analytics_bp.dashboard'))
+
     if User.query.filter_by(email=email, is_active=True).first() or \
        User.query.filter_by(username=username, is_active=True).first():
         flash("Credentials already in use by an active member.", "warning")
         return redirect(url_for('analytics_bp.dashboard'))
+
     try:
         new_user = User(
             name=name, username=username, email=email,
@@ -317,14 +331,25 @@ def export_financials():
     if not check_permission('branding'):
         flash("Financial exports are available on the Professional Plan.", "info")
         return redirect(url_for('analytics_bp.dashboard'))
+
     org_id = current_user.org_id
     invoices = Invoice.query.filter_by(org_id=org_id).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['DATE', 'INVOICE_NO', 'CUSTOMER', 'PAYMENT', 'TOTAL', 'STATUS'])
+
     for inv in invoices:
-        writer.writerow([inv.date.strftime('%Y-%m-%d'), inv.invoice_number,
-                         inv.customer.name if inv.customer else "Walk-in",
-                         getattr(inv, 'payment_method', 'N/A'), inv.total, inv.status])
-    return Response(output.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment;filename=financials_{datetime.now().strftime('%Y%m%d')}.csv"})
+        writer.writerow([
+            inv.date.strftime('%Y-%m-%d'),
+            inv.invoice_number,
+            inv.customer.name if inv.customer else "Walk-in",
+            getattr(inv, 'payment_method', 'N/A'),
+            inv.total,
+            inv.status
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment;filename=financials_{datetime.now().strftime('%Y%m%d')}.csv"}
+    )
