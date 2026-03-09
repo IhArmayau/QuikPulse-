@@ -1,11 +1,11 @@
-/* QuikFlo Service Worker v3.0.0 
+/* QuikFlo Service Worker v3.0.1
    Hybrid SPA Edition: HTMX + Alpine.js + Dexie.js Integration
-   Optimized for Offline-First Retail in Kano Markets
-*/
+   Optimized for Offline-First Retail in Kano Markets 
+   Strategy: Stale-While-Revalidate for Instant SPA Feel */
 
 importScripts("https://cdn.jsdelivr.net/npm/dexie@4.0.1/dist/dexie.js");
 
-const CACHE_NAME = "quikflo-v3.0.0";
+const CACHE_NAME = "quikflo-v3.0.1";
 const OFFLINE_URL = "/offline-shell";
 
 // Core assets required for the PWA Shell and SPA functionality
@@ -37,7 +37,7 @@ db.version(4).stores({
     branches_cache: "id, name",
     customers_cache: "id, name, phone",
     invoices: "id, invoice_number",
-    pages: "url, content, is_partial" // Added is_partial to differentiate SPA fragments
+    pages: "url, content, is_partial" 
 });
 
 // INSTALL: Pre-cache the shell and critical dependencies
@@ -56,7 +56,7 @@ self.addEventListener("install", event => {
     );
 });
 
-// ACTIVATE: Clean up legacy caches and reset transient page storage
+// ACTIVATE: Clean up legacy caches
 self.addEventListener("activate", event => {
     event.waitUntil(
         Promise.all([
@@ -95,57 +95,64 @@ self.addEventListener("fetch", event => {
         return;
     }
 
-    // 2. DYNAMIC CONTENT & API (Network-First with Hybrid Fallbacks)
+    // 2. DYNAMIC CONTENT & API (Stale-While-Revalidate for SPA Speed)
     event.respondWith((async () => {
+        // For HTMX fragments, check Dexie first to avoid the "seconds of loading"
+        if (isHtmx) {
+            const cachedPage = await db.pages.get(event.request.url);
+            
+            // Start network fetch in background
+            const networkFetch = fetch(event.request, { credentials: "include" }).then(async (networkResponse) => {
+                if (networkResponse.redirected && networkResponse.url.includes("/login")) {
+                    return networkResponse; 
+                }
+                
+                if (networkResponse.ok) {
+                    const text = await networkResponse.clone().text();
+                    await db.pages.put({
+                        url: event.request.url,
+                        content: text,
+                        is_partial: true,
+                        timestamp: Date.now()
+                    });
+                }
+                return networkResponse;
+            }).catch(() => caches.match(OFFLINE_URL));
+
+            // Return cache immediately if available, otherwise wait for network
+            return cachedPage ? new Response(cachedPage.content, {
+                headers: { "Content-Type": "text/html", "X-SPA-Cache": "true" }
+            }) : networkFetch;
+        }
+
+        // Standard Navigation or non-HTMX Dynamic Content
         try {
             const networkResponse = await fetch(event.request, { credentials: "include" });
 
-            // Detect unauthorized redirects (Session expiration)
             if (networkResponse.redirected && networkResponse.url.includes("/login")) {
                 if (isNavigation) return caches.match(OFFLINE_URL);
             }
 
-            // Cache external libraries
-            if (networkResponse.ok && (url.host.includes("unpkg.com") || url.host.includes("cdnjs.cloudflare.com"))) {
+            if (networkResponse.ok && (url.host.includes("unpkg.com") || url.host.includes("cdnjs.cloudflare.com") || event.request.mode === "navigate")) {
                 const cache = await caches.open(CACHE_NAME);
                 cache.put(event.request, networkResponse.clone());
-            }
-
-            // Handle Full Navigation Caching (Standard Browser Load)
-            if (event.request.mode === "navigate" && networkResponse.ok) {
-                const cache = await caches.open(CACHE_NAME);
-                cache.put(event.request, networkResponse.clone());
-            }
-
-            // Handle HTMX Partial Caching (SPA Fragment Load)
-            if (isHtmx && networkResponse.ok) {
-                const text = await networkResponse.clone().text();
-                await db.pages.put({ 
-                    url: event.request.url, 
-                    content: text, 
-                    is_partial: true,
-                    timestamp: Date.now() 
-                });
             }
 
             return networkResponse;
-
         } catch (err) {
-            // NETWORK FAILURE FALLBACK
             const cached = await caches.match(event.request);
-            if (cached && !isHtmx) return cached; // Serve full shell if available
-
+            if (cached && !isHtmx) return cached;
+            
             if (isNavigation) {
                 const page = await db.pages.get(event.request.url);
                 if (page) {
-                    return new Response(page.content, { 
-                        headers: { "Content-Type": "text/html", "X-Offline": "true" } 
+                    return new Response(page.content, {
+                        headers: { "Content-Type": "text/html", "X-Offline": "true" }
                     });
                 }
                 return caches.match(OFFLINE_URL);
             }
-
-            return new Response("Cloud connection lost. Verify connectivity.", { status: 503 });
+            return new Response("Cloud connection lost.", { status: 503 });
         }
     })());
 });
@@ -160,16 +167,14 @@ async function processOutbox() {
     for (const item of pending) {
         try {
             let endpoint = item.url || (item.type === "invoice" ? "/api/sync" : "/customers/add_api");
-            
-            // Adjust endpoint for specific signature actions
             if (item.type === "signature") endpoint = `/invoices/save_signature/${item.data.invoice_id}`;
 
             const res = await fetch(endpoint, {
                 method: "POST",
-                headers: { 
-                    "Content-Type": "application/json", 
+                headers: {
+                    "Content-Type": "application/json",
                     "X-Requested-With": "XMLHttpRequest",
-                    "HX-Request": "true" 
+                    "HX-Request": "true"
                 },
                 body: JSON.stringify(item.data),
                 credentials: "include"
@@ -178,28 +183,25 @@ async function processOutbox() {
             if (res.ok) {
                 await db.outbox.delete(item.id);
             } else if ([401, 403].includes(res.status)) {
-                // Authentication lost, stop sync to prevent data rejection
                 break;
             }
         } catch (err) {
             console.error("[SW] Sync item failure:", err);
-            break; 
+            break;
         }
     }
 
     const remaining = await db.outbox.count();
-    broadcast({ 
-        type: remaining === 0 ? "SYNC_COMPLETED" : "SYNC_PARTIAL", 
-        count: pending.length - remaining 
+    broadcast({
+        type: remaining === 0 ? "SYNC_COMPLETED" : "SYNC_PARTIAL",
+        count: pending.length - remaining
     });
 }
 
-// Background Sync Event Listener
 self.addEventListener("sync", event => {
     if (event.tag === "sync-outbox") event.waitUntil(processOutbox());
 });
 
-// Communication from Main Thread (Alpine.js / HTMX)
 self.addEventListener("message", event => {
     if (event.data?.type === "FORCE_SYNC") event.waitUntil(processOutbox());
     if (event.data?.type === "SKIP_WAITING") self.skipWaiting();

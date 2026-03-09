@@ -19,13 +19,13 @@
     {% set org = none %}
 {% endif %}
 
-<html lang="en" x-data="{
-    darkMode: localStorage.getItem('dark') === 'true',
-    isOnline: navigator.onLine,
+<html lang="en" x-data="{ 
+    darkMode: localStorage.getItem('dark') === 'true', 
+    isOnline: navigator.onLine, 
     isSyncing: false,
-    pendingSyncCount: 0,
-    sidebarOpen: false,
-    searchQuery: '',
+    pendingSyncCount: 0, 
+    sidebarOpen: false, 
+    searchQuery: '', 
     canInstall: false,
     orgAddress: '{{ org.address if org else '' }}',
     orgLogo: '{{ org.logo_path if org and org.logo_path else '' }}'
@@ -38,15 +38,17 @@
     <meta name="description" content="QuikFlo SaaS Command Center - Operations Management">
     <meta name="theme-color" content="#4f46e5">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-192x192.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-192.png') }}">
     <meta name="apple-mobile-web-app-status-bar" content="#4f46e5">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
+
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/preload.js"></script>
+    
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{{ url_for('static', filename='js/tailwind.js') }}"></script>
     <script>
@@ -62,6 +64,7 @@
     </script>
     <script defer src="{{ url_for('static', filename='js/alpine.js') }}"></script>
     <script src="{{ url_for('static', filename='js/dexie.js') }}"></script>
+    
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -74,7 +77,6 @@
         body:not(.loaded) { opacity: 0; }
         body.loaded { opacity: 1; transition: opacity 0.4s ease-in; }
         .dark body { background-color: #0f172a; color: #f1f5f9; }
-        
         #spa-progress { position: fixed; top: 0; left: 0; width: 0%; height: 3px; background: linear-gradient(90deg, #6366f1, #a855f7); z-index: 9999; transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
         
         /* SPA CONTENT TRANSITION */
@@ -86,6 +88,7 @@
         .dark .nav-link:hover { background-color: #1e293b; color: #818cf8; }
         .nav-link.active { background-color: var(--brand-indigo); color: #ffffff; box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3); }
         .nav-link.locked { opacity: 0.5; cursor: not-allowed; pointer-events: none; filter: grayscale(1); }
+        
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
@@ -97,14 +100,15 @@
     </style>
 </head>
 
-<body class="antialiased"
+<body class="antialiased" 
       onload="document.body.classList.add('loaded')"
-      hx-boost="true"
-      hx-target="#page-content"
-      hx-select="#page-content"
+      hx-boost="true" 
+      hx-ext="preload"
+      hx-target="#page-content" 
+      hx-select="#page-content" 
       hx-swap="innerHTML show:window:top"
       hx-headers='{"X-CSRFToken": "{{ csrf_token() if csrf_token else "" }}"}'>
-
+    
     <div id="spa-progress"></div>
 
     {% if session.get('impersonator_id') %}
@@ -164,7 +168,7 @@
 
     {% set is_public = (request.endpoint == 'tracking_bp.public_track' or request.endpoint == 'invoices_bp.public_receipt') %}
     {% set show_sidebar = (current_user.is_authenticated and not is_public) %}
-
+    
     <div class="flex min-h-screen w-full">
         {% if show_sidebar %}
         <aside id="main-sidebar" hx-preserve class="fixed inset-y-0 left-0 z-[100] w-72 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 transform transition-transform duration-300 shadow-2xl md:shadow-none md:sticky md:top-0 md:translate-x-0" :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
@@ -183,7 +187,7 @@
                         <p class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.15em] mt-1.5 leading-none">SaaS Command Center</p>
                     </div>
                 </div>
-
+    
                 <div class="px-2 mb-6">
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
@@ -197,7 +201,7 @@
                     {% if is_founder %}
                         <div class="pb-4" x-show="!searchQuery || 'founder admin dashboard'.includes(searchQuery.toLowerCase())">
                             <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest mb-3 px-2">Founder Access</p>
-                            <a href="{{ url_for('admin_bp.founder_dashboard') }}" class="nav-link {{ 'active' if active_page == 'admin_bp.founder_dashboard' }}">
+                            <a href="{{ url_for('admin_bp.founder_dashboard') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'admin_bp.founder_dashboard' }}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                                 Global Command
                             </a>
@@ -206,23 +210,23 @@
 
                     <div x-show="!searchQuery || 'control tower fleet command dispatch analytics orders web'.includes(searchQuery.toLowerCase())">
                         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Operations</p>
-                        <a href="{{ url_for('main_bp.dashboard') }}" class="nav-link {{ 'active' if active_page == 'main_bp.dashboard' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('main_bp.dashboard') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'main_bp.dashboard' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                             Control Tower {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('tracking_bp.tracking') }}" class="nav-link {{ 'active' if active_page == 'tracking_bp.tracking' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('tracking_bp.tracking') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'tracking_bp.tracking' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             Fleet Command {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('deliveries_bp.deliveries') }}" class="nav-link {{ 'active' if active_page == 'deliveries_bp.deliveries' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('deliveries_bp.deliveries') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'deliveries_bp.deliveries' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1m-4 0h4"/></svg>
                             Dispatch Queue {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('storefront.manage_orders') }}" class="nav-link {{ 'active' if active_page == 'storefront.manage_orders' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('storefront.manage_orders') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'storefront.manage_orders' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
                             Web Orders {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('analytics_bp.dashboard') }}" class="nav-link {{ 'active' if active_page == 'analytics_bp.dashboard' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('analytics_bp.dashboard') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'analytics_bp.dashboard' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                             Operations Intel {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
@@ -230,15 +234,15 @@
 
                     <div class="py-2" x-show="!searchQuery || 'billing ledger crm history'.includes(searchQuery.toLowerCase())">
                         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Commercial</p>
-                        <a href="{{ url_for('invoices_bp.invoices') }}" class="nav-link {{ 'active' if active_page == 'invoices_bp.invoices' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('invoices_bp.invoices') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'invoices_bp.invoices' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             Billing Ledger {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('customers_bp.customers') }}" class="nav-link {{ 'active' if active_page == 'customers_bp.customers' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('customers_bp.customers') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'customers_bp.customers' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                             CRM Directory {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('deliveries_bp.history') }}" class="nav-link {{ 'active' if active_page == 'deliveries_bp.history' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('deliveries_bp.history') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'deliveries_bp.history' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             Audit Archive {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
@@ -246,11 +250,11 @@
 
                     <div class="py-2" x-show="!searchQuery || 'stock control branches'.includes(searchQuery.toLowerCase())">
                         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Infrastructure</p>
-                        <a href="{{ url_for('inventory_bp.list_inventory') }}" class="nav-link {{ 'active' if active_page == 'inventory_bp.list_inventory' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('inventory_bp.list_inventory') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'inventory_bp.list_inventory' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                             Stock Control {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
-                        <a href="{{ url_for('branches_bp.list_branches') }}" class="nav-link {{ 'active' if active_page == 'branches_bp.list_branches' }} {{ 'locked' if not sub_active }}">
+                        <a href="{{ url_for('branches_bp.list_branches') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'branches_bp.list_branches' }} {{ 'locked' if not sub_active }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2-2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                             Store Outlets {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                         </a>
@@ -259,20 +263,20 @@
                     <div class="py-2" x-show="!searchQuery || 'staff access subscription business settings profile install'.includes(searchQuery.toLowerCase())">
                         <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 px-2">Administration</p>
                         {% if is_admin %}
-                            <a href="{{ url_for('users_bp.list_users') }}" class="nav-link {{ 'active' if active_page == 'users_bp.list_users' }} {{ 'locked' if not sub_active }}">
+                            <a href="{{ url_for('users_bp.list_users') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'users_bp.list_users' }} {{ 'locked' if not sub_active }}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
                                 Staff Access {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                             </a>
-                            <a href="{{ url_for('main_bp.billing') }}" class="nav-link {{ 'active' if active_page == 'main_bp.billing' }}">
+                            <a href="{{ url_for('main_bp.billing') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'main_bp.billing' }}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V5a2 2 0 00-2-2H6a2 2 0 00-2-2v12a2 2 0 002 2z"/></svg>
                                 Subscription
                             </a>
-                            <a href="{{ url_for('main_bp.settings') }}" class="nav-link {{ 'active' if active_page == 'main_bp.settings' }} {{ 'locked' if not sub_active }}">
+                            <a href="{{ url_for('main_bp.settings') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'main_bp.settings' }} {{ 'locked' if not sub_active }}">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
                                 Business Settings {% if not sub_active %}<span class="ml-auto text-xs">🔒</span>{% endif %}
                             </a>
                         {% endif %}
-                        <a href="{{ url_for('main_bp.profile') }}" class="nav-link {{ 'active' if active_page == 'main_bp.profile' }}">
+                        <a href="{{ url_for('main_bp.profile') }}" preload="mouseover" class="nav-link {{ 'active' if active_page == 'main_bp.profile' }}">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                             My Profile
                         </a>
@@ -341,7 +345,6 @@
             <div id="page-content" class="flex-grow max-w-7xl mx-auto p-4 md:p-10 w-full transition-opacity duration-300">
                 {% block content %}{% endblock %}
             </div>
-            
             {% include 'includes/_footer.html' %}
         </main>
     </div>
@@ -522,22 +525,15 @@
 
         document.addEventListener("htmx:afterOnLoad", (evt) => {
             window.mapRegistry.killAll();
-            
-            // 1. Map Initializers (Tracking & Picker)
             if (document.getElementById('picker-map') && typeof initMap === "function") initMap();
             if (document.getElementById('fleet-map-container') && typeof initFleetMap === "function") initFleetMap();
-            
-            // 2. Web Orders Initializer
             if (document.getElementById('web-orders-container')) {
                 if (typeof initWebOrders === "function") initWebOrders();
                 else htmx.trigger('#web-orders-container', 'load');
             }
-            
-            // 3. Dispatch & History List Initializer
             if (document.getElementById('dispatch-list-container')) {
                 htmx.trigger('#dispatch-list-container', 'load');
             }
-
             const progress = document.getElementById('spa-progress');
             if (progress) {
                 progress.style.width = '100%';
@@ -549,21 +545,16 @@
                 const root = document.querySelector('[x-data]');
                 if (window.Alpine && root) { Alpine.$data(root).orgLogo = newLogo; }
             }
-            
-            // 4. Force Alpine to re-scan newly swapped HTML content
             if (window.Alpine) { window.Alpine.discover(); }
         });
 
-        // HANDLE TARGET MISSING ERRORS (Prevent Blank Page)
         document.addEventListener("htmx:beforeSwap", (evt) => {
             if (evt.detail.xhr.status === 200 && !evt.detail.target.id) {
-                // If for some reason HTMX loses the target, force it to page-content
                 evt.detail.shouldSwap = true;
                 evt.detail.target = htmx.find("#page-content");
             }
         });
 
-        // LIFECYCLE
         document.addEventListener('DOMContentLoaded', () => {
             displayFlashes();
             initAlertDismissal();
@@ -571,6 +562,7 @@
             SyncManager.pushLocalDataToServer();
             SyncManager.refreshCaches();
         });
+
         window.addEventListener('online', () => SyncManager.pushLocalDataToServer());
         setInterval(updatePendingCount, 5000);
 
