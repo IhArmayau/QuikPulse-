@@ -1,10 +1,9 @@
 {% extends "base_external.html" %}
+
 {% block content %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-<link rel="stylesheet" href="{{ url_for('static', filename='css/all.min.css') }}" />
 <link rel="stylesheet" href="{{ url_for('static', filename='css/animate.min.css') if animate_local else 'https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css' }}" />
 
 <style>
@@ -137,11 +136,11 @@
             {% for product in products %}
             {% set approved_reviews = product.reviews | selectattr('is_approved', 'equalto', True) | list %}
             {% set avg_r = (approved_reviews | sum(attribute='rating') / approved_reviews | length) | round(1) if approved_reviews | length > 0 else 0 %}
-            <div class="ecom-card product-node animate__animated animate__fadeIn" 
-                    data-name="{{ product.name|lower }}"
-                    data-category="{{ (product.category or 'General')|lower }}"
-                    data-top="{{ 'true' if product.id in top_ids else 'false' }}"
-                    data-new="{{ 'true' if product.id in new_ids else 'false' }}">
+            <div class="ecom-card product-node animate__animated animate__fadeIn"
+                data-name="{{ product.name|lower }}"
+                data-category="{{ (product.category or 'General')|lower }}"
+                data-top="{{ 'true' if product.id in top_ids else 'false' }}"
+                data-new="{{ 'true' if product.id in new_ids else 'false' }}">
                 <div class="image-container">
                     {% if product.id in top_ids %}<div class="ribbon ribbon-hot">Bestseller</div>
                     {% elif product.id in new_ids %}<div class="ribbon ribbon-new">New</div>{% endif %}
@@ -385,10 +384,7 @@
     });
 
     function getSeededViewers(productId) {
-        let hash = 0;
-        for (let i = 0; i < productId.length; i++) {
-            hash = productId.charCodeAt(i) + ((hash << 5) - hash);
-        }
+        let hash = 0; for (let i = 0; i < productId.length; i++) { hash = productId.charCodeAt(i) + ((hash << 5) - hash); }
         let base = Math.abs(hash % 20) + 8;
         const hour = new Date().getHours();
         if (hour >= 0 && hour <= 6) { base = Math.max(1, Math.floor(base * 0.2)); }
@@ -407,15 +403,11 @@
 
     function animateLiveViewers() {
         document.querySelectorAll('.live-viewer-tag').forEach(tag => {
-            const numEl = tag.querySelector('.v-num');
-            if(!numEl) return;
+            const numEl = tag.querySelector('.v-num'); if(!numEl) return;
             let current = parseInt(numEl.innerText);
             let rand = Math.random();
-            let change = 0;
-            if (rand > 0.85) change = 1;
-            else if (rand < 0.15) change = -1;
-            let next = Math.max(2, Math.min(50, current + change));
-            numEl.innerText = next;
+            let change = rand > 0.85 ? 1 : (rand < 0.15 ? -1 : 0);
+            numEl.innerText = Math.max(2, Math.min(50, current + change));
         });
     }
 
@@ -426,13 +418,8 @@
             let text = descEl.innerText.trim();
             text = text.replace(/you have a href.*?(?=[\s.]|$)/gi, '');
             descEl.innerText = text;
-            if (text.length > 180) {
-                btn.style.display = 'inline-flex';
-                descEl.classList.add('shop-desc-text');
-            } else {
-                btn.style.display = 'none';
-                descEl.classList.remove('shop-desc-text');
-            }
+            if (text.length > 180) { btn.style.display = 'inline-flex'; descEl.classList.add('shop-desc-text'); }
+            else { btn.style.display = 'none'; descEl.classList.remove('shop-desc-text'); }
         }
     }
 
@@ -440,35 +427,23 @@
         const desc = document.getElementById('main-shop-desc');
         const btn = document.getElementById('desc-toggle-btn');
         const isExpanded = desc.classList.toggle('expanded');
-        btn.innerHTML = isExpanded ?
-            `<span>Show Less</span> <i class="fas fa-chevron-up text-[8px]"></i>` :
-            `<span>Read More</span> <i class="fas fa-chevron-down text-[8px]"></i>`;
+        btn.innerHTML = isExpanded ? `<span>Show Less</span> <i class="fas fa-chevron-up text-[8px]"></i>` : `<span>Read More</span> <i class="fas fa-chevron-down text-[8px]"></i>`;
     }
 
     function addToCart(id, name, price, stock, quiet = false) {
         const stockInt = parseInt(stock);
-        if (stockInt <= 0) {
-            Swal.fire({ title: 'Sold Out', text: 'This item is currently unavailable.', icon: 'error' });
-            return;
-        }
+        if (stockInt <= 0) { Swal.fire({ title: 'Sold Out', text: 'This item is currently unavailable.', icon: 'error' }); return; }
         const item = basket.find(x => x.id === id);
         if (item) {
             if (item.qty < stockInt) { item.qty++; }
-            else {
-                Swal.fire({ title: 'Limit Reached', text: 'No more stock available for this item.', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-                return;
-            }
+            else { Swal.fire({ title: 'Limit Reached', text: 'No more stock available.', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
         }
         else { basket.push({ id, name, price: parseFloat(price), qty: 1, stock: stockInt }); }
         updateUI();
         if(!quiet) Swal.fire({ title: 'Added to Bag', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
     }
 
-    function quickBuy(id, name, price, stock) {
-        if(parseInt(stock) <= 0) return;
-        addToCart(id, name, price, stock, true);
-        toggleCart();
-    }
+    function quickBuy(id, name, price, stock) { if(parseInt(stock) <= 0) return; addToCart(id, name, price, stock, true); toggleCart(); }
 
     function openGallery(name, price, stock, id, images, description) {
         currentProductData = { name, price, id, stock: parseInt(stock) };
@@ -477,347 +452,153 @@
         document.getElementById('lightbox-full-desc').innerText = description;
         const fomoTag = document.getElementById('lightbox-fomo-tag');
         const addBtn = document.getElementById('lightbox-add-btn');
+
         if (currentProductData.stock <= 0) {
             fomoTag.innerHTML = `<span class="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-100 px-3 py-1 rounded-full">Temporarily Out of Stock</span>`;
-            addBtn.innerText = "Sold Out";
-            addBtn.disabled = true;
-            addBtn.className = "w-full bg-slate-200 text-slate-400 h-14 rounded-2xl font-black text-[11px] uppercase cursor-not-allowed";
+            addBtn.innerText = "Sold Out"; addBtn.disabled = true; addBtn.className = "w-full bg-slate-200 text-slate-400 h-14 rounded-2xl font-black text-[11px] uppercase cursor-not-allowed";
         } else {
-            addBtn.disabled = false;
-            addBtn.className = "w-full bg-slate-900 text-white h-14 rounded-2xl font-black text-[11px] uppercase";
-            addBtn.innerText = "Add to Bag";
-            addBtn.onclick = () => { addToCart(id, name, price, stock); closeGallery(); };
-            if (currentProductData.stock < 6) {
-                fomoTag.innerHTML = `<span class="text-[10px] font-black text-red-600 uppercase tracking-widest bg-red-50 px-3 py-1 rounded-full fomo-pulse">Hurry! Only ${currentProductData.stock} pieces left</span>`;
-            } else {
-                const viewers = getSeededViewers(id);
-                fomoTag.innerHTML = `<span class="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full"><i class="fas fa-eye"></i> <span class="v-num">${viewers}</span> people viewing</span>`;
-            }
+            addBtn.disabled = false; addBtn.className = "w-full bg-slate-900 text-white h-14 rounded-2xl font-black text-[11px] uppercase";
+            addBtn.innerText = "Add to Bag"; addBtn.onclick = () => { addToCart(id, name, price, stock); closeGallery(); };
+            if (currentProductData.stock < 6) { fomoTag.innerHTML = `<span class="text-[10px] font-black text-red-600 uppercase tracking-widest bg-red-50 px-3 py-1 rounded-full fomo-pulse">Hurry! Only ${currentProductData.stock} left</span>`; }
+            else { fomoTag.innerHTML = `<span class="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-3 py-1 rounded-full"><i class="fas fa-eye"></i> <span class="v-num">${getSeededViewers(id)}</span> viewing</span>`; }
         }
-        const thumbStrip = document.getElementById('thumb-strip');
-        thumbStrip.innerHTML = currentGallery.map((img, idx) => `
-            <div onclick="updateMainImage(${idx})" class="thumb-item w-16 h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === 0 ? 'border-indigo-500 scale-110' : 'opacity-50'}">
-                <img src="${img}" class="w-full h-full object-cover">
-            </div>`).join('');
-        updateMainImage(0);
-        loadReviews(id);
-        document.getElementById('lightbox').classList.replace('hidden', 'flex');
-        document.body.style.overflow = 'hidden';
+        document.getElementById('thumb-strip').innerHTML = currentGallery.map((img, idx) => `<div onclick="updateMainImage(${idx})" class="thumb-item w-16 h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${idx === 0 ? 'border-indigo-500 scale-110' : 'opacity-50'}"><img src="${img}" class="w-full h-full object-cover"></div>`).join('');
+        updateMainImage(0); loadReviews(id);
+        document.getElementById('lightbox').classList.replace('hidden', 'flex'); document.body.style.overflow = 'hidden';
     }
 
     function setupZoomSystem() {
-        const container = document.getElementById('zoom-container');
-        const img = document.getElementById('lightbox-img');
+        const container = document.getElementById('zoom-container'); const img = document.getElementById('lightbox-img');
         let isTouching = false;
         container.onmousemove = (e) => {
             if (window.innerWidth > 768) {
                 const rect = container.getBoundingClientRect();
-                const x = ((e.clientX - rect.left) / rect.width) * 100;
-                const y = ((e.clientY - rect.top) / rect.height) * 100;
-                img.style.transformOrigin = `${x}% ${y}%`;
-                img.style.transform = "scale(2.5)";
-                container.classList.add('is-zoomed');
+                img.style.transformOrigin = `${((e.clientX - rect.left) / rect.width) * 100}% ${((e.clientY - rect.top) / rect.height) * 100}%`;
+                img.style.transform = "scale(2.5)"; container.classList.add('is-zoomed');
             }
         };
-        container.onmouseleave = () => { if (window.innerWidth > 768) resetZoom(); };
+        container.onmouseleave = () => { if (window.innerWidth > 768) { img.style.transform = "scale(1)"; container.classList.remove('is-zoomed'); } };
         container.ontouchstart = (e) => { if (window.innerWidth <= 768) { isTouching = true; img.style.transform = "scale(2)"; } };
         container.ontouchmove = (e) => {
             if (isTouching && window.innerWidth <= 768) {
-                const touch = e.touches[0];
-                const rect = container.getBoundingClientRect();
-                const x = ((touch.clientX - rect.left) / rect.width) * 100;
-                const y = ((touch.clientY - rect.top) / rect.height) * 100;
-                const clampX = Math.max(0, Math.min(100, x));
-                const clampY = Math.max(0, Math.min(100, y));
-                img.style.transformOrigin = `${clampX}% ${clampY}%`;
+                const touch = e.touches[0]; const rect = container.getBoundingClientRect();
+                img.style.transformOrigin = `${Math.max(0, Math.min(100, ((touch.clientX - rect.left) / rect.width) * 100))}% ${Math.max(0, Math.min(100, ((touch.clientY - rect.top) / rect.height) * 100))}%`;
                 e.preventDefault();
             }
         };
-        container.ontouchend = () => { if (window.innerWidth <= 768) { isTouching = false; resetZoom(); } };
-        function resetZoom() { if(img) { img.style.transform = "scale(1)"; img.style.transformOrigin = "center center"; } if(container) container.classList.remove('is-zoomed'); }
-    }
-
-    function scrollToSection(id) {
-        const el = document.getElementById(id);
-        if(el) el.scrollIntoView({ behavior: 'smooth' });
+        container.ontouchend = () => { isTouching = false; img.style.transform = "scale(1)"; };
     }
 
     function setupCategories() {
-        const container = document.getElementById('categoryContainer');
-        const nodes = document.querySelectorAll('.product-node');
-        const categories = new Set();
+        const container = document.getElementById('categoryContainer'); const nodes = document.querySelectorAll('.product-node'); const categories = new Set();
         nodes.forEach(n => { const c = n.getAttribute('data-category'); if(c && c !== 'general') categories.add(c); });
         categories.forEach(cat => {
-            const pill = document.createElement('div');
-            pill.className = 'category-pill';
-            pill.innerText = cat.charAt(0).toUpperCase() + cat.slice(1);
-            pill.onclick = (e) => filterCategory(cat, e.target);
-            container.appendChild(pill);
+            const pill = document.createElement('div'); pill.className = 'category-pill'; pill.innerText = cat.charAt(0).toUpperCase() + cat.slice(1);
+            pill.onclick = (e) => filterCategory(cat, e.target); container.appendChild(pill);
         });
-    }
-
-    function setupCountdown() {
-        function updateTimer() {
-            const now = new Date();
-            const tomorrow = new Date();
-            tomorrow.setHours(24, 0, 0, 0);
-            const diff = tomorrow - now;
-            const h = Math.floor(diff / 3600000).toString().padStart(2, '0');
-            const m = Math.floor((diff % 3600000) / 60000).toString().padStart(2, '0');
-            const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
-            const el = document.getElementById('countdown-timer');
-            if(el) el.innerText = `${h}:${m}:${s}`;
-        }
-        setInterval(updateTimer, 1000); updateTimer();
     }
 
     function filterCategory(type, element) {
-        document.querySelectorAll('.category-pill').forEach(p => p.classList.remove('active'));
-        element.classList.add('active');
-        const nodes = document.querySelectorAll('.product-node');
-        let visibleCount = 0;
+        document.querySelectorAll('.category-pill').forEach(p => p.classList.remove('active')); element.classList.add('active');
+        const nodes = document.querySelectorAll('.product-node'); let visibleCount = 0;
         nodes.forEach(node => {
-            const nTop = node.getAttribute('data-top') === 'true';
-            const nNew = node.getAttribute('data-new') === 'true';
-            const nCat = node.getAttribute('data-category');
+            const nTop = node.getAttribute('data-top') === 'true'; const nNew = node.getAttribute('data-new') === 'true'; const nCat = node.getAttribute('data-category');
             let show = (type === 'all' || (type === 'top' && nTop) || (type === 'new' && nNew) || (nCat === type));
-            if(show) { node.style.display = 'flex'; visibleCount++; } else { node.style.display = 'none'; }
+            node.style.display = show ? 'flex' : 'none'; if(show) visibleCount++;
         });
         document.getElementById('product-count').innerText = visibleCount;
         const sectionTitle = document.getElementById('section-title');
-        if(type === 'top') sectionTitle.innerText = 'Top Rated Products';
-        else if(type === 'new') sectionTitle.innerText = 'Just In';
-        else if(type === 'all') sectionTitle.innerText = 'Latest Arrivals';
-        else sectionTitle.innerText = type.charAt(0).toUpperCase() + type.slice(1);
+        sectionTitle.innerText = type === 'top' ? 'Top Rated' : (type === 'new' ? 'Just In' : (type === 'all' ? 'Latest Arrivals' : type.charAt(0).toUpperCase() + type.slice(1)));
     }
 
     function updateUI() {
-        const list = document.getElementById('cart-list');
-        const formContainer = document.getElementById('orderFormContainer');
-        const subtotal = basket.reduce((acc, item) => acc + (item.price * item.qty), 0);
-        const units = basket.reduce((acc, item) => acc + item.qty, 0);
-        if (basket.length === 0) {
-            list.innerHTML = `<div class="text-center py-20"><p class="text-[10px] font-black uppercase text-slate-400">Empty bag</p></div>`;
-            formContainer.style.display = 'none';
-        } else {
-            list.innerHTML = basket.map((item, i) => `
-                <div class="flex items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100">
-                    <div class="flex-1 min-w-0"><p class="text-xs font-black uppercase">${item.name}</p><p class="text-xs font-bold text-indigo-600">₦${item.price.toLocaleString()}</p></div>
-                    <div class="flex items-center bg-slate-100 rounded-xl p-1">
-                        <button onclick="changeQty(${i}, -1)" class="w-8 h-8 font-black">-</button>
-                        <span class="w-10 text-center text-xs font-black">${item.qty}</span>
-                        <button onclick="changeQty(${i}, 1)" class="w-8 h-8 font-black">+</button>
-                    </div>
-                </div>`).join('');
-            formContainer.style.display = 'block';
+        const list = document.getElementById('cart-list'); const subtotal = basket.reduce((acc, item) => acc + (item.price * item.qty), 0); const units = basket.reduce((acc, item) => acc + item.qty, 0);
+        if (basket.length === 0) { list.innerHTML = `<div class="text-center py-20"><p class="text-[10px] font-black uppercase text-slate-400">Empty bag</p></div>`; document.getElementById('orderFormContainer').style.display = 'none'; }
+        else {
+            list.innerHTML = basket.map((item, i) => `<div class="flex items-center gap-4 bg-white p-5 rounded-3xl border border-slate-100"><div class="flex-1 min-w-0"><p class="text-xs font-black uppercase">${item.name}</p><p class="text-xs font-bold text-indigo-600">₦${item.price.toLocaleString()}</p></div><div class="flex items-center bg-slate-100 rounded-xl p-1"><button onclick="changeQty(${i}, -1)" class="w-8 h-8 font-black">-</button><span class="w-10 text-center text-xs font-black">${item.qty}</span><button onclick="changeQty(${i}, 1)" class="w-8 h-8 font-black">+</button></div></div>`).join('');
+            document.getElementById('orderFormContainer').style.display = 'block';
         }
-        document.getElementById('nav-cart-count').innerText = units;
-        document.getElementById('nav-cart-count').classList.toggle('hidden', units === 0);
-        const floatBadge = document.getElementById('float-count-badge');
-        if(floatBadge) floatBadge.innerText = units;
-        document.getElementById('float-total-price').innerText = '₦' + subtotal.toLocaleString();
-        document.getElementById('grand-total').innerText = '₦' + subtotal.toLocaleString();
-        document.getElementById('floating-cart').classList.toggle('hidden', units === 0);
+        document.getElementById('nav-cart-count').innerText = units; document.getElementById('nav-cart-count').classList.toggle('hidden', units === 0);
+        document.getElementById('float-count-badge').innerText = units; document.getElementById('float-total-price').innerText = '₦' + subtotal.toLocaleString();
+        document.getElementById('grand-total').innerText = '₦' + subtotal.toLocaleString(); document.getElementById('floating-cart').classList.toggle('hidden', units === 0);
     }
 
     function changeQty(idx, d) {
-        if (d > 0 && basket[idx].qty >= basket[idx].stock) {
-            Swal.fire({ title: 'Limit Reached', text: 'No more stock available.', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
-            return;
-        }
-        basket[idx].qty += d; if (basket[idx].qty <= 0) basket.splice(idx, 1);
-        updateUI();
+        if (d > 0 && basket[idx].qty >= basket[idx].stock) { Swal.fire({ title: 'Limit Reached', icon: 'warning', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 }); return; }
+        basket[idx].qty += d; if (basket[idx].qty <= 0) basket.splice(idx, 1); updateUI();
     }
 
     function toggleCart() {
-        const m = document.getElementById('checkoutModal');
-        const p = document.getElementById('modalPanel');
+        const m = document.getElementById('checkoutModal'); const p = document.getElementById('modalPanel');
         if (m.classList.contains('hidden')) { m.classList.remove('hidden'); setTimeout(() => p.classList.remove('translate-x-full'), 10); }
         else { p.classList.add('translate-x-full'); setTimeout(() => m.classList.add('hidden'), 500); }
     }
 
     function updateMainImage(idx) {
-        currentIdx = idx;
-        document.getElementById('lightbox-img').src = currentGallery[idx];
-        document.getElementById('image-counter').innerText = `PHOTO ${idx + 1} / ${currentGallery.length}`;
-        document.querySelectorAll('.thumb-item').forEach((item, i) => {
-            item.classList.toggle('border-indigo-500', i === idx);
-            item.classList.toggle('scale-110', i === idx);
-            item.classList.toggle('opacity-50', i !== idx);
-        });
+        currentIdx = idx; document.getElementById('lightbox-img').src = currentGallery[idx]; document.getElementById('image-counter').innerText = `PHOTO ${idx + 1} / ${currentGallery.length}`;
+        document.querySelectorAll('.thumb-item').forEach((item, i) => { item.classList.toggle('border-indigo-500', i === idx); item.classList.toggle('scale-110', i === idx); item.classList.toggle('opacity-50', i !== idx); });
     }
 
-    function changeSlide(d) { let n = (currentIdx + d + currentGallery.length) % currentGallery.length; updateMainImage(n); }
-
-    function closeGallery() {
-        document.getElementById('lightbox').classList.replace('flex', 'hidden');
-        document.body.style.overflow = 'auto';
-    }
+    function changeSlide(d) { updateMainImage((currentIdx + d + currentGallery.length) % currentGallery.length); }
+    function closeGallery() { document.getElementById('lightbox').classList.replace('flex', 'hidden'); document.body.style.overflow = 'auto'; }
 
     function setupReviewStars() {
         const stars = document.querySelectorAll('#input-stars i');
-        stars.forEach(star => star.addEventListener('click', () => {
-            selectedReviewRating = parseInt(star.getAttribute('data-val'));
-            stars.forEach((s, idx) => s.classList.toggle('active', idx < selectedReviewRating));
-        }));
+        stars.forEach(star => star.addEventListener('click', () => { selectedReviewRating = parseInt(star.getAttribute('data-val')); stars.forEach((s, idx) => s.classList.toggle('active', idx < selectedReviewRating)); }));
     }
 
     async function loadReviews(productId) {
-        const list = document.getElementById('reviews-list');
-        const avgVal = document.getElementById('avg-rating-value');
-        const totalCount = document.getElementById('total-reviews-count');
-        const starHeader = document.getElementById('avg-rating-stars');
         try {
-            const res = await fetch(`/s/{{ org.slug }}/reviews/${productId}`);
-            const data = await res.json();
-            avgVal.innerText = (data.average || 0).toFixed(1);
-            totalCount.innerText = `${data.reviews ? data.reviews.length : 0} Reviews`;
-            const roundedAvg = Math.round(data.average || 0);
-            starHeader.innerHTML = Array(5).fill(0).map((_, i) =>
-                `<i class="fas fa-star ${i < roundedAvg ? 'text-yellow-400' : 'text-slate-100'}"></i>`
-            ).join('');
-            if (!data.reviews || data.reviews.length === 0) {
-                list.innerHTML = '<p class="text-xs text-slate-400 italic">No verified reviews yet.</p>';
-            }
-            else {
-                list.innerHTML = data.reviews.map(rev => `
-                    <div class="review-card">
-                        <div class="flex justify-between items-start mb-2">
-                            <div><h5 class="text-[11px] font-black uppercase">${rev.customer} <span class="verified-badge">Verified Buyer</span></h5>
-                                <div class="flex gap-0.5 mt-1">${Array(5).fill(0).map((_, i) => `<i class="fas fa-star text-[8px] ${i < rev.rating ? 'text-yellow-400' : 'text-slate-100'}"></i>`).join('')}</div>
-                            </div>
-                            <span class="text-[9px] font-bold text-slate-300">${rev.date}</span>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed">${rev.comment}</p>
-                    </div>`).join('');
-            }
+            const res = await fetch(`/s/{{ org.slug }}/reviews/${productId}`); const data = await res.json();
+            document.getElementById('avg-rating-value').innerText = (data.average || 0).toFixed(1);
+            document.getElementById('total-reviews-count').innerText = `${data.reviews ? data.reviews.length : 0} Reviews`;
+            const rAvg = Math.round(data.average || 0);
+            document.getElementById('avg-rating-stars').innerHTML = Array(5).fill(0).map((_, i) => `<i class="fas fa-star ${i < rAvg ? 'text-yellow-400' : 'text-slate-100'}"></i>`).join('');
+            document.getElementById('reviews-list').innerHTML = (!data.reviews || data.reviews.length === 0) ? '<p class="text-xs text-slate-400 italic">No verified reviews yet.</p>' : data.reviews.map(rev => `<div class="review-card"><div class="flex justify-between items-start mb-2"><div><h5 class="text-[11px] font-black uppercase">${rev.customer} <span class="verified-badge">Verified Buyer</span></h5><div class="flex gap-0.5 mt-1">${Array(5).fill(0).map((_, i) => `<i class="fas fa-star text-[8px] ${i < rev.rating ? 'text-yellow-400' : 'text-slate-100'}"></i>`).join('')}</div></div><span class="text-[9px] font-bold text-slate-300">${rev.date}</span></div><p class="text-xs text-slate-500 leading-relaxed">${rev.comment}</p></div>`).join('');
         } catch (e) { console.error(e); }
     }
 
     async function submitReview() {
-        const name = document.getElementById('rev_name').value;
-        const phone = document.getElementById('rev_phone').value;
-        const comment = document.getElementById('rev_comment').value;
-        const btn = document.getElementById('rev-submit-btn');
-        if (!name || !phone || !comment || selectedReviewRating === 0) {
-            Swal.fire('Wait', 'Please fill all fields and select a rating.', 'warning');
-            return;
-        }
-        btn.disabled = true;
-        btn.innerText = 'Verifying Purchase...';
+        const n = document.getElementById('rev_name').value; const p = document.getElementById('rev_phone').value; const c = document.getElementById('rev_comment').value;
+        if (!n || !p || !c || selectedReviewRating === 0) { Swal.fire('Wait', 'Fill all fields.', 'warning'); return; }
+        const btn = document.getElementById('rev-submit-btn'); btn.disabled = true; btn.innerText = 'Verifying...';
         try {
-            const res = await fetch(`/s/{{ org.slug }}/reviews/submit`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    product_id: currentProductData.id,
-                    name,
-                    phone,
-                    rating: selectedReviewRating,
-                    comment
-                })
-            });
-            const result = await res.json();
-            if (result.success) {
-                Swal.fire('Verified!', result.message, 'success');
-                toggleReviewForm();
-                loadReviews(currentProductData.id);
-            } else {
-                Swal.fire('Not Verified', result.message, 'error');
-            }
-        } catch (e) {
-            Swal.fire('Error', 'Verification failed. Please try again.', 'error');
-        } finally {
-            btn.disabled = false;
-            btn.innerText = 'Post Verified Review';
-        }
+            const res = await fetch(`/s/{{ org.slug }}/reviews/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product_id: currentProductData.id, name: n, phone: p, rating: selectedReviewRating, comment: c }) });
+            const result = await res.json(); if (result.success) { Swal.fire('Verified!', result.message, 'success'); toggleReviewForm(); loadReviews(currentProductData.id); } else { Swal.fire('Error', result.message, 'error'); }
+        } catch (e) { Swal.fire('Error', 'Failed. Try again.', 'error'); } finally { btn.disabled = false; btn.innerText = 'Post Verified Review'; }
     }
 
     async function generateReferral() {
-        const phone = document.getElementById('partnerPhone').value;
-        const btn = document.getElementById('generateBtn');
-        if (!phone) { Swal.fire('Error', 'Enter WhatsApp number.', 'error'); return; }
-        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        const phone = document.getElementById('partnerPhone').value; if (!phone) { Swal.fire('Error', 'Enter WhatsApp.', 'error'); return; }
+        const btn = document.getElementById('generateBtn'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         try {
-            const res = await fetch(`/s/{{ org.slug }}/partner-stats?phone=${phone}`);
-            const data = await res.json();
-            updatePartnerUI(phone, data.count || 0);
-            document.getElementById('referralUrl').value = `${window.location.origin}${window.location.pathname}?ref=${phone}`;
-            document.getElementById('referralResult').classList.remove('hidden');
+            const res = await fetch(`/s/{{ org.slug }}/partner-stats?phone=${phone}`); const data = await res.json();
+            updatePartnerUI(phone, data.count || 0); document.getElementById('referralUrl').value = `${window.location.origin}${window.location.pathname}?ref=${phone}`; document.getElementById('referralResult').classList.remove('hidden');
         } catch (e) { console.error(e); } finally { btn.disabled = false; btn.innerText = 'Get My Link'; }
     }
 
     function updatePartnerUI(phone, count = 0) {
-        const el = document.getElementById('hero-partner-stats');
-        if(el) {
-            el.classList.remove('hidden');
-            document.getElementById('hero-ref-phone').innerText = phone;
-            document.getElementById('hero-referral-count').innerText = count;
-            document.getElementById('hero-progress-bar').style.width = Math.min((count/10)*100, 100) + '%';
-        }
+        const el = document.getElementById('hero-partner-stats'); if(el) { el.classList.remove('hidden'); document.getElementById('hero-ref-phone').innerText = phone; document.getElementById('hero-referral-count').innerText = count; document.getElementById('hero-progress-bar').style.width = Math.min((count/10)*100, 100) + '%'; }
     }
 
     function copyReferral() { const el = document.getElementById("referralUrl"); el.select(); navigator.clipboard.writeText(el.value); Swal.fire({ title: 'Copied!', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); }
-
-    function shareProduct() {
-        const text = `Check this out on {{ org.name }}: ${currentProductData.name}\n${window.location.href}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-    }
+    function shareProduct() { window.open(`https://wa.me/?text=${encodeURIComponent(`Check this out on {{ org.name }}: ${currentProductData.name}\n${window.location.href}`)}`, '_blank'); }
 
     async function submitOrder() {
-        const name = document.getElementById('cust_name').value.trim();
-        const phone = document.getElementById('cust_phone').value.trim();
-        const address = document.getElementById('cust_address').value.trim();
-        const btn = document.getElementById('submitBtn');
-        if (!name || !phone || !address) {
-            Swal.fire('Wait', 'Fill all fields.', 'warning');
-            return;
-        }
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
-        localStorage.setItem('quikflo_buyer_phone', phone);
-        let latitude = null;
-        let longitude = null;
-        if ("geolocation" in navigator) {
-            try {
-                const position = await new Promise((resolve, reject) => {
-                    navigator.geolocation.getCurrentPosition(resolve, reject, {
-                        enableHighAccuracy: true,
-                        timeout: 5000
-                    });
-                });
-                latitude = position.coords.latitude;
-                longitude = position.coords.longitude;
-            } catch (error) {
-                console.warn("Location capture skipped or denied.");
-            }
-        }
+        const n = document.getElementById('cust_name').value.trim(); const p = document.getElementById('cust_phone').value.trim(); const a = document.getElementById('cust_address').value.trim();
+        if (!n || !p || !a) { Swal.fire('Wait', 'Fill all fields.', 'warning'); return; }
+        const btn = document.getElementById('submitBtn'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+        localStorage.setItem('quikflo_buyer_phone', p);
+        let lat = null, lng = null;
+        if ("geolocation" in navigator) { try { const pos = await new Promise((res, rej) => { navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 5000 }); }); lat = pos.coords.latitude; lng = pos.coords.longitude; } catch (e) {} }
         try {
-            const response = await fetch("{{ url_for('storefront.place_order', slug=org.slug) }}", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name,
-                    phone,
-                    address,
-                    lat: latitude,
-                    lng: longitude,
-                    cart: basket,
-                    referral_id: localStorage.getItem('quikflo_referral_id')
-                })
-            });
-            const result = await response.json();
-            if (response.ok && result.success) {
-                window.location.href = `/s/{{ org.slug }}/track/${result.order_id}`;
-            } else {
-                throw new Error(result.message || "Server error");
-            }
-        } catch (e) {
-            Swal.fire('Error', e.message || 'Order failed.', 'error');
-            btn.disabled = false;
-            btn.innerText = 'Complete Order';
-        }
+            const res = await fetch("{{ url_for('storefront.place_order', slug=org.slug) }}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n, phone: p, address: a, lat, lng, cart: basket, referral_id: localStorage.getItem('quikflo_referral_id') }) });
+            const result = await res.json(); if (res.ok && result.success) { window.location.href = `/s/{{ org.slug }}/track/${result.order_id}`; } else { throw new Error(result.message || "Server error"); }
+        } catch (e) { Swal.fire('Error', e.message || 'Order failed.', 'error'); btn.disabled = false; btn.innerText = 'Complete Order'; }
     }
+
     function toggleReviewForm() { document.getElementById('review-form').classList.toggle('hidden'); }
+    function scrollToSection(id) { const el = document.getElementById(id); if(el) el.scrollIntoView({ behavior: 'smooth' }); }
+    function setupCountdown() { setInterval(() => { const now = new Date(); const tom = new Date(); tom.setHours(24, 0, 0, 0); const diff = tom - now; const h = Math.floor(diff / 3600000).toString().padStart(2, '0'); const m = Math.floor((diff % 3600000) / 60000).toString().padStart(2, '0'); const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0'); const el = document.getElementById('countdown-timer'); if(el) el.innerText = `${h}:${m}:${s}`; }, 1000); }
 </script>
 {% endblock %}
