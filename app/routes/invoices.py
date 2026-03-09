@@ -4,6 +4,7 @@ from app.models import db, Invoice, InvoiceItem, Product, Customer, StockLog, Or
 from app.utils.usage_guard import get_usage_stats
 from datetime import datetime, timezone, time, timedelta
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 import uuid, csv, io, json, os, qrcode, base64, requests
 import cloudinary.uploader
 
@@ -14,14 +15,21 @@ def is_htmx():
     return request.headers.get('HX-Request') == 'true'
 
 def get_receipt_context(invoice_id, is_public=False):
-    """Generates QR and Logo as Base64 for offline/PDF consistency."""
+    """Generates QR and Logo as Base64 for offline/PDF consistency with Eager Loading."""
     try:
-        if is_public:
-            invoice = Invoice.query.get_or_404(invoice_id)
-        else:
-            invoice = Invoice.query.filter_by(id=invoice_id, org_id=current_user.org_id).first_or_404()
+        # Optimized Query: One trip to fetch everything
+        query = Invoice.query.options(
+            joinedload(Invoice.items).joinedload(InvoiceItem.product),
+            joinedload(Invoice.customer),
+            joinedload(Invoice.organization)
+        )
         
-        org = Organization.query.get(invoice.org_id)
+        if is_public:
+            invoice = query.get_or_404(invoice_id)
+        else:
+            invoice = query.filter(Invoice.id == invoice_id, Invoice.org_id == current_user.org_id).first_or_404()
+        
+        org = invoice.organization
     except Exception as e:
         current_app.logger.error(f"Receipt Context Error: {e}")
         return {
@@ -87,11 +95,12 @@ def invoices():
     search_query = request.args.get('search', '').strip()
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
 
-    query = Invoice.query.filter(Invoice.org_id == current_user.org_id)
+    # Optimized Query: Eager load Customer for the list view
+    query = Invoice.query.options(joinedload(Invoice.customer)).filter(Invoice.org_id == current_user.org_id)
 
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
-
+    
     if search_query:
         query = query.outerjoin(Customer).filter(
             or_(Invoice.invoice_number.ilike(f"%{search_query}%"), Customer.name.ilike(f"%{search_query}%"))
@@ -114,23 +123,20 @@ def invoices():
         "now": datetime.now(timezone.utc),
         "search_query": search_query
     }
-
-    # FIX: Use pages/invoices.html instead of missing partial.
-    # The template handles slimming the layout via blank_layout.html on HTMX requests.
     return render_template("pages/invoices.html", **render_params)
 
 @invoices_bp.route("/export_csv/<int:branch_id>")
 @login_required
 def export_csv(branch_id):
-    query = Invoice.query.filter_by(org_id=current_user.org_id)
+    query = Invoice.query.options(joinedload(Invoice.customer)).filter_by(org_id=current_user.org_id)
     if branch_id and branch_id != 0:
         query = query.filter(Invoice.branch_id == branch_id)
-
+    
     invoices_list = query.order_by(Invoice.date.desc()).all()
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['Date', 'Invoice Number', 'Customer', 'Total (NGN)', 'Status', 'Payment Method'])
-
+    
     for inv in invoices_list:
         writer.writerow([
             inv.date.strftime('%Y-%m-%d %H:%M'),
@@ -146,7 +152,7 @@ def export_csv(branch_id):
     response.headers["Content-type"] = "text/csv"
     return response
 
-# --- ADD INVOICE (DUAL JSON/FORM SUPPORT) ---
+# --- ADD INVOICE ---
 @invoices_bp.route("/add", methods=["GET", "POST"])
 @login_required
 def add_invoice():
@@ -228,7 +234,6 @@ def add_invoice():
             new_invoice.total = subtotal_sum + tax_amount
             new_invoice.tax_amount = tax_amount
             new_invoice.tax_rate = tax_rate
-
             db.session.commit()
 
             if request.is_json:
@@ -326,8 +331,13 @@ def daily_summary():
     today = datetime.now(timezone.utc).date()
     start, end = datetime.combine(today, time.min, tzinfo=timezone.utc), datetime.combine(today, time.max, tzinfo=timezone.utc)
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
-
-    query = Invoice.query.filter(Invoice.org_id == current_user.org_id, Invoice.date >= start, Invoice.date <= end)
+    
+    # Eager load items and products to avoid secondary queries in the loop
+    query = Invoice.query.options(joinedload(Invoice.items).joinedload(InvoiceItem.product)).filter(
+        Invoice.org_id == current_user.org_id, 
+        Invoice.date >= start, 
+        Invoice.date <= end
+    )
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
 
@@ -347,7 +357,8 @@ def daily_summary():
 @login_required
 def debtors():
     branch_id = request.args.get('branch_id', type=int) if current_user.role == 'admin' else current_user.branch_id
-    query = Invoice.query.filter_by(org_id=current_user.org_id, status="Unpaid")
+    # Eager load Customer
+    query = Invoice.query.options(joinedload(Invoice.customer)).filter_by(org_id=current_user.org_id, status="Unpaid")
     if branch_id:
         query = query.filter(or_(Invoice.branch_id == branch_id, Invoice.branch_id == None))
     invoices_list = query.all()
