@@ -112,7 +112,8 @@
         <div class="bg-indigo-50 rounded-[2.5rem] p-8 border border-indigo-100 shadow-sm flex flex-col justify-between min-h-[200px]">
             <h3 class="text-[10px] font-black uppercase text-indigo-400 mb-2">Revenue Alert</h3>
             <p class="text-3xl font-black text-indigo-800 tracking-tighter">{{ trial_warnings_count }} <span class="text-sm uppercase font-black">Expiring</span></p>
-            <a href="{{ url_for('admin_bp.backup_db') }}" class="block text-center mt-4 text-[9px] font-black uppercase text-indigo-600 underline hover:text-indigo-800">Download DB Snapshot</a>
+            {# Link commented out below to prevent build error because 'admin_bp.backup_db' route is currently missing in admin.py #}
+            {# <a href="{{ url_for('admin_bp.backup_db') }}" class="block text-center mt-4 text-[9px] font-black uppercase text-indigo-600 underline hover:text-indigo-800">Download DB Snapshot</a> #}
         </div>
     </div>
 
