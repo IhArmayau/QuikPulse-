@@ -48,25 +48,9 @@ def login():
                     flash('Your organization access has been suspended by the system administrator.', 'danger')
                     return redirect(url_for('auth_bp.login'))
 
-                # 2. Subscription & Trial Check (Enforced for non-founders/staff)
-                if not user.is_founder:
-                    now = datetime.now(timezone.utc)
-                    if user.subscription_end:
-                        sub_end = user.subscription_end
-                        if sub_end.tzinfo is None:
-                            sub_end = sub_end.replace(tzinfo=timezone.utc)
-
-                        if now > sub_end:
-                            flash('Your 15-day trial or subscription has ended. Renew access to continue.', 'warning')
-                            return redirect(url_for('auth_bp.login'))
-                    else:
-                        # Fallback to creation-based trial logic
-                        created_date = user.created_at or now
-                        if created_date.tzinfo is None:
-                            created_date = created_date.replace(tzinfo=timezone.utc)
-                        if now > (created_date + timedelta(days=15)):
-                            flash('Your 15-day trial period has ended.', 'warning')
-                            return redirect(url_for('auth_bp.login'))
+                # 2. Subscription & Trial Check (Bypassed for Free Execution Mode)
+                # Date validations and limits are removed here to guarantee lifetime free access.
+                pass
 
             # Establish Session
             session.clear()
@@ -156,7 +140,7 @@ def register():
                 org_id=new_org.id,
                 role="admin",
                 is_founder=True,
-                is_verified=True, 
+                is_verified=True,
                 subscription_end=now + timedelta(days=15),
                 plan_name="Starter",
                 created_at=now
@@ -167,7 +151,7 @@ def register():
             # 3. Establish Session immediately
             login_user(new_user, remember=True)
             log_activity("Registration Success", target="New Node Initialized")
-            
+
             flash('Infrastructure initialized. Welcome to the Quikflo Network.', 'success')
             return redirect(url_for('main_bp.dashboard'))
 

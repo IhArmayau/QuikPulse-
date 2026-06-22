@@ -29,7 +29,7 @@ def get_usage_stats(org_id, metric_name=None):
 
 def check_usage(org, feature_name):
     plan = getattr(org, "plan", None)
-    
+
     # Logic to fetch from Plan model first, then fallback to Org columns
     config = {
         "invoice_limit": (Invoice, getattr(plan, 'invoice_limit', getattr(org, 'max_invoices', 100))),
@@ -40,52 +40,38 @@ def check_usage(org, feature_name):
         "branches": (Branch, getattr(plan, 'max_branches', getattr(org, 'max_branches', 1))),
         "users": (User, getattr(plan, 'staff_limit', getattr(org, 'max_staff', 2)))
     }
-    
+
     if feature_name not in config:
         return False, 0, 0
-        
-    model, limit = config[feature_name]
-    
-    # FIX: Increased threshold to 10M so 99,999 doesn't show as Unlimited
-    if limit >= 10000000: 
-        return False, 0, 10000000
 
-    # Monthly Reset Logic for Invoices and Deliveries
+    model, limit = config[feature_name]
+
+    # Monthly Reset Logic for Invoices and Deliveries (Preserved for database metrics)
     if feature_name in ["invoice_limit", "invoices_per_month", "deliveries_per_month"]:
         now = datetime.now(timezone.utc)
         start_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        
+
         # Determine the correct date column to filter by
         if "invoice" in feature_name:
             date_col = Invoice.date
         else:
             # Matches Delivery.created_at as per your model
             date_col = Delivery.created_at
-            
+
         current_count = model.query.filter(model.org_id == org.id, date_col >= start_of_month).count()
-        
+
     elif feature_name == "users":
         current_count = model.query.filter_by(org_id=org.id, is_active=True).count()
     else:
         current_count = model.query.filter_by(org_id=org.id).count()
 
-    return current_count >= limit, current_count, limit
+    # FORCE FREE BYPASS: Limits are never hit, limit reporting set to high ceiling
+    return False, current_count, 10000000
 
 def check_permission(feature_name):
     """Checks for boolean permissions (like branding) SILENTLY."""
-    from flask_login import current_user
-    org = getattr(current_user, "organization", None)
-    if not org:
-        return False
-
-    allowed = False
-    if org.plan:
-        allowed = getattr(org.plan, feature_name, False)
-    else:
-        col_name = f"has_{feature_name}_access" if not feature_name.startswith('has') else feature_name
-        allowed = getattr(org, col_name, False)
-
-    return allowed
+    # FORCE FREE BYPASS: Grant access to all platform features unconditionally
+    return True
 
 def guard_access(feature_name, redirect_to="main_bp.dashboard"):
     from flask_login import current_user
@@ -100,7 +86,7 @@ def guard_access(feature_name, redirect_to="main_bp.dashboard"):
         return None
 
     if has_request_context(): return perform_check()
-    
+
     def decorator(f):
         from flask import wraps
         @wraps(f)
