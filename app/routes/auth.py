@@ -132,15 +132,15 @@ def register():
             db.session.add(new_org)
             db.session.flush()
 
-            # 2. Create Admin User (Founder) - Auto-verified for instant access
+            # 2. Create Admin User (Tenant Admin, NOT Global Founder)
             new_user = User(
                 username=username,
                 email=email,
                 password=generate_password_hash(password),
                 org_id=new_org.id,
                 role="admin",
-                is_founder=True,
-                is_verified=True,
+                is_founder=False,  # Changed to False so they do not see the global founder panel
+                is_verified=True,  # Instant access, no confirmation email needed
                 subscription_end=now + timedelta(days=15),
                 plan_name="Starter",
                 created_at=now
