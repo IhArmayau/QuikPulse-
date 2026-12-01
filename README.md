@@ -6,10 +6,10 @@ QuikFlo is a PWA for Nigerian businesses - sales, invoices, receipts, inventory 
 Live: https://quikflo.onrender.com
 
 ## 📸 Screenshots
-![Home](screenshots/home.jpg)
-![Dashboard](screenshots/dashboard.jpg)
-![Ledger](screenshots/ledger.jpg)
-![Warehouse](screenshots/warehouse.jpg)
+![Home](home.jpg)
+![Dashboard](dashboard.jpg)
+![Ledger](ledger.jpg)
+![Warehouse](warehouse.jpg)
 
 ## ✨ Features
 - Dashboard, Invoices, Receipts, Warehouse, Business Intel
