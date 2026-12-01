@@ -6,6 +6,7 @@ flask-session
 redis
 rq
 psycopg2-binary
+psycopg[binary]
 python-dotenv
 email-validator
 pillow==10.2.0
